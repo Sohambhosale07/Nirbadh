@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIRBADH — Mumbai 3D Resilient Urban Mobility Digital Twin (SC-1)</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-panel: rgba(255, 255, 255, 0.93);
+      --bg-subtle: #F4F6F8;
+      --border: #D3DBE2;
+      --border-strong: #B8C4CF;
+      --ink: #111827;
+      --ink-sec: #52606D;
+      --ink-muted: #7B8794;
+      --emerald: #0F766E;
+      --emerald-bg: #CCFBF1;
+      --vermilion: #DC2626;
+      --vermilion-bg: #FEE2E2;
+      --amber: #D97706;
+      --amber-bg: #FEF3C7;
+      --cobalt: #1D4ED8;
+      --cobalt-bg: #DBEAFE;
+      --cerulean: #1E6FA8;
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.09), 0 1px 3px rgba(15, 23, 42, 0.06);
+      --radius: 10px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      font-family: var(--font-sans); color: var(--ink);
+      background: #E9EFF3; user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Architectural Floating Panels */
+    .panel {
+      background: var(--bg-panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    /* Top Bar */
+    #topbar {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      pointer-events: none; flex-wrap: wrap;
+    }
+    .top-group {
+      display: flex; align-items: center; gap: 8px; pointer-events: auto;
+      padding: 6px 10px;
+    }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 7px;
+      background: var(--emerald); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; letter-spacing: -0.5px;
+    }
+    .brand-title { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; color: var(--ink); line-height: 1.1; }
+    .brand-sub { font-size: 10px; color: var(--ink-sec); font-weight: 500; }
+
+    .divider { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+
+    /* Segmented Controls */
+    .seg-group {
+      display: inline-flex; background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: 7px; padding: 2px; gap: 2px;
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--ink-sec);
+      font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+      padding: 5px 10px; border-radius: 5px; cursor: pointer; transition: all 0.15s;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active-base { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .seg-btn.active-dis { background: var(--vermilion); color: #fff; }
+    .seg-btn.active-rec { background: var(--emerald); color: #fff; }
+
+    .btn {
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font-family: var(--font-sans); font-size: 11px; font-weight: 600;
+      padding: 5px 10px; border-radius: 7px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+    }
+    .btn:hover { border-color: var(--border-strong); background: var(--bg-subtle); }
+    .btn-primary { background: var(--cobalt); color: #fff; border-color: var(--cobalt); }
+    .btn-primary:hover { background: #1E40AF; }
+    .btn-emerald { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+    .btn-emerald:hover { background: #115E59; }
+
+    /* KPI Strip */
+    .kpi-strip { display: flex; gap: 8px; pointer-events: auto; flex-wrap: wrap; }
+    .kpi-card {
+      padding: 6px 11px; min-width: 126px; display: flex; flex-direction: column; justify-content: center;
+    }
+    .kpi-label { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-sec); }
+    .kpi-val-row { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+    .kpi-val { font-size: 16px; font-weight: 700; color: var(--ink); }
+    .kpi-pill { font-size: 9.5px; font-weight: 600; padding: 1px 5px; border-radius: 4px; }
+    .pill-em { background: var(--emerald-bg); color: var(--emerald); }
+    .pill-red { background: var(--vermilion-bg); color: var(--vermilion); }
+    .pill-amb { background: var(--amber-bg); color: var(--amber); }
+    .pill-neu { background: var(--bg-subtle); color: var(--ink-sec); }
+
+    /* Left Rail */
+    #left-rail {
+      position: fixed; top: 68px; left: 12px; bottom: 78px; width: 278px; z-index: 15;
+      display: flex; flex-direction: column; transition: transform 0.25s ease;
+    }
+    #left-rail.collapsed { transform: translateX(-296px); }
+    .rail-header {
+      padding: 10px 12px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .rail-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-sec); }
+    .rail-body { padding: 11px 12px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
+
+    .section-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-sec); margin-bottom: 6px; display: block; }
+    .control-box { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 10px; }
+
+    .slider-row { display: flex; flex-direction: column; gap: 4px; }
+    .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 600; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 5px;
+      border-radius: 99px; background: #CBD5E1; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px;
+      border-radius: 50%; background: var(--cobalt); border: 2px solid #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3); cursor: pointer;
+    }
+    .slider-flood::-webkit-slider-thumb { background: var(--vermilion) !important; }
+    .slider-budget::-webkit-slider-thumb { background: var(--emerald) !important; }
+
+    select {
+      width: 100%; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+      background: #fff; color: var(--ink); font-family: var(--font-sans); font-size: 11px; font-weight: 500; outline: none;
+    }
+    select:focus { border-color: var(--cobalt); }
+
+    .preset-list { display: flex; flex-direction: column; gap: 5px; }
+    .preset-btn {
+      width: 100%; text-align: left; padding: 6px 9px; border-radius: 7px;
+      border: 1px solid var(--border); background: #fff; color: var(--ink);
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center; transition: all 0.15s;
+    }
+    .preset-btn:hover { background: var(--bg-subtle); border-color: var(--border-strong); }
+    .preset-btn.active { background: var(--vermilion-bg); border-color: #FCA5A5; color: #991B1B; }
+
+    .cam-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .cam-btn {
+      padding: 5px 7px; font-size: 10.5px; font-weight: 600; border-radius: 6px;
+      border: 1px solid var(--border); background: #fff; color: var(--ink-sec); cursor: pointer; text-align: center;
+    }
+    .cam-btn:hover { color: var(--ink); border-color: var(--border-strong); background: var(--bg-subtle); }
+
+    /* Right Inspector */
+    #right-drawer {
+      position: fixed; top: 68px; right: 12px; bottom: 78px; width: 325px; z-index: 15;
+      display: flex; flex-direction: column; transition: transform 0.25s ease;
+    }
+    #right-drawer.collapsed { transform: translateX(345px); }
+    .tabs-bar {
+      display: flex; border-bottom: 1px solid var(--border); padding: 0 6px;
+      align-items: center; justify-content: space-between;
+    }
+    .tabs-list { display: flex; gap: 2px; }
+    .tab-btn {
+      border: none; background: transparent; padding: 10px 8px; font-size: 11px; font-weight: 600;
+      color: var(--ink-sec); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--ink); }
+    .tab-btn.active { color: var(--emerald); border-bottom-color: var(--emerald); }
+    .tab-pane { display: none; padding: 11px 12px; overflow-y: auto; flex: 1; flex-direction: column; gap: 10px; }
+    .tab-pane.active { display: flex; }
+
+    /* Collapse Re-open Floating Buttons */
+    .reopen-btn {
+      position: fixed; top: 68px; z-index: 14; padding: 8px 10px; cursor: pointer;
+      font-size: 11px; font-weight: 700; color: var(--ink); display: none;
+    }
+    #reopen-left { left: 12px; }
+    #reopen-right { right: 12px; }
+
+    /* Bottom Sandbox Tool Dock */
+    #tool-dock {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+      padding: 6px 8px; display: flex; align-items: center; gap: 5px;
+      max-width: calc(100vw - 24px); overflow-x: auto;
+    }
+    .tool-btn {
+      border: 1px solid transparent; background: transparent; color: var(--ink-sec);
+      padding: 6px 10px; border-radius: 7px; cursor: pointer;
+      display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600;
+      white-space: nowrap; transition: all 0.15s;
+    }
+    .tool-btn:hover { background: var(--bg-subtle); color: var(--ink); }
+    .tool-btn.active {
+      background: var(--ink); color: #fff; border-color: var(--ink);
+      box-shadow: 0 2px 6px rgba(17, 24, 39, 0.2);
+    }
+    .tool-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    /* Cards inside Right Drawer */
+    .item-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; cursor: pointer; transition: all 0.15s;
+    }
+    .item-card:hover { border-color: var(--cobalt); box-shadow: 0 2px 8px rgba(29, 78, 216, 0.08); }
+    .badge { font-size: 9px; font-weight: 700; padding: 2px 5px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    th { text-align: left; padding: 6px; background: var(--bg-subtle); color: var(--ink-sec); font-weight: 700; border-bottom: 1px solid var(--border); }
+    td { padding: 6px; border-bottom: 1px solid #EDF2F7; }
+    .num { text-align: right; font-family: var(--font-mono); }
+
+    /* Hover Tooltip in 3D */
+    #tooltip-3d {
+      position: fixed; z-index: 30; pointer-events: none; display: none;
+      padding: 8px 10px; font-size: 11px; max-width: 240px;
+    }
+
+    /* Toast Banner */
+    #toast {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%); z-index: 35;
+      background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 8px;
+      font-size: 11.5px; font-weight: 500; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    #toast.show { opacity: 1; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+
+    /* Layer Checkbox Row */
+    .chk-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 8px; background: #fff; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 11px; font-weight: 500; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Viewport 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- TOP TELEMETRY & MODE BAR -->
+  <header id="topbar">
+    <div class="panel top-group">
+      <div class="brand-mark">N</div>
+      <div>
+        <div class="brand-title">NIRBADH · MUMBAI 3D</div>
+        <div class="brand-sub">Resilient Urban Mobility Digital Twin (SC-1)</div>
+      </div>
+      <div class="divider"></div>
+      <div class="seg-group" id="mode-switcher">
+        <button class="seg-btn" data-mode="baseline">1. Baseline</button>
+        <button class="seg-btn" data-mode="disrupted">2. Disrupted</button>
+        <button class="seg-btn active-rec" data-mode="recovered">3. Recovered</button>
+      </div>
+      <div class="divider"></div>
+      <button class="btn" id="btn-lighting" title="Toggle Daylight / Monsoon Night">Daylight</button>
+      <button class="btn" id="btn-reset" title="Reset City">Reset</button>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="panel kpi-card">
+        <span class="kpi-label">Facility Access (&le;30m)</span>
+        <div class="kpi-val-row">
+          <span class="kpi-val mono" id="kpi-access">--%</span>
+          <span class="kpi-pill pill-em mono" id="kpi-access-d">--</span>
+        </div>
+      </div>
+      <div class="panel kpi-card">
+        <span class="kpi-label">Isolated Wards</span>
+        <div class="kpi-val-row">
+          <span class="kpi-val mono" id="kpi-isolated">--</span>
+          <span class="kpi-pill pill-red mono" id="kpi-isolated-d">--</span>
+        </div>
+      </div>
+      <div class="panel kpi-card">
+        <span class="kpi-label">Avg Travel Time</span>
+        <div class="kpi-val-row">
+          <span class="kpi-val mono" id="kpi-time">--m</span>
+          <span class="kpi-pill pill-amb mono" id="kpi-unreach">-- unreach</span>
+        </div>
+      </div>
+      <div class="panel kpi-card">
+        <span class="kpi-label">Network Connected</span>
+        <div class="kpi-val-row">
+          <span class="kpi-val mono" id="kpi-conn">--%</span>
+          <span class="kpi-pill pill-neu mono" id="kpi-lhs">LHS --</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- LEFT CONTROL RAIL -->
+  <aside id="left-rail" class="panel">
+    <div class="rail-header">
+      <span class="rail-title">Simulation &amp; Scenarios</span>
+      <button class="btn" id="btn-close-left" style="padding:2px 7px;">&lsaquo;</button>
+    </div>
+    <div class="rail-body">
+      <div>
+        <span class="section-lbl">Guided Mumbai Disasters</span>
+        <div class="preset-list">
+          <button class="preset-btn active" data-preset="mithi"><span>26 July Mithi Deluge</span><span class="mono">65cm</span></button>
+          <button class="preset-btn" data-preset="sealink"><span>Sea Link + Mahim Collapse</span><span class="mono">35cm</span></button>
+          <button class="preset-btn" data-preset="western"><span>Western Subways Paralysis</span><span class="mono">52cm</span></button>
+          <button class="preset-btn" data-preset="harbour"><span>Harbour &amp; Eastern Surge</span><span class="mono">60cm</span></button>
+        </div>
+      </div>
+
+      <div class="control-box">
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Global Flood Depth</span>
+            <span class="mono" style="color:var(--vermilion);" id="val-flood">65 cm</span>
+          </div>
+          <input type="range" id="slider-flood" class="slider-flood" min="0" max="100" value="65" />
+          <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink-muted);" class="mono">
+            <span>0cm Dry</span><span>20cm Cutoff</span><span>100cm</span>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head"><span>Spatial Storm Focus</span></div>
+          <select id="select-shift">
+            <option value="mithi" selected>Mithi Basin (Kurla–BKC–Dharavi–Sion)</option>
+            <option value="coastal">Coastal Surge (South Mumbai–Worli)</option>
+            <option value="western">Western Suburbs (Milan–Andheri–Malad)</option>
+            <option value="harbour">Harbour &amp; Creek (Chembur–Govandi–Vashi)</option>
+          </select>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span>Recovery Budget</span>
+            <span class="mono" style="color:var(--emerald);" id="val-budget">₹22 Cr</span>
+          </div>
+          <input type="range" id="slider-budget" class="slider-budget" min="0" max="50" value="22" />
+        </div>
+      </div>
+
+      <label class="chk-row">
+        <div>
+          <div style="font-weight:700;font-size:11px;">Lit &amp; Step-Free Recovery</div>
+          <div style="font-size:9.5px;color:var(--ink-sec);">Bonus 1: Women's safety priority</div>
+        </div>
+        <input type="checkbox" id="chk-safe" />
+      </label>
+
+      <div>
+        <span class="section-lbl">3D Camera Views</span>
+        <div class="cam-grid">
+          <button class="cam-btn" data-cam="overview">City Overview</button>
+          <button class="cam-btn" data-cam="sealink">Sea Link &amp; South</button>
+          <button class="cam-btn" data-cam="mithi">Mithi / BKC Flood</button>
+          <button class="cam-btn" data-cam="western">Western Suburbs</button>
+          <button class="cam-btn" data-cam="harbour">Harbour &amp; Atal Setu</button>
+          <button class="cam-btn" data-cam="plan">Top-Down GIS</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <button id="reopen-left" class="panel reopen-btn">&rsaquo; Controls</button>
+
+  <!-- RIGHT INSPECTOR DRAWER -->
+  <aside id="right-drawer" class="panel">
+    <div class="tabs-bar">
+      <div class="tabs-list">
+        <button class="tab-btn active" data-tab="metrics">Metrics</button>
+        <button class="tab-btn" data-tab="recovery">Recovery</button>
+        <button class="tab-btn" data-tab="bridges">Bridges</button>
+        <button class="tab-btn" data-tab="inspect">Selected</button>
+      </div>
+      <button class="btn" id="btn-close-right" style="padding:2px 7px;">&rsaquo;</button>
+    </div>
+
+    <!-- Tab 1: Metrics & Baselines -->
+    <div id="tab-metrics" class="tab-pane active">
+      <div>
+        <div style="font-size:12px;font-weight:700;">Nirbadh vs. Baselines (Identical Failure)</div>
+        <div style="font-size:10px;color:var(--ink-sec);">Lifeline Harm Reduced (%) &amp; Access Restored</div>
+      </div>
+      <div class="control-box" id="benchmark-chart-box" style="padding:8px;"></div>
+      <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff;">
+        <table>
+          <thead><tr><th>Strategy</th><th class="num">Access</th><th class="num">Isol.</th><th class="num">Harm &darr;</th></tr></thead>
+          <tbody id="benchmark-tbody"></tbody>
+        </table>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:700;margin-bottom:5px;color:var(--amber);">BPR Detour Congestion Alerts (v/c &gt; 0.85)</div>
+        <div id="bpr-alerts" style="display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Recovery Plan -->
+    <div id="tab-recovery" class="tab-pane">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:12px;font-weight:700;">Ranked "Do This First" Dispatch</div>
+          <div style="font-size:10px;color:var(--ink-sec);">Greedy: max &Delta;Lifeline Harm &divide; Cost</div>
+        </div>
+        <span class="kpi-pill pill-em mono" id="budget-pill">₹0 / ₹22 Cr</span>
+      </div>
+      <div id="recovery-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <!-- Tab 3: Priority Bridges (20-Scenario Ensemble) -->
+    <div id="tab-bridges" class="tab-pane">
+      <div>
+        <div style="font-size:12px;font-weight:700;">Priority Bridges to Strengthen</div>
+        <div style="font-size:10px;color:var(--ink-sec);">Pre-disaster capital ranking (Bonus 2)</div>
+      </div>
+      <button class="btn btn-primary" id="btn-ensemble" style="justify-content:center;padding:7px;">
+        Run 20-Scenario Flood Ensemble (5&times;4)
+      </button>
+      <div id="bridges-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+
+    <!-- Tab 4: Selected Telemetry & Layers -->
+    <div id="tab-inspect" class="tab-pane">
+      <div id="selected-info" class="control-box" style="font-size:11px;color:var(--ink-sec);">
+        Click any Ward, Bridge, Road, or Hospital in the 3D Mumbai model using the <b>Inspect</b> tool to view telemetry and highlight shortest paths.
+      </div>
+      <div>
+        <span class="section-lbl" style="margin-top:4px;">3D Layer Visibility</span>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <label class="chk-row"><span>3D Architectural Buildings</span><input type="checkbox" id="lyr-buildings" checked /></label>
+          <label class="chk-row"><span>Live Animated Traffic Vehicles</span><input type="checkbox" id="lyr-vehicles" checked /></label>
+          <label class="chk-row"><span>Metro &amp; Suburban Rail Viaducts</span><input type="checkbox" id="lyr-transit" checked /></label>
+          <label class="chk-row"><span>Hospitals, Schools &amp; Markets</span><input type="checkbox" id="lyr-dests" checked /></label>
+          <label class="chk-row"><span>Women's Safety &amp; Step-Free (3-State)</span><input type="checkbox" id="lyr-safety" /></label>
+          <label class="chk-row"><span>3D Floodwater Surface</span><input type="checkbox" id="lyr-flood" checked /></label>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <button id="reopen-right" class="panel reopen-btn">Analytics &lsaquo;</button>
+
+  <!-- BOTTOM 7-TOOL 3D SANDBOX DOCK -->
+  <nav id="tool-dock" class="panel">
+    <button class="tool-btn active" data-tool="inspect"><span class="tool-dot" style="background:#0F766E;"></span>Inspect</button>
+    <button class="tool-btn" data-tool="break"><span class="tool-dot" style="background:#DC2626;"></span>Break Link</button>
+    <button class="tool-btn" data-tool="flood"><span class="tool-dot" style="background:#1E6FA8;"></span>Flood Brush</button>
+    <button class="tool-btn" data-tool="repair"><span class="tool-dot" style="background:#10B981;"></span>Repair Crew</button>
+    <button class="tool-btn" data-tool="shuttle"><span class="tool-dot" style="background:#1D4ED8;"></span>Deploy Shuttle</button>
+    <button class="tool-btn" data-tool="hospital"><span class="tool-dot" style="background:#E11D48;"></span>Field Hospital</button>
+    <button class="tool-btn" data-tool="fortify"><span class="tool-dot" style="background:#D97706;"></span>Fortify Bridge</button>
+  </nav>
+
+  <!-- 3D Hover Tooltip & Toast -->
+  <div id="tooltip-3d" class="panel"></div>
+  <div id="toast"></div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    // =========================================================================
+    // 1. GEOGRAPHIC PROJECTION & MUMBAI MULTIMODAL DATASET (44 WARDS, 98 LINKS)
+    // =========================================================================
+    const ORIGIN_LNG = 72.885, ORIGIN_LAT = 19.075, SCALE = 420;
+    function proj(lng, lat) {
+      return { x: (lng - ORIGIN_LNG) * SCALE, z: -(lat - ORIGIN_LAT) * SCALE };
+    }
+
+    const WARDS = [
+      // South Mumbai
+      { id: 'colaba', name: 'Colaba', area: 'coastal', lng: 72.815, lat: 18.907, pop: 68000, w: 1.15, elev: 52, height: 4.5, lit: 'yes', step: 'yes' },
+      { id: 'cuffe', name: 'Cuffe Parade', area: 'coastal', lng: 72.822, lat: 18.914, pop: 54000, w: 1.05, elev: 58, height: 6.8, lit: 'yes', step: 'yes' },
+      { id: 'nariman', name: 'Nariman Point', area: 'coastal', lng: 72.823, lat: 18.926, pop: 48000, w: 1.05, elev: 54, height: 7.5, lit: 'yes', step: 'yes' },
+      { id: 'fort', name: 'Fort / CSMT', area: 'coastal', lng: 72.835, lat: 18.940, pop: 76000, w: 1.20, elev: 46, height: 5.0, lit: 'yes', step: 'yes' },
+      { id: 'marine', name: 'Marine Lines', area: 'coastal', lng: 72.824, lat: 18.945, pop: 64000, w: 1.15, elev: 44, height: 4.8, lit: 'yes', step: 'yes' },
+      { id: 'girgaon', name: 'Girgaon / Grant Rd', area: 'coastal', lng: 72.816, lat: 18.961, pop: 118000, w: 1.45, elev: 30, height: 4.2, lit: 'yes', step: 'no' },
+      { id: 'malabar', name: 'Malabar Hill', area: 'coastal', lng: 72.802, lat: 18.955, pop: 58000, w: 1.00, elev: 80, height: 6.2, lit: 'yes', step: 'yes' },
+      { id: 'byculla', name: 'Byculla', area: 'coastal', lng: 72.833, lat: 18.975, pop: 142000, w: 1.55, elev: 34, height: 4.4, lit: 'yes', step: 'unknown' },
+      { id: 'worli', name: 'Worli', area: 'coastal', lng: 72.817, lat: 19.001, pop: 164000, w: 1.35, elev: 42, height: 7.8, lit: 'yes', step: 'yes' },
+      { id: 'lparel', name: 'Lower Parel', area: 'coastal', lng: 72.830, lat: 18.996, pop: 138000, w: 1.40, elev: 32, height: 8.2, lit: 'yes', step: 'yes' },
+      { id: 'parel', name: 'Parel / Hindmata', area: 'coastal', lng: 72.842, lat: 19.005, pop: 155000, w: 1.65, elev: 21, height: 5.2, lit: 'yes', step: 'no' },
+      { id: 'sewri', name: 'Sewri (MTHL Gate)', area: 'harbour', lng: 72.855, lat: 18.999, pop: 88000, w: 1.50, elev: 38, height: 3.6, lit: 'unknown', step: 'no' },
+
+      // Central & Mithi Basin
+      { id: 'dadar_w', name: 'Dadar West', area: 'mithi', lng: 72.836, lat: 19.022, pop: 148000, w: 1.35, elev: 38, height: 5.0, lit: 'yes', step: 'yes' },
+      { id: 'dadar_e', name: 'Dadar East (TT)', area: 'mithi', lng: 72.847, lat: 19.019, pop: 136000, w: 1.55, elev: 25, height: 4.6, lit: 'yes', step: 'no' },
+      { id: 'matunga', name: "Matunga / King's Cir", area: 'mithi', lng: 72.855, lat: 19.028, pop: 124000, w: 1.50, elev: 24, height: 4.4, lit: 'yes', step: 'unknown' },
+      { id: 'wadala', name: 'Wadala', area: 'harbour', lng: 72.866, lat: 19.017, pop: 145000, w: 1.55, elev: 30, height: 4.5, lit: 'unknown', step: 'unknown' },
+      { id: 'mahim', name: 'Mahim', area: 'mithi', lng: 72.840, lat: 19.039, pop: 128000, w: 1.45, elev: 34, height: 4.2, lit: 'yes', step: 'unknown' },
+      { id: 'dharavi', name: 'Dharavi', area: 'mithi', lng: 72.853, lat: 19.043, pop: 315000, w: 2.00, elev: 19, height: 2.4, lit: 'no', step: 'no' },
+      { id: 'sion', name: 'Sion', area: 'mithi', lng: 72.863, lat: 19.041, pop: 172000, w: 1.75, elev: 21, height: 4.0, lit: 'yes', step: 'no' },
+      { id: 'bkc', name: 'BKC', area: 'mithi', lng: 72.868, lat: 19.065, pop: 95000, w: 1.15, elev: 32, height: 7.4, lit: 'yes', step: 'yes' },
+      { id: 'kurla_w', name: 'Kurla West', area: 'mithi', lng: 72.878, lat: 19.072, pop: 292000, w: 1.95, elev: 19, height: 3.4, lit: 'no', step: 'no' },
+      { id: 'kurla_e', name: 'Kurla East', area: 'mithi', lng: 72.887, lat: 19.066, pop: 210000, w: 1.80, elev: 24, height: 3.5, lit: 'no', step: 'no' },
+      { id: 'kalina', name: 'Kalina / Santacruz E', area: 'mithi', lng: 72.861, lat: 19.077, pop: 165000, w: 1.60, elev: 26, height: 4.2, lit: 'unknown', step: 'no' },
+
+      // Western Suburbs
+      { id: 'bandra_w', name: 'Bandra West', area: 'western', lng: 72.829, lat: 19.060, pop: 158000, w: 1.15, elev: 42, height: 5.8, lit: 'yes', step: 'yes' },
+      { id: 'bandra_e', name: 'Bandra East', area: 'western', lng: 72.848, lat: 19.061, pop: 185000, w: 1.55, elev: 30, height: 4.8, lit: 'yes', step: 'unknown' },
+      { id: 'santacruz_w', name: 'Santacruz W (Milan)', area: 'western', lng: 72.838, lat: 19.084, pop: 142000, w: 1.55, elev: 21, height: 4.5, lit: 'yes', step: 'no' },
+      { id: 'vile_parle', name: 'Vile Parle', area: 'western', lng: 72.844, lat: 19.100, pop: 154000, w: 1.30, elev: 36, height: 4.4, lit: 'yes', step: 'yes' },
+      { id: 'juhu', name: 'Juhu', area: 'western', lng: 72.826, lat: 19.105, pop: 98000, w: 1.10, elev: 34, height: 4.6, lit: 'yes', step: 'yes' },
+      { id: 'andheri_w', name: 'Andheri West', area: 'western', lng: 72.834, lat: 19.125, pop: 245000, w: 1.45, elev: 24, height: 5.8, lit: 'yes', step: 'unknown' },
+      { id: 'andheri_e', name: 'Andheri E / SEEPZ', area: 'western', lng: 72.870, lat: 19.119, pop: 268000, w: 1.65, elev: 26, height: 5.4, lit: 'yes', step: 'no' },
+      { id: 'jogeshwari', name: 'Jogeshwari', area: 'western', lng: 72.852, lat: 19.137, pop: 212000, w: 1.70, elev: 32, height: 4.2, lit: 'no', step: 'no' },
+      { id: 'goregaon_w', name: 'Goregaon West', area: 'western', lng: 72.842, lat: 19.163, pop: 195000, w: 1.45, elev: 34, height: 5.2, lit: 'yes', step: 'unknown' },
+      { id: 'goregaon_e', name: 'Goregaon E / Aarey', area: 'western', lng: 72.867, lat: 19.165, pop: 178000, w: 1.50, elev: 44, height: 5.5, lit: 'unknown', step: 'unknown' },
+      { id: 'malad_w', name: 'Malad West', area: 'western', lng: 72.836, lat: 19.187, pop: 232000, w: 1.60, elev: 23, height: 5.0, lit: 'yes', step: 'no' },
+      { id: 'malad_e', name: 'Malad East', area: 'western', lng: 72.863, lat: 19.189, pop: 254000, w: 1.80, elev: 28, height: 4.4, lit: 'no', step: 'no' },
+      { id: 'borivali_w', name: 'Borivali West', area: 'western', lng: 72.848, lat: 19.228, pop: 218000, w: 1.40, elev: 38, height: 4.8, lit: 'yes', step: 'yes' },
+      { id: 'borivali_e', name: 'Borivali East', area: 'western', lng: 72.866, lat: 19.230, pop: 186000, w: 1.50, elev: 40, height: 4.4, lit: 'yes', step: 'unknown' },
+      { id: 'dahisar', name: 'Dahisar', area: 'western', lng: 72.861, lat: 19.254, pop: 224000, w: 1.80, elev: 23, height: 3.8, lit: 'no', step: 'no' },
+
+      // Eastern Suburbs & Navi Mumbai
+      { id: 'chembur', name: 'Chembur', area: 'harbour', lng: 72.898, lat: 19.055, pop: 215000, w: 1.55, elev: 30, height: 4.5, lit: 'yes', step: 'unknown' },
+      { id: 'ghatkopar', name: 'Ghatkopar', area: 'harbour', lng: 72.909, lat: 19.086, pop: 265000, w: 1.60, elev: 32, height: 5.0, lit: 'yes', step: 'no' },
+      { id: 'powai', name: 'Powai', area: 'mithi', lng: 72.906, lat: 19.121, pop: 148000, w: 1.15, elev: 54, height: 6.8, lit: 'yes', step: 'yes' },
+      { id: 'vikhroli', name: 'Vikhroli', area: 'harbour', lng: 72.928, lat: 19.111, pop: 162000, w: 1.60, elev: 35, height: 4.4, lit: 'unknown', step: 'unknown' },
+      { id: 'bhandup', name: 'Bhandup', area: 'harbour', lng: 72.938, lat: 19.148, pop: 234000, w: 1.75, elev: 30, height: 4.0, lit: 'no', step: 'no' },
+      { id: 'mulund', name: 'Mulund', area: 'harbour', lng: 72.956, lat: 19.171, pop: 215000, w: 1.40, elev: 42, height: 4.8, lit: 'yes', step: 'yes' },
+      { id: 'govandi', name: 'Govandi / Mankhurd', area: 'harbour', lng: 72.926, lat: 19.051, pop: 295000, w: 1.95, elev: 21, height: 2.8, lit: 'no', step: 'no' },
+      { id: 'vashi', name: 'Vashi (Navi Mumbai)', area: 'harbour', lng: 72.996, lat: 19.065, pop: 165000, w: 1.30, elev: 46, height: 5.0, lit: 'yes', step: 'yes' },
+      { id: 'airoli', name: 'Airoli (Navi Mumbai)', area: 'harbour', lng: 72.993, lat: 19.156, pop: 152000, w: 1.35, elev: 45, height: 4.6, lit: 'yes', step: 'yes' },
+    ];
+    WARDS.forEach(w => { const p = proj(w.lng, w.lat); w.x = p.x; w.z = p.z; });
+    const WARD_MAP = Object.fromEntries(WARDS.map(w => [w.id, w]));
+
+    const BASE_DESTS = [
+      { id: 'h_kem', name: 'KEM Hospital (Parel)', type: 'hospital', ward: 'parel', dx: 1.2, dz: -0.8 },
+      { id: 'h_sion', name: 'Sion Hospital (LTMG)', type: 'hospital', ward: 'sion', dx: -1.0, dz: 0.6 },
+      { id: 'h_jj', name: 'JJ / Nair Hospital', type: 'hospital', ward: 'byculla', dx: 1.1, dz: 0.9 },
+      { id: 'h_lilavati', name: 'Lilavati Hospital', type: 'hospital', ward: 'bandra_w', dx: -1.1, dz: 1.1 },
+      { id: 'h_cooper', name: 'Cooper Hospital', type: 'hospital', ward: 'vile_parle', dx: -1.2, dz: -0.5 },
+      { id: 'h_kokilaben', name: 'Kokilaben Hospital', type: 'hospital', ward: 'andheri_w', dx: -1.4, dz: -0.8 },
+      { id: 'h_hiranandani', name: 'Hiranandani Hospital', type: 'hospital', ward: 'powai', dx: 1.4, dz: 0.5 },
+      { id: 'h_rajawadi', name: 'Rajawadi Hospital', type: 'hospital', ward: 'ghatkopar', dx: -1.0, dz: 1.0 },
+      { id: 'h_bhagwati', name: 'Bhagwati Hospital', type: 'hospital', ward: 'borivali_w', dx: 1.1, dz: -1.0 },
+      { id: 'h_shatabdi', name: 'Shatabdi Hospital', type: 'hospital', ward: 'govandi', dx: -1.2, dz: 0.4 },
+      { id: 's_iitb', name: 'IIT Bombay (Powai)', type: 'school', ward: 'powai', dx: 1.5, dz: -1.6 },
+      { id: 's_vjti', name: 'VJTI (Matunga)', type: 'school', ward: 'matunga', dx: 1.0, dz: 0.8 },
+      { id: 's_mu', name: 'Mumbai Univ (Kalina)', type: 'school', ward: 'kalina', dx: -1.2, dz: 0.7 },
+      { id: 's_xaviers', name: "St. Xavier's (Fort)", type: 'school', ward: 'fort', dx: -1.2, dz: -0.6 },
+      { id: 's_nmims', name: 'NMIMS (Vile Parle)', type: 'school', ward: 'vile_parle', dx: 1.1, dz: -0.8 },
+      { id: 'm_crawford', name: 'Crawford Market', type: 'market', ward: 'fort', dx: 0.8, dz: -1.2 },
+      { id: 'm_dadar', name: 'Dadar Market Hub', type: 'market', ward: 'dadar_w', dx: 1.0, dz: 0.8 },
+      { id: 'm_andheri', name: 'Andheri Market', type: 'market', ward: 'andheri_w', dx: 1.2, dz: 0.6 },
+      { id: 'm_kurla', name: 'Kurla Supply Market', type: 'market', ward: 'kurla_w', dx: 1.0, dz: -0.9 },
+      { id: 'm_vashi', name: 'Vashi APMC Market', type: 'market', ward: 'vashi', dx: 1.2, dz: -1.2 },
+    ];
+
+    function mkLink(id, u, v, name, kind, isBridge, cap, mins, floodCm, costCr, lit, step, yElev = 0.65, coupled = null, headway = 0) {
+      return {
+        id, u, v, name, kind, isBridge, capacity: cap, freeFlowMin: mins,
+        floodThresholdCm: floodCm, baseFloodCm: floodCm, repairCostCr: costCr,
+        lit, step, yElev, coupledRoadId: coupled, headwayMin: headway,
+        mode: (kind === 'metro' || kind === 'rail' || kind === 'best') ? 'transit' : 'road'
+      };
+    }
+
+    const LINKS = [
+      // Iconic Sea Bridges & Expressways
+      mkLink('r_bwsl', 'worli', 'bandra_w', 'Bandra-Worli Sea Link (BWSL)', 'bridge', true, 6000, 8, 86, 12, 'yes', 'yes', 2.4),
+      mkLink('r_atal', 'sewri', 'vashi', 'Atal Setu (MTHL Sea Bridge)', 'bridge', true, 5200, 14, 92, 14, 'yes', 'yes', 2.3),
+      mkLink('r_mahim_br', 'mahim', 'bandra_w', 'Mahim Causeway Bridge', 'bridge', true, 2800, 5, 42, 5, 'yes', 'yes', 1.4),
+      mkLink('r_mahim_be', 'mahim', 'bandra_e', 'Mahim–Bandra E Bridge', 'bridge', true, 2600, 6, 36, 5, 'yes', 'unknown', 1.4),
+      mkLink('r_vashi_br', 'govandi', 'vashi', 'Vashi Creek Bridge', 'bridge', true, 4400, 9, 68, 9, 'yes', 'yes', 1.8),
+      mkLink('r_airoli_br', 'mulund', 'airoli', 'Airoli Creek Bridge', 'bridge', true, 4200, 8, 68, 8, 'yes', 'yes', 1.8),
+      mkLink('r_coastal_1', 'nariman', 'malabar', 'Mumbai Coastal Road South', 'expressway', false, 4800, 6, 78, 9, 'yes', 'yes', 0.9),
+      mkLink('r_coastal_2', 'malabar', 'worli', 'Mumbai Coastal Road (Worli)', 'expressway', true, 4800, 7, 76, 10, 'yes', 'yes', 1.2),
+
+      // South Mumbai Grid
+      mkLink('r_col_cuf', 'colaba', 'cuffe', 'Cuffe Parade Link', 'road', false, 2200, 4, 52, 3, 'yes', 'yes'),
+      mkLink('r_col_fort', 'colaba', 'fort', 'SBS Marg (Colaba–Fort)', 'road', false, 2400, 6, 48, 3, 'yes', 'yes'),
+      mkLink('r_cuf_nar', 'cuffe', 'nariman', 'Nariman Point Link', 'road', false, 2400, 4, 54, 3, 'yes', 'yes'),
+      mkLink('r_nar_mar', 'nariman', 'marine', 'Marine Drive', 'road', false, 3600, 5, 50, 4, 'yes', 'yes'),
+      mkLink('r_fort_mar', 'fort', 'marine', 'Maharshi Karve Rd', 'road', false, 2200, 4, 46, 3, 'yes', 'yes'),
+      mkLink('r_mar_gir', 'marine', 'girgaon', 'Girgaon Chowpatty Rd', 'road', false, 2000, 6, 32, 4, 'yes', 'no'),
+      mkLink('r_gir_mal', 'girgaon', 'malabar', 'Pedder Road', 'road', false, 2400, 6, 58, 4, 'yes', 'yes'),
+      mkLink('r_fort_byc', 'fort', 'byculla', 'JJ Flyover', 'bridge', true, 3000, 8, 56, 6, 'yes', 'unknown', 1.4),
+      mkLink('r_gir_byc', 'girgaon', 'byculla', 'Nana Chowk–Mumbai Central', 'road', false, 2000, 6, 26, 4, 'yes', 'no'),
+      mkLink('r_byc_lp', 'byculla', 'lparel', 'NM Joshi Marg', 'road', false, 2200, 6, 34, 4, 'yes', 'unknown'),
+      mkLink('r_byc_par', 'byculla', 'parel', 'Dr. Ambedkar Rd (Hindmata)', 'road', false, 3400, 7, 21, 5, 'yes', 'no'),
+      mkLink('r_wor_lp', 'worli', 'lparel', 'G. Kadam Marg', 'road', false, 2400, 5, 36, 4, 'yes', 'yes'),
+      mkLink('r_lp_par', 'lparel', 'parel', 'Delisle Bridge (Lower Parel)', 'bridge', true, 2600, 5, 52, 6, 'yes', 'yes', 1.3),
+      mkLink('r_wor_dw', 'worli', 'dadar_w', 'Annie Besant / Cadell Rd', 'road', false, 3000, 7, 44, 4, 'yes', 'yes'),
+      mkLink('r_par_sew', 'parel', 'sewri', 'Sewri Connector', 'road', false, 2200, 5, 36, 3, 'unknown', 'no'),
+
+      // Eastern Freeway & Central
+      mkLink('r_efw_1', 'fort', 'sewri', 'Eastern Freeway South', 'expressway', true, 3800, 9, 80, 9, 'yes', 'yes', 1.6),
+      mkLink('r_efw_2', 'sewri', 'wadala', 'Eastern Freeway Wadala', 'expressway', true, 3800, 5, 78, 8, 'yes', 'yes', 1.6),
+      mkLink('r_efw_3', 'wadala', 'chembur', 'Eastern Freeway Chembur', 'expressway', true, 3800, 8, 78, 9, 'yes', 'yes', 1.6),
+      mkLink('r_par_de', 'parel', 'dadar_e', 'Ambedkar Rd (Dadar TT)', 'road', false, 3400, 5, 24, 5, 'yes', 'no'),
+      mkLink('r_dw_de', 'dadar_w', 'dadar_e', 'Tilak Bridge (Dadar ROB)', 'bridge', true, 2600, 5, 52, 6, 'yes', 'yes', 1.3),
+      mkLink('r_dw_mah', 'dadar_w', 'mahim', 'Lady Jamshedji Rd', 'road', false, 2400, 6, 38, 4, 'yes', 'yes'),
+      mkLink('r_de_mat', 'dadar_e', 'matunga', "King's Circle Arterial", 'road', false, 3400, 5, 24, 5, 'yes', 'unknown'),
+      mkLink('r_mat_sio', 'matunga', 'sion', 'Sion Circle Arterial', 'road', false, 3400, 5, 22, 5, 'yes', 'no'),
+      mkLink('r_mat_wad', 'matunga', 'wadala', 'RAK Marg (Wadala)', 'road', false, 2200, 5, 32, 3, 'unknown', 'unknown'),
+      mkLink('r_wad_sio', 'wadala', 'sion', 'Antop Hill–Sion Rd', 'road', false, 2200, 6, 30, 4, 'unknown', 'no'),
+      mkLink('r_mah_dha', 'mahim', 'dharavi', 'Sion-Mahim Link Rd', 'road', false, 2200, 5, 24, 4, 'no', 'no'),
+      mkLink('r_sio_dha', 'sion', 'dharavi', 'Sion ROB / Dharavi Bridge', 'bridge', true, 2400, 4, 34, 6, 'no', 'no', 1.3),
+
+      // Mithi River Bridges & BKC–Kurla–SCLR
+      mkLink('r_dha_bkc', 'dharavi', 'bkc', 'Dharavi–BKC Mithi Bridge', 'bridge', true, 2800, 6, 26, 6, 'unknown', 'no', 1.3),
+      mkLink('r_sio_kw', 'sion', 'kurla_w', 'LBS Marg (Sion–Kurla Mithi)', 'bridge', true, 2600, 8, 20, 6, 'no', 'no', 1.2),
+      mkLink('r_sio_che', 'sion', 'chembur', 'EEH / Sion-Trombay Flyover', 'expressway', true, 4600, 7, 54, 8, 'yes', 'yes', 1.5),
+      mkLink('r_bkc_be', 'bkc', 'bandra_e', 'BKC–Kalanagar Link', 'road', false, 3600, 5, 34, 4, 'yes', 'yes'),
+      mkLink('r_bkc_kw', 'bkc', 'kurla_w', 'CST Rd Mithi Bridge (BKC–Kurla)', 'bridge', true, 2800, 6, 22, 6, 'yes', 'no', 1.3),
+      mkLink('r_bkc_kal', 'bkc', 'kalina', 'BKC–Kalina Bridge', 'bridge', true, 2600, 5, 26, 5, 'yes', 'unknown', 1.3),
+      mkLink('r_sclr', 'kalina', 'kurla_e', 'Santacruz-Chembur Link Rd (SCLR)', 'expressway', true, 3400, 7, 64, 8, 'yes', 'yes', 1.6),
+      mkLink('r_kw_ke', 'kurla_w', 'kurla_e', 'Kurla Station Subway', 'subway', false, 1400, 5, 20, 4, 'no', 'no', 0.45),
+      mkLink('r_kw_kal', 'kurla_w', 'kalina', 'CST Road (Kurla–Kalina)', 'road', false, 2200, 6, 22, 4, 'no', 'no'),
+      mkLink('r_ke_che', 'kurla_e', 'chembur', 'Chembur–Kurla Link', 'road', false, 2200, 6, 28, 4, 'unknown', 'no'),
+      mkLink('r_kw_ghat', 'kurla_w', 'ghatkopar', 'LBS Marg (Kurla–Ghatkopar)', 'road', false, 2400, 8, 26, 4, 'no', 'no'),
+      mkLink('r_kw_ae', 'kurla_w', 'andheri_e', 'Andheri-Kurla Rd (Saki Naka)', 'bridge', true, 2600, 11, 22, 6, 'no', 'no', 1.2),
+
+      // Western Express Highway (WEH)
+      mkLink('r_weh_1', 'bandra_e', 'kalina', 'WEH (Vakola Flyover)', 'expressway', true, 5600, 6, 58, 8, 'yes', 'yes', 1.5),
+      mkLink('r_weh_2', 'kalina', 'vile_parle', 'WEH (Airport Flyover)', 'expressway', true, 5600, 7, 62, 8, 'yes', 'yes', 1.5),
+      mkLink('r_weh_3', 'vile_parle', 'andheri_e', 'WEH (Andheri East)', 'expressway', true, 5600, 6, 54, 8, 'yes', 'yes', 1.4),
+      mkLink('r_weh_4', 'andheri_e', 'jogeshwari', 'WEH (Jogeshwari)', 'expressway', false, 5400, 6, 48, 7, 'yes', 'yes', 0.9),
+      mkLink('r_weh_5', 'jogeshwari', 'goregaon_e', 'WEH (Goregaon E)', 'expressway', false, 5400, 7, 50, 7, 'yes', 'yes', 0.9),
+      mkLink('r_weh_6', 'goregaon_e', 'malad_e', 'WEH (Malad E)', 'expressway', false, 5400, 6, 46, 7, 'yes', 'yes', 0.9),
+      mkLink('r_weh_7', 'malad_e', 'borivali_e', 'WEH (Kandivali–Borivali E)', 'expressway', false, 5400, 8, 48, 7, 'yes', 'yes', 0.9),
+      mkLink('r_weh_8', 'borivali_e', 'dahisar', 'WEH (Dahisar Checknaka)', 'expressway', false, 5200, 7, 36, 6, 'yes', 'unknown', 0.9),
+
+      // SV Road & Link Road Western Spine
+      mkLink('r_sv_1', 'bandra_w', 'santacruz_w', 'SV Road (Bandra–Santacruz)', 'road', false, 2400, 7, 28, 4, 'yes', 'yes'),
+      mkLink('r_sv_2', 'santacruz_w', 'vile_parle', 'SV Road (Santacruz–Vile Parle)', 'road', false, 2400, 6, 30, 4, 'yes', 'unknown'),
+      mkLink('r_sv_3', 'vile_parle', 'juhu', 'Juhu Tara Rd', 'road', false, 2200, 5, 32, 3, 'yes', 'yes'),
+      mkLink('r_sv_4', 'juhu', 'andheri_w', 'JVPD–DN Nagar Link', 'road', false, 2200, 6, 30, 4, 'yes', 'yes'),
+      mkLink('r_sv_5', 'vile_parle', 'andheri_w', 'SV Road (Andheri W)', 'road', false, 2400, 7, 26, 4, 'yes', 'unknown'),
+      mkLink('r_sv_6', 'andheri_w', 'goregaon_w', 'New Link Rd (Goregaon W)', 'road', false, 3400, 9, 34, 5, 'yes', 'yes'),
+      mkLink('r_sv_7', 'goregaon_w', 'malad_w', 'New Link Rd (Malad W)', 'road', false, 3400, 7, 26, 5, 'yes', 'no'),
+      mkLink('r_sv_8', 'malad_w', 'borivali_w', 'New Link Rd (Borivali W)', 'road', false, 3400, 8, 36, 4, 'yes', 'yes'),
+      mkLink('r_sv_9', 'borivali_w', 'dahisar', 'Link Rd North (Dahisar)', 'road', false, 2400, 7, 24, 4, 'unknown', 'no'),
+
+      // Western Subways & Flyovers
+      mkLink('r_bandra_ew', 'bandra_w', 'bandra_e', 'Bandra ROB', 'bridge', true, 2400, 5, 48, 5, 'yes', 'yes', 1.3),
+      mkLink('r_milan_sub', 'santacruz_w', 'kalina', 'Milan Subway', 'subway', false, 1400, 6, 20, 4, 'no', 'no', 0.45),
+      mkLink('r_milan_fly', 'santacruz_w', 'kalina', 'Milan Rail Overbridge', 'bridge', true, 2600, 5, 62, 6, 'yes', 'yes', 1.5),
+      mkLink('r_and_sub', 'andheri_w', 'andheri_e', 'Andheri Subway', 'subway', false, 1400, 6, 20, 4, 'no', 'no', 0.45),
+      mkLink('r_gokhale', 'andheri_w', 'andheri_e', 'Gokhale Bridge (Andheri ROB)', 'bridge', true, 2800, 5, 65, 7, 'yes', 'yes', 1.5),
+      mkLink('r_mrinal', 'goregaon_w', 'goregaon_e', 'Mrinal Tai Gore Flyover', 'bridge', true, 2600, 6, 60, 6, 'yes', 'yes', 1.4),
+      mkLink('r_malad_sub', 'malad_w', 'malad_e', 'Malad Subway', 'subway', false, 1400, 6, 20, 4, 'no', 'no', 0.45),
+      mkLink('r_boriv_ew', 'borivali_w', 'borivali_e', 'Borivali W–E Flyover', 'bridge', true, 2600, 5, 56, 6, 'yes', 'yes', 1.4),
+
+      // Cross-City & Eastern Spine (JVLR, EEH, LBS)
+      mkLink('r_jvlr_1', 'jogeshwari', 'powai', 'JVLR West (Jogeshwari–Powai)', 'expressway', false, 3800, 11, 46, 7, 'yes', 'unknown', 0.9),
+      mkLink('r_jvlr_2', 'powai', 'vikhroli', 'JVLR East (Powai–Vikhroli)', 'expressway', false, 3800, 7, 44, 6, 'yes', 'yes', 0.9),
+      mkLink('r_ae_pow', 'andheri_e', 'powai', 'Saki Vihar / Chandivali Rd', 'road', false, 2400, 9, 32, 5, 'unknown', 'no'),
+      mkLink('r_pow_ghat', 'powai', 'ghatkopar', 'Powai–Ghatkopar Link', 'road', false, 2200, 8, 38, 4, 'yes', 'unknown'),
+      mkLink('r_eeh_1', 'chembur', 'ghatkopar', 'EEH (Chembur–Ghatkopar)', 'expressway', false, 5600, 7, 48, 7, 'yes', 'yes', 0.9),
+      mkLink('r_eeh_2', 'ghatkopar', 'vikhroli', 'EEH (Ghatkopar–Vikhroli)', 'expressway', false, 5600, 6, 48, 7, 'yes', 'yes', 0.9),
+      mkLink('r_eeh_3', 'vikhroli', 'bhandup', 'EEH (Vikhroli–Bhandup)', 'expressway', false, 5400, 7, 44, 6, 'yes', 'yes', 0.9),
+      mkLink('r_eeh_4', 'bhandup', 'mulund', 'EEH (Bhandup–Mulund)', 'expressway', false, 5400, 7, 46, 6, 'yes', 'yes', 0.9),
+      mkLink('r_che_gov', 'chembur', 'govandi', 'Sion-Panvel (Chembur–Govandi)', 'road', false, 3600, 6, 26, 5, 'no', 'no'),
+      mkLink('r_ghat_gov', 'ghatkopar', 'govandi', 'Ghatkopar-Mankhurd Link', 'road', false, 2600, 8, 28, 5, 'no', 'no'),
+      mkLink('r_vas_air', 'vashi', 'airoli', 'Thane-Belapur Rd', 'expressway', false, 4200, 14, 55, 7, 'yes', 'yes', 0.9),
+
+      // Mumbai Metro (Elevated/Underground — High Flood Resilience 76-80cm)
+      mkLink('m3_1', 'cuffe', 'fort', 'Metro L3 Aqua (Cuffe–CSMT)', 'metro', false, 9999, 5, 76, 8, 'yes', 'yes', 2.0, null, 5),
+      mkLink('m3_2', 'fort', 'worli', 'Metro L3 Aqua (CSMT–Worli)', 'metro', false, 9999, 8, 76, 8, 'yes', 'yes', 2.0, null, 5),
+      mkLink('m3_3', 'worli', 'dadar_w', 'Metro L3 Aqua (Worli–Dadar)', 'metro', false, 9999, 5, 76, 8, 'yes', 'yes', 2.0, null, 5),
+      mkLink('m3_4', 'dadar_w', 'bkc', 'Metro L3 Aqua (Dadar–BKC)', 'metro', false, 9999, 7, 76, 8, 'yes', 'yes', 2.0, null, 5),
+      mkLink('m3_5', 'bkc', 'andheri_e', 'Metro L3 Aqua (BKC–SEEPZ)', 'metro', false, 9999, 9, 76, 8, 'yes', 'yes', 2.0, null, 5),
+      mkLink('m1_1', 'andheri_w', 'andheri_e', 'Metro L1 Blue (Andheri W–E)', 'metro', false, 9999, 5, 80, 8, 'yes', 'yes', 2.2, null, 4),
+      mkLink('m1_2', 'andheri_e', 'ghatkopar', 'Metro L1 Blue (Andheri–Ghatkopar)', 'metro', false, 9999, 10, 80, 8, 'yes', 'yes', 2.2, null, 4),
+      mkLink('m2a_1', 'andheri_w', 'malad_w', 'Metro L2A Yellow (Andheri–Malad)', 'metro', false, 9999, 9, 80, 8, 'yes', 'yes', 2.2, null, 6),
+      mkLink('m2a_2', 'malad_w', 'dahisar', 'Metro L2A Yellow (Malad–Dahisar)', 'metro', false, 9999, 10, 80, 8, 'yes', 'yes', 2.2, null, 6),
+      mkLink('m7_1', 'andheri_e', 'goregaon_e', 'Metro L7 Red (Andheri–Goregaon)', 'metro', false, 9999, 8, 80, 8, 'yes', 'yes', 2.2, null, 6),
+      mkLink('m7_2', 'goregaon_e', 'dahisar', 'Metro L7 Red (Goregaon–Dahisar)', 'metro', false, 9999, 11, 80, 8, 'yes', 'yes', 2.2, null, 6),
+
+      // Suburban Rail (Surface Tracks — Flood at 35-46cm)
+      mkLink('wr_1', 'marine', 'dadar_w', 'Western Rail South', 'rail', false, 9999, 12, 42, 7, 'yes', 'no', 1.0, null, 4),
+      mkLink('wr_2', 'dadar_w', 'andheri_w', 'Western Rail Mid', 'rail', false, 9999, 15, 40, 7, 'yes', 'no', 1.0, null, 4),
+      mkLink('wr_3', 'andheri_w', 'borivali_w', 'Western Rail North', 'rail', false, 9999, 15, 45, 7, 'yes', 'no', 1.0, null, 4),
+      mkLink('cr_1', 'fort', 'dadar_e', 'Central Rail South', 'rail', false, 9999, 11, 38, 7, 'yes', 'no', 1.0, null, 4),
+      mkLink('cr_2', 'dadar_e', 'kurla_w', 'Central Rail (Dadar–Sion–Kurla)', 'rail', false, 9999, 10, 35, 7, 'yes', 'no', 1.0, null, 4),
+      mkLink('cr_3', 'kurla_w', 'mulund', 'Central Rail North', 'rail', false, 9999, 16, 44, 7, 'yes', 'no', 1.0, null, 4),
+      mkLink('hr_1', 'fort', 'kurla_e', 'Harbour Rail (CSMT–Wadala–Kurla)', 'rail', false, 9999, 16, 34, 7, 'yes', 'no', 1.0, null, 8),
+      mkLink('hr_2', 'kurla_e', 'vashi', 'Harbour Rail (Kurla–Vashi)', 'rail', false, 9999, 18, 36, 7, 'yes', 'no', 1.0, null, 8),
+
+      // Road-Coupled BEST Arterial Buses (auto-sever when road fails!)
+      mkLink('best_1', 'sion', 'kurla_w', 'BEST 302 (Sion–Kurla LBS)', 'best', false, 9999, 10, 99, 3, 'no', 'no', 0.72, 'r_sio_kw', 10),
+      mkLink('best_2', 'bkc', 'kurla_w', 'BEST 310 (BKC–Kurla)', 'best', false, 9999, 8, 99, 3, 'yes', 'no', 0.72, 'r_bkc_kw', 8),
+      mkLink('best_3', 'parel', 'dadar_e', 'BEST 66 (Hindmata–Dadar)', 'best', false, 9999, 7, 99, 3, 'yes', 'no', 0.72, 'r_par_de', 8),
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      mode: 'recovered',
+      tool: 'inspect',
+      floodDepth: 65,
+      spatialShift: 'mithi',
+      budgetCr: 22,
+      enforceSafe: false,
+      nightMode: false,
+      manualBreaks: new Set(),
+      manualRepairs: new Set(),
+      customFloods: [],     // { x, z, radius, depth, mesh }
+      customShuttles: [],   // { id, u, v, name, freeFlowMin, costCr, mesh }
+      customHospitals: [],  // { id, name, ward, x, z, mesh }
+      shuttleStartWard: null,
+      selectedEntity: null, // { type: 'ward'|'link', id }
+      betweenness: {},
+      baseline: null,
+      disrupted: null,
+      recovered: null,
+      benchmarks: null,
+      ensembleRankings: null,
+    };
+
+    // =========================================================================
+    // 3. CORE 4-STAGE SC-1 GRAPH, DIJKSTRA, BPR & GREEDY OPTIMIZER ENGINE
+    // =========================================================================
+    const T_CAP = 90, ACCESS_THRESH = 30;
+
+    function shiftMult(area, shift) {
+      if (shift === 'mithi') return area === 'mithi' ? 1.25 : (area === 'harbour' ? 0.92 : 0.78);
+      if (shift === 'coastal') return area === 'coastal' ? 1.28 : (area === 'mithi' ? 0.95 : 0.72);
+      if (shift === 'western') return area === 'western' ? 1.28 : (area === 'mithi' ? 0.90 : 0.72);
+      if (shift === 'harbour') return area === 'harbour' ? 1.28 : (area === 'mithi' ? 0.95 : 0.72);
+      return 1.0;
+    }
+
+    function getAllDestinations() {
+      const list = BASE_DESTS.map(d => ({ ...d }));
+      for (const h of state.customHospitals) {
+        list.push({ id: h.id, name: h.name, type: 'hospital', ward: h.ward });
+      }
+      return list;
+    }
+
+    function computeFailedSet() {
+      const failed = new Set(state.manualBreaks);
+      for (const l of LINKS) {
+        if (state.manualRepairs.has(l.id)) { failed.delete(l.id); continue; }
+        if (l.coupledRoadId) continue; // handled in pass 2
+        const uW = WARD_MAP[l.u], vW = WARD_MAP[l.v];
+        const mult = Math.max(shiftMult(uW.area, state.spatialShift), shiftMult(vW.area, state.spatialShift));
+        let localDepth = state.floodDepth * mult;
+        // Check custom painted flood zones
+        const mx = (uW.x + vW.x) * 0.5, mz = (uW.z + vW.z) * 0.5;
+        for (const cf of state.customFloods) {
+          if (Math.hypot(mx - cf.x, mz - cf.z) < cf.radius) {
+            localDepth = Math.max(localDepth, cf.depth);
+          }
+        }
+        if (localDepth > l.floodThresholdCm) failed.add(l.id);
+      }
+      // Pass 2: road-coupled BEST buses auto-sever when underlying road fails
+      for (const l of LINKS) {
+        if (l.coupledRoadId && failed.has(l.coupledRoadId)) failed.add(l.id);
+      }
+      return failed;
+    }
+
+    function buildAdj(failedSet, shuttles, bprMult, enforceSafe) {
+      const adj = {};
+      for (const w of WARDS) adj[w.id] = [];
+      const add = (u, v, w, id, mode) => {
+        adj[u].push({ to: v, w, id, mode });
+        adj[v].push({ to: u, w, id, mode });
+      };
+      for (const l of LINKS) {
+        if (failedSet.has(l.id)) continue;
+        let w = l.mode === 'road'
+          ? l.freeFlowMin * (bprMult[l.id] || 1.0)
+          : l.freeFlowMin + 0.5 * l.headwayMin * 0.45;
+        if (enforceSafe && (l.lit === 'no' || l.step === 'no')) w *= 1.55;
+        add(l.u, l.v, w, l.id, l.mode);
+      }
+      for (const s of shuttles) add(s.u, s.v, s.freeFlowMin, s.id, 'shuttle');
+      return adj;
+    }
+
+    function multiSourceDijkstra(adj, sources) {
+      const dist = {}, nextHop = {};
+      for (const w of WARDS) dist[w.id] = Infinity;
+      const heap = [];
+      const push = (n, d) => {
+        heap.push([d, n]);
+        let i = heap.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heap[p][0] <= heap[i][0]) break;
+          [heap[p], heap[i]] = [heap[i], heap[p]];
+          i = p;
+        }
+      };
+      const pop = () => {
+        const top = heap[0], last = heap.pop();
+        if (heap.length) {
+          heap[0] = last;
+          let i = 0;
+          while (true) {
+            let l = 2*i+1, r = 2*i+2, s = i;
+            if (l < heap.length && heap[l][0] < heap[s][0]) s = l;
+            if (r < heap.length && heap[r][0] < heap[s][0]) s = r;
+            if (s === i) break;
+            [heap[i], heap[s]] = [heap[s], heap[i]];
+            i = s;
+          }
+        }
+        return top;
+      };
+      for (const src of sources) {
+        if (dist[src] > 0) { dist[src] = 0; push(src, 0); }
+      }
+      while (heap.length) {
+        const [d, u] = pop();
+        if (d > dist[u]) continue;
+        for (const e of adj[u]) {
+          const nd = d + e.w;
+          if (nd < dist[e.to]) {
+            dist[e.to] = nd;
+            nextHop[e.to] = { to: u, id: e.id, mode: e.mode };
+            push(e.to, nd);
+          }
+        }
+      }
+      return { dist, nextHop };
+    }
+
+    function computeBPR(failedSet, shuttles, enforceSafe) {
+      const adj = buildAdj(failedSet, shuttles, {}, enforceSafe);
+      const hospWards = getAllDestinations().filter(d => d.type === 'hospital').map(d => d.ward);
+      const { nextHop } = multiSourceDijkstra(adj, hospWards);
+      const vol = {};
+      for (const w of WARDS) {
+        let cur = w.id, g = 0;
+        const dem = (w.pop / 1000) * 14;
+        while (nextHop[cur] && g < 28) {
+          const h = nextHop[cur];
+          if (h.mode === 'road') vol[h.id] = (vol[h.id] || 0) + dem;
+          cur = h.to; g++;
+        }
+      }
+      const bprMult = {}, alerts = [];
+      for (const l of LINKS) {
+        if (l.mode !== 'road' || failedSet.has(l.id)) continue;
+        const vc = (vol[l.id] || 0) / l.capacity;
+        const mult = Math.min(3.2, 1 + 0.15 * Math.pow(vc, 4));
+        bprMult[l.id] = mult;
+        if (vc > 0.85) alerts.push({ id: l.id, name: l.name, vc: vc.toFixed(2), add: (l.freeFlowMin*(mult-1)).toFixed(1) });
+      }
+      alerts.sort((a,b) => parseFloat(b.vc) - parseFloat(a.vc));
+      return { bprMult, alerts: alerts.slice(0, 5) };
+    }
+
+    function giantComponentPct(adj) {
+      const vis = new Set(); let maxC = 0;
+      for (const w of WARDS) {
+        if (vis.has(w.id)) continue;
+        let sz = 0; const q = [w.id]; vis.add(w.id);
+        while (q.length) {
+          const u = q.shift(); sz++;
+          for (const e of adj[u]) if (!vis.has(e.to)) { vis.add(e.to); q.push(e.to); }
+        }
+        if (sz > maxC) maxC = sz;
+      }
+      return (maxC / WARDS.length) * 100;
+    }
+
+    function evaluateNetwork(failedSet, shuttles, baselineRes, enforceSafe) {
+      const allShuttles = [...state.customShuttles, ...shuttles];
+      const { bprMult, alerts } = computeBPR(failedSet, allShuttles, enforceSafe);
+      const adj = buildAdj(failedSet, allShuttles, bprMult, enforceSafe);
+      const dests = getAllDestinations();
+      const hRes = multiSourceDijkstra(adj, dests.filter(d => d.type === 'hospital').map(d => d.ward));
+      const sRes = multiSourceDijkstra(adj, dests.filter(d => d.type === 'school').map(d => d.ward));
+      const mRes = multiSourceDijkstra(adj, dests.filter(d => d.type === 'market').map(d => d.ward));
+
+      let totPop = 0, accPop = 0, isolated = 0, rSum = 0, rCnt = 0, unreach = 0, lhs = 0;
+      const wardMetrics = {};
+      for (const w of WARDS) {
+        totPop += w.pop;
+        const th = hRes.dist[w.id], ts = sRes.dist[w.id], tm = mRes.dist[w.id];
+        const isUn = !isFinite(th) || th > 65;
+        const comp = isUn ? Infinity : 0.5*th + 0.25*Math.min(ts, T_CAP) + 0.25*Math.min(tm, T_CAP);
+        if (comp <= ACCESS_THRESH) accPop += w.pop;
+        if (isUn || th > 50) isolated++;
+        if (isFinite(th)) { rSum += th; rCnt++; } else unreach++;
+
+        const baseT = baselineRes ? baselineRes.wardMetrics[w.id].cappedH : Math.min(th, T_CAP);
+        const capH = Math.min(th, T_CAP);
+        const harm = (w.pop / 1000) * w.w * Math.max(0, capH - baseT);
+        lhs += harm;
+        wardMetrics[w.id] = {
+          hospMin: th, schoolMin: ts, marketMin: tm, cappedH: capH, comp, harm,
+          status: (isUn || th > 50) ? 'isolated' : (comp > ACCESS_THRESH ? 'delayed' : 'connected')
+        };
+      }
+      return {
+        failedSet: new Set(failedSet), shuttles: allShuttles, bprMult, alerts, wardMetrics,
+        hospNextHop: hRes.nextHop,
+        accessPct: (accPop / totPop) * 100, isolated,
+        avgTime: rCnt ? rSum / rCnt : T_CAP, unreach,
+        connPct: giantComponentPct(adj), lifelineScore: lhs
+      };
+    }
+
+    function computeBetweenness() {
+      const adj = buildAdj(new Set(), [], {}, false);
+      const cnt = {}; LINKS.forEach(l => cnt[l.id] = 0);
+      for (const s of WARDS) {
+        const { nextHop } = multiSourceDijkstra(adj, [s.id]);
+        for (const d of WARDS) {
+          if (s.id === d.id) continue;
+          let cur = d.id, g = 0;
+          while (nextHop[cur] && g < 24) {
+            cnt[nextHop[cur].id] = (cnt[nextHop[cur].id] || 0) + 1;
+            cur = nextHop[cur].to; g++;
+          }
+        }
+      }
+      return cnt;
+    }
+
+    function runOptimizer(disRes, baseRes, budgetCr, strategy, enforceSafe) {
+      let curFailed = new Set(disRes.failedSet), curShuttles = [], curEv = disRes, spent = 0;
+      const actions = [], used = new Set();
+      const failedRoads = LINKS.filter(l => l.mode === 'road' && curFailed.has(l.id));
+      const metroHubs = ['cuffe','fort','worli','dadar_w','bkc','andheri_e','andheri_w','ghatkopar','goregaon_e','malad_w','dahisar'];
+      const candShuttles = [];
+      for (const w of WARDS) {
+        if (disRes.wardMetrics[w.id].status === 'connected') continue;
+        let bestH = null, bestD = Infinity;
+        for (const hid of metroHubs) {
+          if (hid === w.id) continue;
+          const h = WARD_MAP[hid], d = Math.hypot(w.x - h.x, w.z - h.z);
+          if (d < bestD) { bestD = d; bestH = h; }
+        }
+        if (bestH && bestD < 32) {
+          candShuttles.push({
+            id: `sh_${w.id}_${bestH.id}`, u: w.id, v: bestH.id,
+            name: `Temp Shuttle: ${w.name} ↔ ${bestH.name}`,
+            freeFlowMin: Math.max(6, Math.round(bestD * 0.55)), costCr: 3
+          });
+        }
+      }
+
+      for (let step = 0; step < 10; step++) {
+        const rem = budgetCr - spent;
+        if (rem < 3) break;
+        const cands = [];
+        for (const r of failedRoads) if (!used.has(r.id) && r.repairCostCr <= rem) cands.push({ type: r.isBridge ? 'bridge' : 'road', item: r, cost: r.repairCostCr });
+        if (strategy === 'lifeline') {
+          for (const s of candShuttles) if (!used.has(s.id) && s.costCr <= rem) cands.push({ type: 'shuttle', item: s, cost: s.costCr });
+        }
+        if (!cands.length) break;
+
+        let best = null, bestEv = null, bestScore = -1;
+        if (strategy === 'random') {
+          const p = cands[(step * 5 + 2) % cands.length];
+          const nf = new Set(curFailed); nf.delete(p.item.id);
+          LINKS.forEach(t => { if (t.coupledRoadId === p.item.id) nf.delete(t.id); });
+          best = p; bestEv = evaluateNetwork(nf, curShuttles, baseRes, enforceSafe);
+        } else if (strategy === 'betweenness') {
+          cands.sort((a,b) => (state.betweenness[b.item.id]||0) - (state.betweenness[a.item.id]||0));
+          const p = cands[0];
+          const nf = new Set(curFailed); nf.delete(p.item.id);
+          LINKS.forEach(t => { if (t.coupledRoadId === p.item.id) nf.delete(t.id); });
+          best = p; bestEv = evaluateNetwork(nf, curShuttles, baseRes, enforceSafe);
+        } else {
+          for (const c of cands) {
+            const nf = new Set(curFailed), ns = [...curShuttles];
+            if (c.type === 'shuttle') ns.push(c.item);
+            else {
+              nf.delete(c.item.id);
+              LINKS.forEach(t => { if (t.coupledRoadId === c.item.id) nf.delete(t.id); });
+            }
+            const ev = evaluateNetwork(nf, ns, baseRes, enforceSafe);
+            const dh = curEv.lifelineScore - ev.lifelineScore;
+            if (dh / c.cost > bestScore && dh > 4) { bestScore = dh / c.cost; best = c; bestEv = ev; }
+          }
+        }
+        if (!best || !bestEv) break;
+        const dh = Math.max(0, curEv.lifelineScore - bestEv.lifelineScore);
+        used.add(best.item.id); spent += best.cost;
+        if (best.type === 'shuttle') curShuttles.push(best.item);
+        else {
+          curFailed.delete(best.item.id);
+          LINKS.forEach(t => { if (t.coupledRoadId === best.item.id) curFailed.delete(t.id); });
+        }
+        actions.push({
+          rank: actions.length + 1, id: best.item.id, name: best.item.name, type: best.type,
+          costCr: best.cost, deltaHarm: Math.round(dh), u: best.item.u, v: best.item.v
+        });
+        curEv = bestEv;
+      }
+      return { evalRes: curEv, actions, spent, shuttles: curShuttles };
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 3D ARCHITECTURAL MUMBAI DIGITAL TWIN SCENE
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xE9EFF3);
+    scene.fog = new THREE.FogExp2(0xE9EFF3, 0.0022);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 900);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    // Architectural Daylight Lighting
+    const hemiLight = new THREE.HemisphereLight(0xFFFFFF, 0xCBD5E1, 0.78);
+    scene.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight(0xFFFBF0, 0.92);
+    sunLight.position.set(85, 130, 65);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 360;
+    const dCam = 135;
+    sunLight.shadow.camera.left = -dCam; sunLight.shadow.camera.right = dCam;
+    sunLight.shadow.camera.top = dCam; sunLight.shadow.camera.bottom = -dCam;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    // Groups for Clean Layer Toggles
+    const grpWorld = new THREE.Group();
+    const grpBuildings = new THREE.Group();
+    const grpLinks = new THREE.Group();
+    const grpTransit = new THREE.Group();
+    const grpWards = new THREE.Group();
+    const grpDests = new THREE.Group();
+    const grpShuttles = new THREE.Group();
+    const grpVehicles = new THREE.Group();
+    const grpFlood = new THREE.Group();
+    const grpPath = new THREE.Group();
+    const grpBarriers = new THREE.Group();
+    scene.add(grpWorld, grpBuildings, grpLinks, grpTransit, grpWards, grpDests, grpShuttles, grpVehicles, grpFlood, grpPath, grpBarriers);
+
+    // 4A. Ocean Plane (Arabian Sea & Thane Creek)
+    const oceanGeo = new THREE.PlaneGeometry(700, 700);
+    const oceanMat = new THREE.MeshStandardMaterial({ color: 0xB9D5E4, roughness: 0.45, metalness: 0.08 });
+    const oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+    oceanMesh.rotation.x = -Math.PI / 2;
+    oceanMesh.position.y = -0.25;
+    oceanMesh.receiveShadow = true;
+    grpWorld.add(oceanMesh);
+
+    // Helper: Build Extruded Land Polygon from [lng, lat] pairs
+    function makeLandMesh(pts, color, depth, yPos) {
+      const shape = new THREE.Shape();
+      pts.forEach((pt, i) => {
+        const p = proj(pt[0], pt[1]);
+        if (i === 0) shape.moveTo(p.x, -p.z);
+        else shape.lineTo(p.x, -p.z);
+      });
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 2 });
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0.02 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.y = yPos;
+      mesh.receiveShadow = true;
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    // Accurate Mumbai Peninsula & Salsette Island Silhouette
+    const mumbaiPoly = [
+      [72.808, 18.896], [72.826, 18.902], [72.838, 18.932], [72.852, 18.970],
+      [72.868, 19.005], [72.890, 19.028], [72.928, 19.035], [72.946, 19.055],
+      [72.936, 19.090], [72.950, 19.138], [72.972, 19.175], [72.950, 19.220],
+      [72.890, 19.268], [72.845, 19.264], [72.825, 19.225], [72.820, 19.175],
+      [72.815, 19.120], [72.818, 19.085], [72.816, 19.052], [72.832, 19.044],
+      [72.835, 19.035], [72.812, 19.012], [72.806, 18.985], [72.794, 18.952],
+      [72.812, 18.936], [72.816, 18.918]
+    ];
+    const mumbaiLand = makeLandMesh(mumbaiPoly, 0xEFECE5, 0.55, -0.15);
+    mumbaiLand.userData = { isLand: true };
+    grpWorld.add(mumbaiLand);
+
+    // Navi Mumbai Coastline across Thane Creek
+    const naviPoly = [
+      [72.982, 19.020], [73.045, 19.020], [73.045, 19.210], [72.985, 19.205],
+      [72.978, 19.155], [72.982, 19.100], [72.980, 19.058]
+    ];
+    const naviLand = makeLandMesh(naviPoly, 0xE8E4DC, 0.55, -0.15);
+    naviLand.userData = { isLand: true };
+    grpWorld.add(naviLand);
+
+    // Sanjay Gandhi National Park & Aarey Green Hills
+    const sgnpPoly = [
+      [72.878, 19.145], [72.922, 19.150], [72.936, 19.195], [72.912, 19.238], [72.874, 19.228], [72.872, 19.175]
+    ];
+    grpWorld.add(makeLandMesh(sgnpPoly, 0xC5D4BC, 1.35, 0.25));
+
+    // Powai & Vihar Lakes
+    const powaiLake = makeLandMesh([[72.898,19.124],[72.913,19.125],[72.914,19.136],[72.899,19.134]], 0x8FBDD3, 0.12, 0.42);
+    grpWorld.add(powaiLake);
+
+    // Mithi River Channel Ribbon (Powai -> Kurla -> BKC -> Mahim Bay)
+    const mithiPts = [[72.900,19.122],[72.885,19.092],[72.877,19.072],[72.866,19.060],[72.852,19.048],[72.838,19.045]].map(pt => {
+      const p = proj(pt[0], pt[1]); return new THREE.Vector3(p.x, 0.46, p.z);
+    });
+    const mithiCurve = new THREE.CatmullRomCurve3(mithiPts);
+    const mithiGeo = new THREE.TubeGeometry(mithiCurve, 32, 0.65, 6, false);
+    const mithiMesh = new THREE.Mesh(mithiGeo, new THREE.MeshStandardMaterial({ color: 0x7FB3CE, roughness: 0.35 }));
+    mithiMesh.scale.y = 0.2;
+    grpWorld.add(mithiMesh);
+
+    // 4B. Procedural 3D Architectural Building Clusters around each Ward
+    const bldgMatLight = new THREE.MeshStandardMaterial({ color: 0xF7F5F0, roughness: 0.75 });
+    const bldgMatWarm = new THREE.MeshStandardMaterial({ color: 0xE5E0D5, roughness: 0.8 });
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+    WARDS.forEach((w, wi) => {
+      const count = Math.min(14, Math.max(5, Math.round(w.pop / 24000)));
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + (wi * 0.7);
+        const rad = 1.6 + ((i * 19 + wi * 7) % 10) * 0.32;
+        const bx = w.x + Math.cos(ang) * rad;
+        const bz = w.z + Math.sin(ang) * rad;
+        const bw = 0.75 + ((i * 13) % 5) * 0.18;
+        const bd = 0.75 + ((i * 17) % 5) * 0.18;
+        const bh = Math.max(0.9, w.height * (0.45 + ((i * 23 + wi) % 10) * 0.08));
+        const m = new THREE.Mesh(boxGeo, (i + wi) % 2 === 0 ? bldgMatLight : bldgMatWarm);
+        m.scale.set(bw, bh, bd);
+        m.position.set(bx, 0.4 + bh * 0.5, bz);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        grpBuildings.add(m);
+      }
+    });
+
+    // 4C. Iconic 3D Bandra-Worli Sea Link Cable-Stayed Pylons
+    function buildSeaLinkTowers() {
+      const wA = WARD_MAP['worli'], wB = WARD_MAP['bandra_w'];
+      const midX = (wA.x + wB.x) * 0.5 - 3.2, midZ = (wA.z + wB.z) * 0.5;
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.4 });
+      const cableMat = new THREE.LineBasicMaterial({ color: 0x94A3B8, transparent: true, opacity: 0.75 });
+      [-2.2, 2.2].forEach(off => {
+        const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 9.5, 6), towerMat);
+        pylon.position.set(midX, 4.75, midZ + off);
+        pylon.castShadow = true;
+        grpWorld.add(pylon);
+        // Stay cables
+        for (let k = -4; k <= 4; k++) {
+          if (k === 0) continue;
+          const pts = [new THREE.Vector3(midX, 8.6, midZ + off), new THREE.Vector3(midX + k*0.15, 2.4, midZ + off + k*1.6)];
+          grpWorld.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), cableMat));
+        }
+      });
+    }
+    buildSeaLinkTowers();
+
+    // 4D. Road, Bridge & Transit 3D Meshes (Interactive Raycast Targets)
+    const linkMeshes = {};
+    const clickableObjects = [];
+
+    LINKS.forEach(l => {
+      const u = WARD_MAP[l.u], v = WARD_MAP[l.v];
+      let pts;
+      if (l.id === 'r_bwsl') {
+        const mx = (u.x + v.x) * 0.5 - 3.5, mz = (u.z + v.z) * 0.5;
+        pts = [new THREE.Vector3(u.x, l.yElev, u.z), new THREE.Vector3(mx, l.yElev + 0.5, mz), new THREE.Vector3(v.x, l.yElev, v.z)];
+      } else if (l.id === 'r_atal') {
+        const mx = (u.x + v.x) * 0.5, mz = (u.z + v.z) * 0.5 + 3.2;
+        pts = [new THREE.Vector3(u.x, l.yElev, u.z), new THREE.Vector3(mx, l.yElev + 0.2, mz), new THREE.Vector3(v.x, l.yElev, v.z)];
+      } else {
+        pts = [new THREE.Vector3(u.x, l.yElev, u.z), new THREE.Vector3(v.x, l.yElev, v.z)];
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      l.curve = curve;
+      const rad = l.isBridge ? 0.34 : (l.kind === 'expressway' ? 0.32 : (l.mode === 'transit' ? 0.22 : 0.22));
+      const geo = new THREE.TubeGeometry(curve, l.id === 'r_bwsl' ? 20 : 8, rad, 6, false);
+      const mat = new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.55 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.scale.y = 0.45;
+      mesh.userData = { entityType: 'link', id: l.id };
+      if (l.mode === 'transit') grpTransit.add(mesh);
+      else grpLinks.add(mesh);
+      linkMeshes[l.id] = mesh;
+      clickableObjects.push(mesh);
+    });
+
+    // 4E. Ward Nodes (3D Cylinders + Halos)
+    const wardMeshes = {};
+    WARDS.forEach(w => {
+      const r = 0.85 + (w.pop / 280000) * 0.65;
+      const mesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(r, r * 1.1, 0.55, 16),
+        new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.4 })
+      );
+      mesh.position.set(w.x, 0.72, w.z);
+      mesh.castShadow = true;
+      mesh.userData = { entityType: 'ward', id: w.id };
+      grpWards.add(mesh);
+      wardMeshes[w.id] = mesh;
+      clickableObjects.push(mesh);
+    });
+
+    // 4F. Essential Destination 3D Architectural Markers
+    function addDestMarker(d) {
+      const w = WARD_MAP[d.ward];
+      const x = d.x !== undefined ? d.x : w.x + (d.dx || 0);
+      const z = d.z !== undefined ? d.z : w.z + (d.dz || 0);
+      const g = new THREE.Group();
+      if (d.type === 'hospital') {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.1), new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.4 }));
+        base.position.y = 1.1;
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.25, 0.25), new THREE.MeshBasicMaterial({ color: 0xDC2626 }));
+        const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.8), new THREE.MeshBasicMaterial({ color: 0xDC2626 }));
+        c1.position.y = 1.9; c2.position.y = 1.9;
+        g.add(base, c1, c2);
+      } else if (d.type === 'school') {
+        const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.65), new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.35 }));
+        m.position.y = 1.5; g.add(m);
+      } else {
+        const m = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.2, 6), new THREE.MeshStandardMaterial({ color: 0xD97706, roughness: 0.4 }));
+        m.position.y = 1.2; g.add(m);
+      }
+      g.position.set(x, 0, z);
+      grpDests.add(g);
+      return g;
+    }
+    BASE_DESTS.forEach(addDestMarker);
+
+    // 4G. Animated 3D Rising Floodwater Surface
+    const floodGeo = new THREE.PlaneGeometry(180, 210, 24, 24);
+    const floodMat = new THREE.MeshStandardMaterial({
+      color: 0x1E6FA8, transparent: true, opacity: 0.44, roughness: 0.2, metalness: 0.1, side: THREE.DoubleSide
+    });
+    const globalFloodMesh = new THREE.Mesh(floodGeo, floodMat);
+    globalFloodMesh.rotation.x = -Math.PI / 2;
+    globalFloodMesh.position.set(0, 0.1, 0);
+    grpFlood.add(globalFloodMesh);
+
+    // 4H. Live 3D Animated Traffic Vehicles (160 Vehicles)
+    const vehicles = [];
+    const vehGeo = new THREE.BoxGeometry(0.45, 0.28, 0.85);
+    const matCar = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.4 });
+    const matShuttle = new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.3 });
+    const matTrain = new THREE.MeshStandardMaterial({ color: 0x4338CA, roughness: 0.35 });
+    const matAmb = new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.3 });
+
+    for (let i = 0; i < 160; i++) {
+      const mesh = new THREE.Mesh(vehGeo, i % 14 === 0 ? matAmb : matCar);
+      mesh.castShadow = true;
+      grpVehicles.add(mesh);
+      vehicles.push({
+        mesh, linkIdx: i % LINKS.length, t: Math.random(), dir: i % 2 === 0 ? 1 : -1,
+        baseSpeed: 0.08 + (i % 7) * 0.015, isAmb: i % 14 === 0, isShuttle: false, shuttleObj: null
+      });
+    }
+
+    // =========================================================================
+    // 5. CUSTOM INLINE 3D ORBIT / PAN / ZOOM / TILT CAMERA CONTROLLER
+    // =========================================================================
+    const camState = {
+      target: new THREE.Vector3(-4, 0, 2),
+      desiredTarget: new THREE.Vector3(-4, 0, 2),
+      theta: 0.42, desiredTheta: 0.42,
+      phi: 0.92, desiredPhi: 0.92,
+      radius: 138, desiredRadius: 138,
+      isDragging: false, dragMode: 'orbit', prevX: 0, prevY: 0, downX: 0, downY: 0
+    };
+
+    const domEl = renderer.domElement;
+    domEl.addEventListener('contextmenu', e => e.preventDefault());
+    domEl.addEventListener('pointerdown', e => {
+      camState.isDragging = true;
+      camState.dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      camState.prevX = camState.downX = e.clientX;
+      camState.prevY = camState.downY = e.clientY;
+    });
+    window.addEventListener('pointermove', e => {
+      if (camState.isDragging) {
+        const dx = e.clientX - camState.prevX, dy = e.clientY - camState.prevY;
+        camState.prevX = e.clientX; camState.prevY = e.clientY;
+        if (camState.dragMode === 'orbit') {
+          camState.desiredTheta -= dx * 0.006;
+          camState.desiredPhi = Math.max(0.18, Math.min(1.42, camState.desiredPhi - dy * 0.006));
+        } else {
+          const panSpeed = camState.desiredRadius * 0.0014;
+          const right = new THREE.Vector3(Math.cos(camState.theta), 0, -Math.sin(camState.theta));
+          const fwd = new THREE.Vector3(-Math.sin(camState.theta), 0, -Math.cos(camState.theta));
+          camState.desiredTarget.addScaledVector(right, -dx * panSpeed);
+          camState.desiredTarget.addScaledVector(fwd, dy * panSpeed);
+        }
+      } else {
+        handleHover3D(e);
+      }
+    });
+    window.addEventListener('pointerup', e => {
+      if (!camState.isDragging) return;
+      camState.isDragging = false;
+      if (Math.hypot(e.clientX - camState.downX, e.clientY - camState.downY) < 5 && e.button === 0) {
+        handleClick3D(e);
+      }
+    });
+    domEl.addEventListener('wheel', e => {
+      e.preventDefault();
+      camState.desiredRadius = Math.max(24, Math.min(260, camState.desiredRadius * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+
+    function flyToCamera(x, z, radius, phi = 0.82, theta = 0.4) {
+      camState.desiredTarget.set(x, 0, z);
+      camState.desiredRadius = radius;
+      camState.desiredPhi = phi;
+      camState.desiredTheta = theta;
+    }
+
+    // =========================================================================
+    // 6. 3D RAYCAST SANDBOX INTERACTIONS (7 TOOLS)
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const mouseNDC = new THREE.Vector2();
+    const tooltip = document.getElementById('tooltip-3d');
+
+    function setNDC(e) {
+      const rect = domEl.getBoundingClientRect();
+      mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function handleHover3D(e) {
+      if (e.target !== domEl) { tooltip.style.display = 'none'; return; }
+      setNDC(e);
+      raycaster.setFromCamera(mouseNDC, camera);
+      const hits = raycaster.intersectObjects(clickableObjects, false);
+      if (!hits.length) { tooltip.style.display = 'none'; domEl.style.cursor = state.tool === 'inspect' ? 'grab' : 'crosshair'; return; }
+
+      domEl.style.cursor = 'pointer';
+      const u = hits[0].object.userData;
+      const ev = getActiveEval();
+      let html = '';
+      if (u.entityType === 'ward') {
+        const w = WARD_MAP[u.id], m = ev.wardMetrics[u.id];
+        html = `<b>${w.name}</b><br>Pop: ${(w.pop/1000).toFixed(0)}k · Vuln: ${w.w}<br>Hospital: <span class="mono">${isFinite(m.hospMin) ? m.hospMin.toFixed(1)+'m' : 'ISOLATED'}</span>`;
+      } else {
+        const l = LINKS.find(x => x.id === u.id);
+        const fail = ev.failedSet.has(l.id);
+        html = `<b>${l.name}</b><br>Status: <b style="color:${fail ? '#DC2626' : '#0F766E'}">${fail ? 'SEVERED / FLOODED' : 'OPEN'}</b><br>Cutoff: ${l.floodThresholdCm}cm · Cost: ₹${l.repairCostCr}Cr`;
+      }
+      tooltip.innerHTML = html;
+      tooltip.style.display = 'block';
+      tooltip.style.left = (e.clientX + 14) + 'px';
+      tooltip.style.top = (e.clientY + 14) + 'px';
+    }
+
+    function handleClick3D(e) {
+      setNDC(e);
+      raycaster.setFromCamera(mouseNDC, camera);
+
+      if (state.tool === 'flood' || state.tool === 'hospital') {
+        const landHits = raycaster.intersectObjects([mumbaiLand, naviLand], false);
+        if (!landHits.length) return;
+        const pt = landHits[0].point;
+        if (state.tool === 'flood') {
+          const mesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(8.5, 9.5, 0.35, 24),
+            new THREE.MeshStandardMaterial({ color: 0x1E6FA8, transparent: true, opacity: 0.62, roughness: 0.2 })
+          );
+          mesh.position.set(pt.x, 0.58, pt.z);
+          grpFlood.add(mesh);
+          state.customFloods.push({ x: pt.x, z: pt.z, radius: 9.5, depth: 75, mesh });
+          showToast('Dropped localized 75cm cloudburst flood zone.');
+          recomputeAll();
+        } else {
+          // Find nearest ward to attach Field Hospital
+          let nearW = WARDS[0], bestD = Infinity;
+          for (const w of WARDS) { const d = Math.hypot(w.x - pt.x, w.z - pt.z); if (d < bestD) { bestD = d; nearW = w; } }
+          const id = 'fh_' + Date.now();
+          const hObj = { id, name: `Field Relief Hospital (${nearW.name})`, type: 'hospital', ward: nearW.id, x: pt.x, z: pt.z };
+          hObj.mesh = addDestMarker(hObj);
+          state.customHospitals.push(hObj);
+          showToast(`Deployed Mobile Field Hospital near ${nearW.name} — isolated wards reconnecting!`);
+          recomputeAll();
+        }
+        return;
+      }
+
+      const hits = raycaster.intersectObjects(clickableObjects, false);
+      if (!hits.length) return;
+      const u = hits[0].object.userData;
+
+      if (state.tool === 'inspect') {
+        state.selectedEntity = u;
+        switchTab('inspect');
+        renderSelectedInspector();
+        renderSelectedPath3D();
+      } else if (state.tool === 'break' && u.entityType === 'link') {
+        state.manualRepairs.delete(u.id);
+        state.manualBreaks.add(u.id);
+        showToast(`Severed link: ${LINKS.find(x => x.id === u.id).name}`);
+        recomputeAll();
+      } else if (state.tool === 'repair' && u.entityType === 'link') {
+        state.manualBreaks.delete(u.id);
+        state.manualRepairs.add(u.id);
+        showToast(`Repair crew reopened: ${LINKS.find(x => x.id === u.id).name}`);
+        recomputeAll();
+      } else if (state.tool === 'fortify' && u.entityType === 'link') {
+        const l = LINKS.find(x => x.id === u.id);
+        l.floodThresholdCm = 100;
+        state.manualBreaks.delete(u.id);
+        showToast(`Fortified ${l.name} to 100cm flood resilience!`);
+        recomputeAll();
+      } else if (state.tool === 'shuttle' && u.entityType === 'ward') {
+        if (!state.shuttleStartWard) {
+          state.shuttleStartWard = u.id;
+          showToast(`Shuttle Origin: ${WARD_MAP[u.id].name}. Now click destination Ward in 3D.`);
+        } else if (state.shuttleStartWard !== u.id) {
+          const wA = WARD_MAP[state.shuttleStartWard], wB = WARD_MAP[u.id];
+          const d = Math.hypot(wA.x - wB.x, wA.z - wB.z);
+          state.customShuttles.push({
+            id: `ush_${Date.now()}`, u: wA.id, v: wB.id,
+            name: `Custom Shuttle: ${wA.name} ↔ ${wB.name}`,
+            freeFlowMin: Math.max(5, Math.round(d * 0.5)), costCr: 3
+          });
+          state.shuttleStartWard = null;
+          showToast(`Launched Custom Emergency Shuttle: ${wA.name} ↔ ${wB.name}`);
+          recomputeAll();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. SIMULATION RECOMPUTE & 3D VISUAL SYNC
+    // =========================================================================
+    function getActiveEval() {
+      if (state.mode === 'baseline') return state.baseline;
+      if (state.mode === 'disrupted') return state.disrupted;
+      return state.recovered.evalRes;
+    }
+
+    function recomputeAll() {
+      const failedSet = computeFailedSet();
+      state.disrupted = evaluateNetwork(failedSet, [], state.baseline, state.enforceSafe);
+      const nirbadh = runOptimizer(state.disrupted, state.baseline, state.budgetCr, 'lifeline', state.enforceSafe);
+      const betw = runOptimizer(state.disrupted, state.baseline, state.budgetCr, 'betweenness', state.enforceSafe);
+      const rand = runOptimizer(state.disrupted, state.baseline, state.budgetCr, 'random', state.enforceSafe);
+      state.recovered = nirbadh;
+      state.benchmarks = { nirbadh, betw, rand };
+
+      sync3DVisuals();
+      updateKPIs();
+      renderMetricsTab();
+      renderRecoveryTab();
+      renderBridgesTab();
+      if (state.selectedEntity) { renderSelectedInspector(); renderSelectedPath3D(); }
+    }
+
+    function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
+
+    function sync3DVisuals() {
+      const ev = getActiveEval();
+      const disFailed = state.disrupted.failedSet;
+      const showSafety = document.getElementById('lyr-safety').checked;
+
+      // 1. Update Global Flood Plane Height
+      const floodVis = state.mode !== 'baseline' && state.floodDepth >= 18 && document.getElementById('lyr-flood').checked;
+      globalFloodMesh.visible = floodVis;
+      globalFloodMesh.position.y = 0.25 + (state.floodDepth / 100) * 0.36;
+
+      // 2. Update Roads, Bridges & Transit Colors + 3D Warning Barriers
+      clearGroup(grpBarriers);
+      const barGeo = new THREE.ConeGeometry(0.45, 0.9, 4);
+      const barMat = new THREE.MeshStandardMaterial({ color: 0xDC2626, roughness: 0.4 });
+
+      LINKS.forEach(l => {
+        const mesh = linkMeshes[l.id];
+        const isFail = ev.failedSet.has(l.id);
+        const wasRec = state.mode === 'recovered' && disFailed.has(l.id) && !isFail;
+        const bpr = ev.bprMult[l.id] || 1.0;
+
+        let hex = l.mode === 'transit' ? (l.kind === 'metro' ? 0x4338CA : 0x334155) : 0x0F766E;
+        if (isFail) {
+          hex = 0xDC2626;
+          if (l.mode === 'road') {
+            const mp = l.curve.getPoint(0.5);
+            const cone = new THREE.Mesh(barGeo, barMat);
+            cone.position.set(mp.x, mp.y + 0.65, mp.z);
+            grpBarriers.add(cone);
+          }
+        } else if (wasRec) {
+          hex = 0x1D4ED8;
+        } else if (showSafety) {
+          hex = (l.lit === 'yes' && l.step === 'yes') ? 0x0F766E : ((l.lit === 'no' || l.step === 'no') ? 0xDC2626 : 0x64748B);
+        } else if (bpr > 1.15) {
+          hex = 0xD97706;
+        }
+        mesh.material.color.setHex(hex);
+        mesh.material.emissive.setHex(state.nightMode && showSafety && l.lit === 'yes' && !isFail ? 0xF59E0B : 0x000000);
+        mesh.material.emissiveIntensity = state.nightMode && showSafety ? 0.55 : 0;
+      });
+
+      // 3. Update Ward Colors
+      WARDS.forEach(w => {
+        const m = ev.wardMetrics[w.id];
+        const hex = m.status === 'isolated' ? 0xDC2626 : (m.status === 'delayed' ? 0xD97706 : 0x0F766E);
+        wardMeshes[w.id].material.color.setHex(hex);
+      });
+
+      // 4. Render Active Shuttles (Cobalt Blue Elevated Arcs)
+      clearGroup(grpShuttles);
+      const activeShuttles = state.mode === 'recovered' ? ev.shuttles : state.customShuttles;
+      const shMat = new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.3 });
+      activeShuttles.forEach(s => {
+        const a = WARD_MAP[s.u], b = WARD_MAP[s.v];
+        const mid = new THREE.Vector3((a.x+b.x)*0.5, 3.6, (a.z+b.z)*0.5);
+        s.curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(a.x, 1.1, a.z), mid, new THREE.Vector3(b.x, 1.1, b.z));
+        const m = new THREE.Mesh(new THREE.TubeGeometry(s.curve, 20, 0.22, 6, false), shMat);
+        grpShuttles.add(m);
+      });
+    }
+
+    function renderSelectedPath3D() {
+      clearGroup(grpPath);
+      if (!state.selectedEntity || state.selectedEntity.entityType !== 'ward') return;
+      const ev = getActiveEval();
+      const pts = [];
+      let cur = state.selectedEntity.id, g = 0;
+      while (cur && g < 22) {
+        const w = WARD_MAP[cur];
+        pts.push(new THREE.Vector3(w.x, 1.8, w.z));
+        if (!ev.hospNextHop[cur]) break;
+        cur = ev.hospNextHop[cur].to; g++;
+      }
+      if (pts.length > 1) {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const m = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 28, 0.34, 8, false),
+          new THREE.MeshBasicMaterial({ color: 0x1D4ED8 })
+        );
+        grpPath.add(m);
+      }
+    }
+
+    // =========================================================================
+    // 8. UI RENDERERS
+    // =========================================================================
+    function updateKPIs() {
+      const ev = getActiveEval(), dis = state.disrupted;
+      document.getElementById('kpi-access').textContent = ev.accessPct.toFixed(1) + '%';
+      const ad = ev.accessPct - dis.accessPct;
+      const aPill = document.getElementById('kpi-access-d');
+      aPill.textContent = state.mode === 'recovered' ? `+${ad.toFixed(1)}%` : (state.mode === 'disrupted' ? `${(ev.accessPct-state.baseline.accessPct).toFixed(1)}%` : 'Base');
+      aPill.className = `kpi-pill mono ${state.mode === 'disrupted' ? 'pill-red' : 'pill-em'}`;
+
+      document.getElementById('kpi-isolated').textContent = `${ev.isolated} / ${WARDS.length}`;
+      const iPill = document.getElementById('kpi-isolated-d');
+      iPill.textContent = state.mode === 'recovered' ? `-${dis.isolated - ev.isolated} saved` : (ev.isolated + ' cut off');
+      iPill.className = `kpi-pill mono ${ev.isolated > 0 ? 'pill-red' : 'pill-em'}`;
+
+      document.getElementById('kpi-time').textContent = ev.avgTime.toFixed(1) + 'm';
+      document.getElementById('kpi-unreach').textContent = `${ev.unreach} unreach`;
+
+      document.getElementById('kpi-conn').textContent = ev.connPct.toFixed(0) + '%';
+      const drop = dis.lifelineScore > 0 ? ((dis.lifelineScore - ev.lifelineScore) / dis.lifelineScore * 100) : 0;
+      document.getElementById('kpi-lhs').textContent = state.mode === 'recovered' ? `Harm -${drop.toFixed(0)}%` : `LHS ${(ev.lifelineScore/1000).toFixed(1)}k`;
+    }
+
+    function renderMetricsTab() {
+      const { nirbadh, betw, rand } = state.benchmarks, dis = state.disrupted;
+      const calcD = ev => dis.lifelineScore > 0 ? Math.max(0, (dis.lifelineScore - ev.lifelineScore) / dis.lifelineScore * 100) : 0;
+      const rows = [
+        { name: 'Nirbadh (Lifeline)', color: '#0F766E', ev: nirbadh.evalRes, d: calcD(nirbadh.evalRes) },
+        { name: 'Betweenness-Only', color: '#1D4ED8', ev: betw.evalRes, d: calcD(betw.evalRes) },
+        { name: 'Random Repair', color: '#64748B', ev: rand.evalRes, d: calcD(rand.evalRes) },
+      ];
+      document.getElementById('benchmark-chart-box').innerHTML = `
+        <svg viewBox="0 0 280 90" style="width:100%;height:auto;">
+          ${rows.map((r, i) => {
+            const y = 6 + i * 28, w = Math.max(4, (r.d / 100) * 155);
+            return `
+              <text x="0" y="${y+12}" fill="#111827" font-size="9.5" font-weight="600">${r.name}</text>
+              <rect x="98" y="${y+2}" width="155" height="12" rx="3" fill="#E2E8F0"/>
+              <rect x="98" y="${y+2}" width="${w}" height="12" rx="3" fill="${r.color}"/>
+              <text x="${102+w}" y="${y+12}" fill="#111827" font-size="9.5" font-family="monospace" font-weight="700">${r.d.toFixed(0)}%</text>
+            `;
+          }).join('')}
+        </svg>`;
+      document.getElementById('benchmark-tbody').innerHTML = rows.map(r => `
+        <tr>
+          <td style="font-weight:700;color:${r.color};">${r.name}</td>
+          <td class="num">${r.ev.accessPct.toFixed(1)}%</td>
+          <td class="num">${r.ev.isolated}</td>
+          <td class="num" style="font-weight:700;color:${r.color};">-${r.d.toFixed(0)}%</td>
+        </tr>`).join('');
+
+      const alerts = getActiveEval().alerts;
+      document.getElementById('bpr-alerts').innerHTML = alerts.length
+        ? alerts.map(a => `<div class="item-card" style="display:flex;justify-content:space-between;padding:6px 8px;border-left:3px solid var(--amber);">
+            <span style="font-size:10.5px;font-weight:600;">${a.name}</span>
+            <span class="mono" style="font-size:10px;color:var(--amber);font-weight:700;">v/c ${a.vc} (+${a.add}m)</span>
+          </div>`).join('')
+        : `<div style="font-size:10.5px;color:var(--ink-sec);">No detours exceeding BPR capacity (v/c &gt; 0.85).</div>`;
+    }
+
+    function renderRecoveryTab() {
+      const rec = state.recovered;
+      document.getElementById('budget-pill').textContent = `₹${rec.spent} / ₹${state.budgetCr} Cr`;
+      const el = document.getElementById('recovery-list');
+      if (!rec.actions.length) {
+        el.innerHTML = `<div class="control-box" style="font-size:11px;color:var(--ink-sec);">No recovery actions needed or budget is ₹0 Cr.</div>`;
+        return;
+      }
+      el.innerHTML = rec.actions.map(a => {
+        const wU = WARD_MAP[a.u], wV = WARD_MAP[a.v];
+        const mx = (wU.x + wV.x) * 0.5, mz = (wU.z + wV.z) * 0.5;
+        const bCol = a.type === 'shuttle' ? 'background:var(--cobalt-bg);color:var(--cobalt);' : 'background:var(--emerald-bg);color:var(--emerald);';
+        return `<div class="item-card" onclick="window._fly(${mx.toFixed(1)}, ${mz.toFixed(1)})">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <span class="badge" style="${bCol}">#${a.rank} ${a.type}</span>
+            <span class="mono" style="font-size:11px;font-weight:700;">₹${a.costCr} Cr</span>
+          </div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--ink);">${a.name}</div>
+          <div class="mono" style="font-size:10px;color:var(--emerald);margin-top:3px;">&darr; ${(a.deltaHarm/1000).toFixed(1)}k Lifeline Harm Reduced</div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderBridgesTab() {
+      const list = state.ensembleRankings || LINKS.filter(l => l.isBridge || l.kind === 'subway')
+        .map(l => ({ ...l, betw: state.betweenness[l.id] || 0, fails: null }))
+        .sort((a,b) => b.betw - a.betw).slice(0, 10);
+      document.getElementById('bridges-list').innerHTML = list.map((b, i) => {
+        const wU = WARD_MAP[b.u], wV = WARD_MAP[b.v];
+        const mx = (wU.x + wV.x) * 0.5, mz = (wU.z + wV.z) * 0.5;
+        return `<div class="item-card" onclick="window._fly(${mx.toFixed(1)}, ${mz.toFixed(1)})">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:11px;font-weight:700;">#${i+1} ${b.name}</span>
+            <span class="badge" style="background:var(--bg-subtle);color:var(--ink-sec);">${b.kind}</span>
+          </div>
+          <div class="mono" style="display:flex;justify-content:space-between;font-size:10px;color:var(--ink-sec);margin-top:3px;">
+            <span>Betweenness: ${b.betw}</span>
+            <span>Cutoff: ${b.floodThresholdCm}cm${b.fails !== null ? ` · Fails ${b.fails}/20` : ''}</span>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function renderSelectedInspector() {
+      const box = document.getElementById('selected-info');
+      if (!state.selectedEntity) return;
+      const ev = getActiveEval();
+      if (state.selectedEntity.entityType === 'ward') {
+        const w = WARD_MAP[state.selectedEntity.id];
+        const bM = state.baseline.wardMetrics[w.id], dM = state.disrupted.wardMetrics[w.id], rM = state.recovered.evalRes.wardMetrics[w.id];
+        const fmt = v => isFinite(v) ? v.toFixed(1)+'m' : 'ISOLATED';
+        box.innerHTML = `
+          <div style="font-size:13px;font-weight:800;color:var(--ink);">${w.name}</div>
+          <div style="font-size:10px;color:var(--ink-sec);">Pop: ${w.pop.toLocaleString()} · Vuln w=${w.w} · Elev=${w.elev}cm</div>
+          <div style="display:flex;gap:6px;margin-top:4px;">
+            <span class="badge" style="background:#fff;border:1px solid var(--border);">Lit: ${w.lit}</span>
+            <span class="badge" style="background:#fff;border:1px solid var(--border);">Step-Free: ${w.step}</span>
+          </div>
+          <table style="margin-top:6px;background:#fff;border:1px solid var(--border);">
+            <thead><tr><th>Service</th><th class="num">Base</th><th class="num">Disr</th><th class="num">Rec</th></tr></thead>
+            <tbody>
+              <tr><td>Hospital</td><td class="num">${fmt(bM.hospMin)}</td><td class="num" style="color:var(--vermilion);">${fmt(dM.hospMin)}</td><td class="num" style="color:var(--emerald);font-weight:700;">${fmt(rM.hospMin)}</td></tr>
+              <tr><td>School</td><td class="num">${fmt(bM.schoolMin)}</td><td class="num">${fmt(dM.schoolMin)}</td><td class="num">${fmt(rM.schoolMin)}</td></tr>
+              <tr><td>Market</td><td class="num">${fmt(bM.marketMin)}</td><td class="num">${fmt(dM.marketMin)}</td><td class="num">${fmt(rM.marketMin)}</td></tr>
+            </tbody>
+          </table>`;
+      } else {
+        const l = LINKS.find(x => x.id === state.selectedEntity.id);
+        const fail = ev.failedSet.has(l.id), bpr = ev.bprMult[l.id] || 1.0;
+        box.innerHTML = `
+          <div style="font-size:12.5px;font-weight:800;color:var(--ink);">${l.name}</div>
+          <div style="font-size:10.5px;margin-top:4px;">Status: <b style="color:${fail ? 'var(--vermilion)' : 'var(--emerald)'}">${fail ? 'SEVERED / FLOODED' : 'OPERATIONAL'}</b></div>
+          <div class="mono" style="font-size:10px;margin-top:4px;">Free-flow: ${l.freeFlowMin}m · BPR Mult: ${bpr.toFixed(2)}x<br>Flood Cutoff: ${l.floodThresholdCm}cm · Repair: ₹${l.repairCostCr}Cr<br>Lit: ${l.lit} · Step-Free: ${l.step}</div>`;
+      }
+    }
+
+    // =========================================================================
+    // 9. UI EVENT BINDINGS & 20-SCENARIO ENSEMBLE
+    // =========================================================================
+    window._fly = (x, z) => flyToCamera(x, z, 52, 0.78, 0.35);
+
+    let toastT = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      clearTimeout(toastT);
+      toastT = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === `tab-${tab}`));
+    }
+    document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+    document.querySelectorAll('#mode-switcher .seg-btn').forEach(b => b.addEventListener('click', () => {
+      state.mode = b.dataset.mode;
+      document.querySelectorAll('#mode-switcher .seg-btn').forEach(x => x.className = 'seg-btn');
+      b.classList.add(state.mode === 'baseline' ? 'active-base' : (state.mode === 'disrupted' ? 'active-dis' : 'active-rec'));
+      sync3DVisuals(); updateKPIs(); renderMetricsTab();
+      if (state.selectedEntity) renderSelectedPath3D();
+    }));
+
+    document.querySelectorAll('.tool-btn').forEach(b => b.addEventListener('click', () => {
+      state.tool = b.dataset.tool;
+      state.shuttleStartWard = null;
+      document.querySelectorAll('.tool-btn').forEach(x => x.classList.toggle('active', x === b));
+      showToast(`Active 3D Tool: ${b.textContent.trim()}`);
+    }));
+
+    document.getElementById('slider-flood').addEventListener('input', e => {
+      state.floodDepth = +e.target.value;
+      document.getElementById('val-flood').textContent = state.floodDepth + ' cm';
+      recomputeAll();
+    });
+    document.getElementById('select-shift').addEventListener('change', e => { state.spatialShift = e.target.value; recomputeAll(); });
+    document.getElementById('slider-budget').addEventListener('input', e => {
+      state.budgetCr = +e.target.value;
+      document.getElementById('val-budget').textContent = '₹' + state.budgetCr + ' Cr';
+      recomputeAll();
+    });
+    document.getElementById('chk-safe').addEventListener('change', e => { state.enforceSafe = e.target.checked; recomputeAll(); });
+
+    document.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => {
+      document.querySelectorAll('.preset-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      state.manualBreaks.clear(); state.manualRepairs.clear();
+      const k = b.dataset.preset;
+      if (k === 'mithi') { state.floodDepth = 65; state.spatialShift = 'mithi'; flyToCamera(-3, -2, 72); }
+      else if (k === 'sealink') { state.floodDepth = 35; state.spatialShift = 'coastal'; state.manualBreaks.add('r_bwsl'); state.manualBreaks.add('r_mahim_br'); flyToCamera(-24, 24, 68); }
+      else if (k === 'western') { state.floodDepth = 52; state.spatialShift = 'western'; flyToCamera(-14, -32, 75); }
+      else if (k === 'harbour') { state.floodDepth = 60; state.spatialShift = 'harbour'; flyToCamera(16, -4, 82); }
+      document.getElementById('slider-flood').value = state.floodDepth;
+      document.getElementById('val-flood').textContent = state.floodDepth + ' cm';
+      document.getElementById('select-shift').value = state.spatialShift;
+      recomputeAll();
+    }));
+
+    document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => {
+      const c = b.dataset.cam;
+      if (c === 'overview') flyToCamera(-4, 2, 138, 0.92, 0.42);
+      else if (c === 'sealink') flyToCamera(-24, 28, 62, 0.78, 0.65);
+      else if (c === 'mithi') flyToCamera(-4, 2, 56, 0.76, 0.3);
+      else if (c === 'western') flyToCamera(-14, -34, 72, 0.82, 0.5);
+      else if (c === 'harbour') flyToCamera(18, 8, 85, 0.84, -0.35);
+      else if (c === 'plan') flyToCamera(-4, 0, 155, 0.18, 0.0);
+    }));
+
+    document.getElementById('btn-lighting').addEventListener('click', e => {
+      state.nightMode = !state.nightMode;
+      e.target.textContent = state.nightMode ? 'Monsoon Night' : 'Daylight';
+      scene.background.setHex(state.nightMode ? 0x16202E : 0xE9EFF3);
+      scene.fog.color.setHex(state.nightMode ? 0x16202E : 0xE9EFF3);
+      oceanMat.color.setHex(state.nightMode ? 0x132333 : 0xB9D5E4);
+      mumbaiLand.material.color.setHex(state.nightMode ? 0x242F3D : 0xEFECE5);
+      naviLand.material.color.setHex(state.nightMode ? 0x1F2937 : 0xE8E4DC);
+      sunLight.intensity = state.nightMode ? 0.35 : 0.92;
+      hemiLight.intensity = state.nightMode ? 0.38 : 0.78;
+      sync3DVisuals();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      state.manualBreaks.clear(); state.manualRepairs.clear();
+      state.customFloods.forEach(f => grpFlood.remove(f.mesh)); state.customFloods = [];
+      state.customHospitals.forEach(h => grpDests.remove(h.mesh)); state.customHospitals = [];
+      state.customShuttles = [];
+      LINKS.forEach(l => l.floodThresholdCm = l.baseFloodCm);
+      state.floodDepth = 65; state.spatialShift = 'mithi'; state.budgetCr = 22;
+      document.getElementById('slider-flood').value = 65; document.getElementById('val-flood').textContent = '65 cm';
+      document.getElementById('slider-budget').value = 22; document.getElementById('val-budget').textContent = '₹22 Cr';
+      recomputeAll();
+      showToast('Mumbai 3D Digital Twin reset to default state.');
+    });
+
+    document.getElementById('btn-ensemble').addEventListener('click', () => {
+      const depths = [20, 35, 50, 65, 80], shifts = ['mithi', 'coastal', 'western', 'harbour'];
+      const scores = {}; LINKS.forEach(l => scores[l.id] = { fails: 0, harm: 0 });
+      const origD = state.floodDepth, origS = state.spatialShift;
+      for (const d of depths) {
+        for (const s of shifts) {
+          state.floodDepth = d; state.spatialShift = s;
+          const fs = computeFailedSet();
+          const ev = evaluateNetwork(fs, [], state.baseline, false);
+          for (const l of LINKS) {
+            if (fs.has(l.id)) {
+              scores[l.id].fails++;
+              scores[l.id].harm += (ev.lifelineScore / Math.max(1, fs.size)) * (1 + (state.betweenness[l.id]||0)/100);
+            }
+          }
+        }
+      }
+      state.floodDepth = origD; state.spatialShift = origS;
+      state.ensembleRankings = LINKS.filter(l => l.mode === 'road')
+        .map(l => ({ ...l, betw: state.betweenness[l.id]||0, fails: scores[l.id].fails, sc: scores[l.id].harm * (l.isBridge ? 1.4 : 1) }))
+        .sort((a,b) => b.sc - a.sc).slice(0, 10);
+      renderBridgesTab();
+      showToast('20-Scenario Flood Ensemble complete (5 depths × 4 shifts). Priority bridges ranked.');
+    });
+
+    // Layer Visibility & Panel Collapse
+    document.getElementById('lyr-buildings').addEventListener('change', e => grpBuildings.visible = e.target.checked);
+    document.getElementById('lyr-vehicles').addEventListener('change', e => grpVehicles.visible = e.target.checked);
+    document.getElementById('lyr-transit').addEventListener('change', e => grpTransit.visible = e.target.checked);
+    document.getElementById('lyr-dests').addEventListener('change', e => grpDests.visible = e.target.checked);
+    document.getElementById('lyr-safety').addEventListener('change', sync3DVisuals);
+    document.getElementById('lyr-flood').addEventListener('change', sync3DVisuals);
+
+    document.getElementById('btn-close-left').addEventListener('click', () => {
+      document.getElementById('left-rail').classList.add('collapsed');
+      document.getElementById('reopen-left').style.display = 'block';
+    });
+    document.getElementById('reopen-left').addEventListener('click', () => {
+      document.getElementById('left-rail').classList.remove('collapsed');
+      document.getElementById('reopen-left').style.display = 'none';
+    });
+    document.getElementById('btn-close-right').addEventListener('click', () => {
+      document.getElementById('right-drawer').classList.add('collapsed');
+      document.getElementById('reopen-right').style.display = 'block';
+    });
+    document.getElementById('reopen-right').addEventListener('click', () => {
+      document.getElementById('right-drawer').classList.remove('collapsed');
+      document.getElementById('reopen-right').style.display = 'none';
+    });
+
+    // =========================================================================
+    // 10. GUARANTEED RESIZE OBSERVER & 60FPS ANIMATION LOOP
+    // =========================================================================
+    function handleResize() {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', handleResize);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(handleResize).observe(container);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      // Smooth damped camera orbit/pan/zoom
+      camState.target.lerp(camState.desiredTarget, 0.12);
+      camState.theta += (camState.desiredTheta - camState.theta) * 0.12;
+      camState.phi += (camState.desiredPhi - camState.phi) * 0.12;
+      camState.radius += (camState.desiredRadius - camState.radius) * 0.12;
+
+      camera.position.set(
+        camState.target.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.target.y + camState.radius * Math.cos(camState.phi),
+        camState.target.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.target);
+
+      // Subtle animated water ripple on global flood surface
+      if (globalFloodMesh.visible) {
+        globalFloodMesh.position.y = 0.25 + (state.floodDepth / 100) * 0.36 + Math.sin(elapsed * 2.2) * 0.03;
+      }
+
+      // Animate 160 Live 3D Vehicles along open roads, rails & active shuttles
+      const ev = getActiveEval();
+      if (ev && grpVehicles.visible) {
+        const activeShuttles = state.mode === 'recovered' ? ev.shuttles : state.customShuttles;
+        for (let i = 0; i < vehicles.length; i++) {
+          const v = vehicles[i];
+          // Assign last 20 vehicles to active shuttles if any exist
+          if (i >= vehicles.length - 20 && activeShuttles.length > 0) {
+            const sh = activeShuttles[i % activeShuttles.length];
+            if (sh && sh.curve) {
+              v.mesh.visible = true;
+              v.mesh.material = matShuttle;
+              v.t = (v.t + dt * 0.22 * v.dir + 1) % 1;
+              const p = sh.curve.getPoint(v.t), tan = sh.curve.getTangent(v.t);
+              v.mesh.position.set(p.x, p.y + 0.22, p.z);
+              v.mesh.lookAt(p.x + tan.x * v.dir, p.y + 0.22, p.z + tan.z * v.dir);
+              continue;
+            }
+          }
+          const l = LINKS[v.linkIdx];
+          if (ev.failedSet.has(l.id)) {
+            v.mesh.visible = false;
+            v.linkIdx = (v.linkIdx + 7) % LINKS.length;
+            continue;
+          }
+          v.mesh.visible = true;
+          v.mesh.material = v.isAmb ? matAmb : (l.mode === 'transit' ? matTrain : matCar);
+          const bprSlow = 1 / (ev.bprMult[l.id] || 1.0);
+          v.t += dt * v.baseSpeed * bprSlow * v.dir;
+          if (v.t > 1 || v.t < 0) {
+            v.t = v.dir > 0 ? 0 : 1;
+            v.linkIdx = (v.linkIdx + 3) % LINKS.length;
+          }
+          const p = l.curve.getPoint(Math.max(0, Math.min(1, v.t)));
+          const tan = l.curve.getTangent(Math.max(0, Math.min(1, v.t)));
+          v.mesh.position.set(p.x, p.y + 0.28, p.z);
+          v.mesh.lookAt(p.x + tan.x * v.dir, p.y + 0.28, p.z + tan.z * v.dir);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // Boot Immediately on Window Load
+    window.onload = function() {
+      state.betweenness = computeBetweenness();
+      state.baseline = evaluateNetwork(new Set(), [], null, false);
+      recomputeAll();
+      handleResize();
+      animate();
+    };
+  })();
+  </script>
+</body>
+</html>
