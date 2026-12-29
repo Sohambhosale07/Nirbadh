@@ -1,0 +1,123 @@
+"""FastAPI application factory for Nirbadh Contract C (Proposed).
+
+Error precedence enforced explicitly on POST /compare and POST /route:
+  503 (study unavailable/invalid) -> 422 (malformed/unsupported payload) ->
+  404 (unknown study_id) -> 409 (stale revision / cross-study run_id) ->
+  404 (unknown case_id / run_id / set_id / origin_id / facility_id).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ValidationError
+
+from .schemas import (
+    APIError,
+    CompareRequest,
+    CompareResponse,
+    ErrorEnvelope,
+    RouteRequest,
+    RouteResponse,
+    StudyResponse,
+)
+from .service import StudyService
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_HAND_STUDY = REPO_ROOT / "data" / "fixtures" / "hand" / "study.json"
+DEFAULT_FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
+
+
+async def _read_raw_json_and_request_id(request: Request) -> tuple[Any, str | None, bool]:
+    """Read raw body without failing early so 503 always precedes 422."""
+    header_req_id = request.headers.get("x-request-id")
+    raw_bytes = await request.body()
+    if not raw_bytes:
+        return None, header_req_id, False
+    try:
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None, header_req_id, False
+
+    req_id = header_req_id
+    if isinstance(parsed, dict) and isinstance(parsed.get("request_id"), str) and parsed["request_id"]:
+        req_id = parsed["request_id"]
+    return parsed, req_id, True
+
+
+def _validate_model(model_cls: type[BaseModel], payload: Any, parsed_ok: bool, request_id: str | None) -> dict[str, Any]:
+    if not parsed_ok or not isinstance(payload, dict):
+        raise APIError(
+            422,
+            "Request body must be a valid JSON object",
+            field=None,
+            request_id=request_id,
+        )
+    try:
+        validated = model_cls.model_validate(payload)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        loc = first.get("loc", ())
+        field = ".".join(str(part) for part in loc) if loc else None
+        msg = first.get("msg", "Invalid request payload")
+        raise APIError(422, msg, field=field, request_id=request_id) from exc
+    return validated.model_dump()
+
+
+def create_app(
+    study_path: Path | str | None = DEFAULT_HAND_STUDY,
+    raw_study: dict[str, Any] | None = None,
+    frontend_dist: Path | str | None = DEFAULT_FRONTEND_DIST,
+) -> FastAPI:
+    resolved_study = Path(study_path) if study_path is not None and raw_study is None else None
+    service = StudyService(study_path=resolved_study, raw_study=raw_study)
+
+    app = FastAPI(
+        title="Nirbadh Local Analyst API (Contract C — Proposed)",
+        version="0.1.0-proposed",
+        description=(
+            "Single-process local FastAPI adapter over nirbadh/. "
+            "Contract C status: PROPOSED — awaiting Om and Srushti confirmation."
+        ),
+    )
+    app.state.service = service
+    app.add_middleware(GZipMiddleware, minimum_size=500)
+
+    @app.exception_handler(APIError)
+    async def _handle_api_error(_request: Request, exc: APIError) -> JSONResponse:
+        envelope = ErrorEnvelope(error=exc.error, field=exc.field, request_id=exc.request_id)
+        return JSONResponse(status_code=exc.status_code, content=envelope.model_dump())
+
+    @app.get("/study", response_model=StudyResponse)
+    async def get_study(request: Request) -> dict[str, Any]:
+        req_id = request.query_params.get("request_id") or request.headers.get("x-request-id")
+        return service.get_study(request_id=req_id)
+
+    @app.post("/compare", response_model=CompareResponse)
+    async def post_compare(request: Request) -> dict[str, Any]:
+        payload, req_id, parsed_ok = await _read_raw_json_and_request_id(request)
+        # 503 MUST precede 422 when the study bundle is unavailable or invalid.
+        service.require_loaded(request_id=req_id)
+        validated = _validate_model(CompareRequest, payload, parsed_ok, req_id)
+        return service.compare(validated)
+
+    @app.post("/route", response_model=RouteResponse)
+    async def post_route(request: Request) -> dict[str, Any]:
+        payload, req_id, parsed_ok = await _read_raw_json_and_request_id(request)
+        # 503 MUST precede 422 when the study bundle is unavailable or invalid.
+        service.require_loaded(request_id=req_id)
+        validated = _validate_model(RouteRequest, payload, parsed_ok, req_id)
+        return service.route(validated)
+
+    if frontend_dist is not None:
+        dist_path = Path(frontend_dist)
+        if dist_path.is_dir():
+            app.mount("/", StaticFiles(directory=str(dist_path), html=True), name="frontend")
+
+    return app

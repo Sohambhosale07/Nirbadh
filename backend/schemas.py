@@ -1,0 +1,343 @@
+"""Pydantic v2 request/response schemas for Contract C (Proposed).
+
+All wire keys use snake_case. Tuple keys from nirbadh/impact.py are serialized
+as explicit object arrays. Marked Proposed until confirmed by Om and Srushti.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class ErrorEnvelope(BaseModel):
+    error: str
+    field: str | None = None
+    request_id: str | None = None
+
+
+class APIError(Exception):
+    """Structured HTTP error carrying Contract C's error envelope."""
+
+    def __init__(
+        self,
+        status_code: int,
+        error: str,
+        field: str | None = None,
+        request_id: str | None = None,
+    ) -> None:
+        super().__init__(error)
+        self.status_code = status_code
+        self.error = error
+        self.field = field
+        self.request_id = request_id
+
+
+class CompareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    study_id: str = Field(min_length=1)
+    revision: str = Field(min_length=1)
+    case_id: str = Field(min_length=1)
+    level: str = "default"
+    slots: int
+    policy_version: str = "V1.0"
+    mode: str = "standard"
+    weight_profile: str = "equal_locations"
+    clock_ref: str | None = None
+    request_id: str = Field(min_length=1)
+
+    @field_validator("slots", mode="before")
+    @classmethod
+    def _validate_strict_slots(cls, value: Any) -> int:
+        if type(value) is not int or value not in (0, 1, 2):
+            raise ValueError("slots must be an integer in {0, 1, 2}")
+        return value
+
+    @field_validator("level")
+    @classmethod
+    def _validate_level(cls, value: str) -> str:
+        if value != "default":
+            raise ValueError("Unsupported level; only 'default' is supported")
+        return value
+
+    @field_validator("policy_version")
+    @classmethod
+    def _validate_policy_version(cls, value: str) -> str:
+        if value != "V1.0":
+            raise ValueError("Unsupported policy_version; only 'V1.0' is supported")
+        return value
+
+    @field_validator("mode")
+    @classmethod
+    def _validate_mode(cls, value: str) -> str:
+        if value != "standard":
+            raise ValueError("Unsupported mode; only 'standard' is supported")
+        return value
+
+    @field_validator("weight_profile")
+    @classmethod
+    def _validate_weight_profile(cls, value: str) -> str:
+        if value != "equal_locations":
+            raise ValueError("Unsupported weight_profile; only 'equal_locations' is supported")
+        return value
+
+    @field_validator("clock_ref")
+    @classmethod
+    def _validate_clock_ref(cls, value: str | None) -> str | None:
+        if value is not None:
+            raise ValueError("clock_ref must be null in standard mode")
+        return value
+
+
+class RouteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    study_id: str = Field(min_length=1)
+    revision: str = Field(min_length=1)
+    run_id: str = Field(min_length=1)
+    set_id: str = Field(min_length=1)
+    origin_id: str = Field(min_length=1)
+    facility_id: str = Field(min_length=1)
+    request_id: str = Field(min_length=1)
+
+
+ExecutionMode = Literal["live", "cached", "recorded_playback"]
+TripStatus = Literal["reachable", "no path", "site closed", "unknown"]
+SafeguardStatus = Literal["automatic", "review", "restricted"]
+
+
+class OriginPairJSON(BaseModel):
+    origin_id: str
+    category: str
+
+
+class DelayPairJSON(BaseModel):
+    origin_id: str
+    category: str
+    delay_minutes: float
+
+
+class RestoredPairJSON(BaseModel):
+    origin_id: str
+    category: str
+    minutes: float
+
+
+class NearestEntryJSON(BaseModel):
+    origin_id: str
+    category: str
+    facility_id: str
+    minutes: float
+
+
+class BlockedEdgeJSON(BaseModel):
+    edge_id: str
+    reasons: list[str]
+
+
+class SnapshotJSON(BaseModel):
+    connected: int
+    total_origins: int
+    connected_pct: float
+    total_pairs: int
+    reachable_pairs: int
+    missing_pairs: int
+    mean_minutes: float | None
+    connections: int
+    possible_connections: int
+    connectivity_pct: float | None
+    by_category: dict[str, int]
+    isolated_zones: dict[str, list[str]]
+    partial_zones: dict[str, list[str]]
+    isolation: dict[str, dict[str, bool | None]]
+    global_gaps: list[str]
+    nearest: list[NearestEntryJSON]
+    blocked_edges: list[BlockedEdgeJSON]
+
+
+class DifferenceJSON(BaseModel):
+    lost_sites: dict[str, list[str]]
+    lost_pairs: list[OriginPairJSON]
+    delays: list[DelayPairJSON]
+    restored: list[RestoredPairJSON]
+    affected_origins: list[str]
+    affected_zones: list[str]
+    newly_isolated: dict[str, list[str]]
+    isolated_zone_change: dict[str, int]
+    connected: int
+    connected_pp: float
+    reachable_pairs: int
+    missing_pairs: int
+    mean_minutes: float | None
+    connections: int
+    connectivity_pp: float | None
+
+
+class StepJSON(BaseModel):
+    action_id: str
+    benefit: float
+    cleared: list[str]
+    change: DifferenceJSON
+
+
+class MatchedMeansJSON(BaseModel):
+    common_count: int
+    baseline: float | None
+    disrupted: float | None
+    recovered: float | None
+
+
+class ExcludedPlanJSON(BaseModel):
+    set_id: str
+    action_ids: list[str]
+    reason: str
+
+
+class RolesJSON(BaseModel):
+    raw: list[list[str]]
+    recommended: list[list[str]]
+    review: list[list[str]]
+    usage_first: list[list[str]]
+
+
+class PlanRowJSON(BaseModel):
+    set_id: str
+    action_ids: list[str]
+    spend: int
+    cas: float
+    esc: float
+    ls: float
+    rb: float
+    status: SafeguardStatus
+    retention: float | None
+    retention_null_reason: str | None
+    uses: int
+    beneficiaries: list[str]
+    steps: list[StepJSON]
+    joint_restorations: list[OriginPairJSON] | None
+    recovered: SnapshotJSON
+    change_from_disrupted: DifferenceJSON
+    residual_from_baseline: DifferenceJSON
+    matched_means: MatchedMeansJSON
+
+
+class CompareResponse(BaseModel):
+    run_id: str
+    request_id: str
+    study_id: str
+    revision: str
+    case_id: str
+    level: str
+    slots: int
+    policy_version: str
+    mode: str
+    execution_mode: ExecutionMode
+    weight_profile: str
+    weight_profile_label: str
+    compute_ms: float
+    evaluations: int
+    warnings: list[str]
+    blocked_reason: str | None
+    decision_reason: str
+    maximum_cas: float | None
+    roles: RolesJSON
+    unaddressed: dict[str, str]
+    excluded: list[ExcludedPlanJSON]
+    baseline: SnapshotJSON
+    disrupted: SnapshotJSON
+    impact_from_baseline: DifferenceJSON
+    rows: list[PlanRowJSON]
+
+
+class RouteEdgeJSON(BaseModel):
+    edge_id: str
+    asset: str
+    kind: str
+    service_name: str | None
+    minutes: float
+    feature_id: str
+
+
+class RouteLegJSON(BaseModel):
+    kind: Literal["walk", "wait", "ride"]
+    service_name: str | None
+    minutes: float
+    edge_ids: list[str]
+
+
+class TripJSON(BaseModel):
+    status: TripStatus
+    minutes: float | None
+    null_reason: str | None
+    walk_minutes: float | None
+    wait_minutes: float | None
+    ride_minutes: float | None
+    boardings: int
+    edges: list[RouteEdgeJSON]
+    legs: list[RouteLegJSON]
+
+
+class AlternativeFacilityJSON(BaseModel):
+    facility_id: str
+    name: str
+    minutes_in_disrupted: float
+
+
+class RouteResponse(BaseModel):
+    run_id: str
+    request_id: str
+    study_id: str
+    revision: str
+    set_id: str
+    origin_id: str
+    facility_id: str
+    execution_mode: ExecutionMode
+    baseline: TripJSON
+    disrupted: TripJSON
+    recovered: TripJSON | None
+    alternative_reachable_facility: AlternativeFacilityJSON | None
+
+
+class ProofTripJSON(BaseModel):
+    origin_id: str
+    facility_id: str
+    case_id: str
+    label: str
+
+
+class CriticalityRowJSON(BaseModel):
+    target: str
+    label: str
+    new_isolated_zones: int
+    lost_pairs: int
+    lost_connections: int
+    extra_minutes: float
+    affected_origins: list[str]
+
+
+class FailureInfoJSON(BaseModel):
+    id: str
+    label: str
+    target: str
+    cause: str
+    persistent: bool
+
+
+class StudyResponse(BaseModel):
+    study_id: str
+    revision: str
+    study_sha256: str
+    manifest: dict[str, Any]
+    origins: list[dict[str, Any]]
+    facilities: list[dict[str, Any]]
+    cases: list[dict[str, Any]]
+    actions: list[dict[str, Any]]
+    failures: list[FailureInfoJSON]
+    criticality: list[CriticalityRowJSON]
+    proof_trips: list[ProofTripJSON]
+    edge_feature_map: dict[str, str]
+    features: dict[str, Any]
+    gaps: list[str]
+    absent: list[str]
