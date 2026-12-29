@@ -13,6 +13,8 @@
 
 ---
 
+**Latest review, 30 December 2026.** The [redesigned dashboard review](data/manifests/DASHBOARD_VALIDATION.md) covers the local `5ff1310` base. The frozen data and live API checks passed. Production installation and final demo sign-off remain open.
+
 ## Parallel Readiness Summary
 
 - **Merged data work**
@@ -156,7 +158,7 @@ This rehearsal reused local archives and dependencies. Final sign-off still requ
 
 ---
 
-### Current State at `main` (`8c58750`, PR #17 merged — `P5-T5` Pre-Audit Ready)
+### Historical pre-audit at `8c58750` (PR #17)
 
 All unblocked Sachin work (`P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`) is merged on `main`. The table below records the fresh verification run against `08bdde2` + PR #17 (`8c58750`) using `.venv` Python 3.12.10 (default Windows temp directory; zero skips, failures, or errors):
 
@@ -198,3 +200,18 @@ All unblocked Sachin work (`P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`)
 - **P6-T7 local checks.** Hand parity and negative tests passed. The existing missing-archive test depended on derived files. Its fixture now supplies the preceding study and display inputs and checks the specific missing-archive error. The clean clone ran 39/40 script tests with one default-path journey check skipped. The same two journey traces separately matched the tracked report using explicit inputs. Root discovery passed 35/55 with 20 missing-study skips in this clone. On the original populated base, 55/55 root and 29/29 pre-existing script tests passed, plus 25/25 V1 prechecks. Windows denied writes inside Python's default temporary directories, so temporary test folders for those suites were allocated under writable scratch using a process-local directory factory. Assertions and application code were unchanged.
 - **Replay and demo.** Standalone frozen-study replay passed all three cases at budgets 0/1/2. The existing ignored saved response failed the STREET case ID alias check. A fresh loopback server passed live study reconciliation and the demo assertions (`run-28741f46665a6afb`). No saved response was replaced. No fresh archive download, clean source rebuild, frontend walkthrough or video review was performed for this branch.
 - **Hold outside Round 2.** Leave Phase 5 unchanged pending exact candidate replay, organizer input confirmation, reviewer sign-off, accessible links and timed video checks. No public release, submission or receipt is claimed.
+
+## Phase 7 · Dashboard verification (Sachin only)
+
+Local branch `sachin/dashboard-validation` from PR #20 (`5ff1310`), including Srushti’s UI in PR #19 and Phase 6 in `ae21441`. These checks support the existing validation and packaging tasks. They do not change the shared task board, frozen study, application or release authority.
+
+| Task | Local result | Evidence or next checkpoint |
+|---|---|---|
+| P7-T1 · Check dependencies and build | Blocked | The old bundle and two missing packages were detected. Repeat the locked installation, type check, build and asset comparison on the release candidate. |
+| P7-T2 · Review the redesign | Diagnostic preview checked | Manual one-slot analysis retains Dadar East → Tata. The shortcut selects Sewree → Wadia. Repeat on the production bundle. |
+| P7-T3 · Review map and labels | Issue found | Both credits and proxy disclosures were present. Ask the UI owner to align the Tilak badge and comparison dialog with the walking-only action. |
+| P7-T4 · Check recovery metrics and journeys | Passed on local API | [Live checker](scripts/check_dashboard.py) passed all four API tests. The one-slot winner restored 24/24 category pairs while eight named Tata trips remained unavailable. |
+| P7-T5 · Refresh demo cues | Prepared | [Four-minute sequence](data/manifests/CLEAN_REPLAY_AND_DEMO_PREP.md) includes both pinned trips, the 21-pair matched mean and the SHA cue. Timed rehearsals remain open. |
+| P7-T6 · Check Phase 6 compatibility | Passed locally | Two identical offline runs. The live bus-only control confirmed the named-trip distinction. Keep paired suspensions outside the current UI. |
+| P7-T7 · Repeat source replay | Data passed | Rebuilt all three outputs from pinned local archives. Each matched byte for byte. A new study response passed 26/26 checks. Fresh installation and public access remain open. |
+| P7-T8 · Regression and release audit | Release held | 55 project and 48 script tests passed without skips. The default dashboard check reported two frontend errors. See the [validation results](data/manifests/DASHBOARD_VALIDATION.md) and [sign-off checklist](data/manifests/ROUND2_SUBMISSION_DRAFT.md). |
