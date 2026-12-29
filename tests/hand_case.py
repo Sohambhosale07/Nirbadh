@@ -1,5 +1,7 @@
 """Synthetic input from VALIDATION_AND_DEMO.md, independent of city data."""
 
+from dataclasses import replace
+
 from nirbadh.routing import Edge, Facility, Failure, Origin, Study
 
 
@@ -31,3 +33,10 @@ def hand_case():
 
 
 OUTAGE = ("closed-G", "closed-R", "closed-U")
+
+
+def six_action_case():
+    """Synthetic upper-bound search with six distinct targets and no conflicts."""
+    return replace(hand_case(), failures=tuple(
+        Failure("closed-" + a, a) for a in ("G", "R", "U", "T", "AH", "BM")
+    ))

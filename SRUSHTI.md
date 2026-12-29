@@ -1,8 +1,39 @@
 # Srushti | Routing, impact and recovery decisions
 
-**Proposed role for a future 24-hour sprint. All tasks pending.** Own the meaning of every path, count and recommendation. A sceptical planner should be able to check one choice by hand, see the strongest alternative and understand which journeys still fail.
+**Synthetic model checks passed. Team integration and city checks remain pending.** Own the meaning of every path, count and recommendation. A sceptical planner should be able to check one choice by hand, see the strongest alternative and understand which journeys still fail.
 
 [Scope](RESEARCH_AND_MASTER_PLAN.md) · [Recovery V1.0](RECOVERY_V1.md) · [Transport choices](TRANSPORT_NETWORK.md) · [Contract B and measures](ARCHITECTURE.md) · [Dependencies](MASTER_TASK_BOARD.md) · [Hand case and V2–V5](VALIDATION_AND_DEMO.md) · [Team agreements](TEAM_RULES.md)
+
+## Synthetic handoff for Soham and Om
+
+Run `python -m unittest discover -v` and `python -m tests.replay` from the repository root with Python 3.10 or newer. These use the standard library. The [fixture](tests/hand_case.py) implements the [hand example](VALIDATION_AND_DEMO.md) as synthetic revision v1. All three origins have equal weight. T is independent of G. For U the example gives only a two-minute total, split here into one minute waiting and one riding.
+
+**SR0–SR1.** The A–B crossing costs 4 minutes with G and 1 + 2 + 6 + 1 = 10 via T. Add 3 for B–M. C needs R to reach B, then another 2 via U for school. The route tests reproduce 7 → 13 for A–M and 11 → no path for C–H. B and D have 6/6 and 2/6 directed connections. The five missing category pairs are A–S, B–S and all three from C. Only S is lost everywhere.
+
+**SR2–SR4.** The model checks cover the seven feasible sets and eight Experiment 19 comparisons. Street R ends critical isolation and restores hospital and market for C, earning 1 + 4 + 2 = 7. G saves 6 × (0.50 + 0.25) = 4.5 weighted minutes, worth 0.075 points. R + U adds three school gains to R for 10 points. Raw and automatic winners coincide at both budgets. Four journeys remain six minutes slower than baseline after R + U. Experiment 19 instead restricts A in rows 2 and 3 and places A under review in row 7.
+
+| Boundary | What the service can read |
+|---|---|
+| [Routing](nirbadh/routing.py) | Pass a prepared Study and active cause IDs to `evaluate`. Use `state.route(origin_id, facility_id)` for status, minutes and ordered edges with asset, kind and duration. `state.blocked` lists remaining causes by edge. Missing IDs raise KeyError. No path, site closed and unknown have null minutes. |
+| [Impact](nirbadh/impact.py) | `snapshot(state)` provides origin/category minutes and nearest IDs, isolation flags, zone lists, global gaps, counts and denominators. Missing finite means and single-origin connectivity are null. Use `difference(b, d)`, `difference(d, r)`, `difference(b, r)` and `matched_means(b, d, r)`. Convert tuple keys to explicit origin/category fields for JSON. |
+| [Recovery](nirbadh/recovery.py) | `compare(study, active, candidates, slots)` returns B, D and rows keyed by sorted action IDs. Spend is the key length. The empty tuple means no action. Use each row’s recovered state for its trip, residuals and step effects. Roles retain ties in display order. Retention is a fraction or null at zero maximum. Check blocked_reason before selecting a row. |
+
+For a two-slot comparison, call `run.for_budget(1)` or `run.for_budget(0)` to reuse the same snapshots and recompute eligibility. The first tuple in each role is the display choice. An empty role means no choice exists. `run.effects(plan)` returns changes from disruption, remaining losses from baseline, matched means and gains by step. Joint restorations are pairs that neither single repair restores. A null joint list means the two singleton comparisons were unavailable or inapplicable. `run.excluded` describes infeasible plans and `run.unaddressed` lists active causes outside the action list.
+
+### Validation evidence for Soham
+
+The [independent path test](tests/test_recovery.py) enumerates simple paths for 63 origin–site checks across seven plans. It verifies endpoints, segment totals, closed assets and directed anchor reachability. Single removals rank R, U, G, then T with zero impact. This covers four of eight assets in the synthetic fixture. The coverage checks distinguish a lost facility from a reachable substitute and retain pre-existing gaps.
+
+The [replay](tests/replay.py) times 20 fresh in-memory comparisons per row, checks identical results and reports median, nearest-rank p95, maximum and failures. One local sample with Python 3.14.7, 24 directed edges, three origins and three sites had zero failures across 80 comparisons. Timings exclude graph preparation, criticality, service and rendering. The six-action stress case adds T and the hospital and market links to the initial closures.
+
+| Actions | Slots | Plans | Evaluations | Forward searches | Median ms | p95 ms | Max ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 3 | 0 | 1 | 2 | 6 | 0.962 | 1.547 | 2.454 |
+| 3 | 1 | 4 | 5 | 15 | 2.194 | 3.610 | 4.548 |
+| 3 | 2 | 7 | 8 | 24 | 3.337 | 4.048 | 4.136 |
+| 6 | 2 | 22 | 23 | 69 | 9.027 | 11.857 | 14.505 |
+
+**Limits and next review.** Sachin should supply validated anchors, facilities, directed patterns, explicit waits, fully expanded dependencies, reviewed action targets and coverage. Use separate asset IDs for different closure scopes. Unknown hospital or market coverage blocks ranking. Missing school coverage is excluded and listed in `study.gaps`. A confirmed absent category belongs in `study.absent`. A baseline gap stays in the inventory. Soham can replay the hand case before wiring the service. No city route, UI, live timing target or rehearsal has been verified.
 
 ## Deliverables and handoffs
 
