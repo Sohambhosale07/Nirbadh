@@ -3,7 +3,7 @@
 **Role:** Accountable for directed graph routing, failure dependency cascades, fixed-cohort impact metrics, single-asset criticality, Standard V1.0 recovery scoring and analytical verification.
 
 > **Exclusive Ownership Lock:** Other members must **not** implement Srushti's tasks or edit Srushti's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
-> - **Assigned Task IDs (7):** `P0-T2` *(Done)*, `P1-T2` *(Done)*, `P2-T2` *(Done)*, `P3-T1` *(Done)*, `P3-T3` *(Done)*, `P4-T2` *(analytical checks done)*, `P5-T2` *(verified for `b7a7195`)*
+> - **Assigned Task IDs (7):** `P0-T2` *(Done)*, `P1-T2` *(Done)*, `P2-T2` *(Done)*, `P3-T1` *(Done)*, `P3-T3` *(Done)*, `P4-T2` *(analytical checks done)*, `P5-T2` *(verified for `a627735`)*
 > - **Owned Directories / Files:** `nirbadh/`, `tests/` *(routing, impact, recovery, hand_case, replay)*, `SRUSHTI.md`
 > - **Feature Branch Pattern:** `srushti/<topic>` (existing merged branch: `codex/routing-and-recovery`)
 > - **Second Reviewer & Backup:** Sachin (route plausibility); Soham (hand-case replay & integration)
@@ -17,7 +17,7 @@
 
 - **P3-T3 is complete.** The Mumbai recovery replay and independent checks merged in PR #10. Verification on `86affa7` includes the evidence from PR #9 (`42da1f8`). Soham’s integration merged in PR #14.
 - **P4-T2 analytical verification is complete.** V2 and V5 passed. V3 and V4 passed for the engine and in-memory API. Soham recorded the P4-T3 browser and server results in PR #14.
-- **P5-T2 figures are verified for `b7a7195`.** Use the recording evidence below for P5-T3. Repeat it if the team selects a different candidate.
+- **P5-T2 figures are verified for `a627735`.** Use the recording evidence below for P5-T3. Repeat it if the team selects a different candidate.
 
 ### D2 · Keep Mumbai v1 unchanged
 
@@ -58,13 +58,13 @@ The engine review at `86affa7` accepted all 12 rules. [Contract C](backend/CONTR
 | Phase 3 · Recovery | `P3-T1` | Implement Standard V1.0 recovery, 70%/60% safeguard, usage-first, single-asset criticality, `for_budget`, `effects` & Exp 19 tests (`nirbadh/recovery.py`, `tests/test_recovery.py`, `tests/replay.py`). | Dependent | `P1-T2` | `P3-T3` | **Done** | Merged on `origin/main` (`c0a7658`); 24 unit tests + 80 replay comparisons pass. |
 | Phase 3 · Recovery | `P3-T3` | Run Mumbai single-asset criticality, V1.0 comparison (`0/1` slot core; `2` slots if supported), safeguard statuses, usage-first & residual losses. | Dependent | `P3-T1`, `P3-T2` | `P3-T4`, `P4-T2` | **Done on v1** | Deterministic ranking matches independent hand check; ties and zero-gain results reported honestly. |
 | Phase 4 · Verify | `P4-T2` | Complete `V2–V5`: verify Mumbai trace independently, thresholds, zero CAS, Exp 19, complementary pair, overlapping causes, ties & evaluation counts. | Dependent | `P3-T3` | `P5-T2` | **Done for engine and in-memory API** | Unrounded times match within `0.01 min`; no worsening on pure reopening; discrepancies documented. |
-| Phase 5 · Package | `P5-T2` | Sign off final run evidence sheet (raw numerators/denominators, matched means, retention, residuals, limitations & optional sensitivity check). | Dependent | `P4-T2`, `P4-T3` | `P5-T3` | **Verified for `b7a7195`** | One-slot figures, fixed trips, residuals and timing sources are ready for Om’s rehearsal. |
+| Phase 5 · Package | `P5-T2` | Sign off final run evidence sheet (raw numerators/denominators, matched means, retention, residuals, limitations & optional sensitivity check). | Dependent | `P4-T2`, `P4-T3` | `P5-T3` | **Verified for `a627735`** | One-slot figures, fixed trips, residuals and timing sources are ready for Om’s rehearsal. |
 
 ---
 
 ## P5-T2 · Recording evidence for Om
 
-**Verified on 30 December 2026 for [`b7a7195`](https://github.com/Sohambhosale07/Nirbadh/commit/b7a7195ecad67965ed09fa1830f5c94e5bfec0ba)** on branch `srushti/demo-evidence`. This is the application revision used for these figures. If the recording candidate changes, repeat the checks on that revision and record its Git ID. An unchanged run ID alone cannot identify a code revision.
+**Verified on 30 December 2026 for [`a627735`](https://github.com/Sohambhosale07/Nirbadh/commit/a627735f31cac9275539f636c0646713715bcced)** on `main` after PR #21. This is the application revision used for these figures. If the recording candidate changes, repeat the checks on that revision and record its Git ID. An unchanged run ID alone cannot identify a code revision.
 
 | Recording input | Verified value |
 |---|---|
@@ -79,8 +79,8 @@ The engine review at `86affa7` accepted all 12 rules. [Contract C](backend/CONTR
 |---|---|
 | 0:00–0:30 · Sachin | Eight equally weighted locations and 19 proxies (six hospitals, five markets, eight schools). Show the source credits. These counts represent model locations. |
 | 0:30–1:00 · Om | Pin Dadar East → Tata Memorial. Baseline shows 17.9 min on BEST 67 direction 1, including 1.9 walking, 11 waiting and 5 riding. |
-| 1:00–1:45 · Om | Apply BOTH with one slot. The Tilak walking links, Tata approach, Sewree connector and BEST 212 direction 1 are closed. Tata has no path. Wadia is a separate 18.3-minute alternative. |
-| 1:45–2:35 · Srushti | In the decision panel select **No action baseline**, **Usage-first comparator**, then **Recommended**. Leave Sewree selected. The no-action card shows the disrupted network. |
+| 1:00–1:45 · Om | Choose **Street + bus disruption**, budget **1**, then **Run analysis**. Keep Dadar East → Tata pinned. **Try the one-slot demo** changes the trip to Sewree → Wadia. The Tilak walking links, Tata approach, Sewree connector and BEST 212 direction 1 are closed. Tata has no path. Wadia is a separate 18.3-minute alternative. |
+| 1:45–2:35 · Srushti | In the decision panel select **No action**, **Usage-first**, then **Recommended**. Tata is unreachable, then reachable in 17.9 min, then unreachable again. Leave Sewree selected. |
 | 2:35–3:30 · Soham | Show Sewree Naka → Wadia at 13.0 min → no path → 13.0 min. Return to Dadar East → Tata to show the residual loss. Connected locations rise from 7/8 to 8/8, completely isolated zones fall from one to zero, and directed connectivity rises from 42/56 to 56/56 (+25 percentage points). |
 | 3:30–4:00 · Sachin | Reset. Cite the tested Git revision and study. State the corridor boundary, schematic bus links, proxy entrances and equal weighting. Sewree represents a single synthetic connector. |
 
@@ -90,15 +90,22 @@ The engine review at `86affa7` accepted all 12 rules. [Contract C](backend/CONTR
 >
 > Reopening the Sewree connector restores access to a hospital, a market and a school. It earns five critical access points and three points for market and school access, eight in total. That retains 100 percent of the critical gain, above the 70 percent automatic threshold. There’s no tie for first place. The Tata approach stays closed.
 
-**Reading the comparison strip.** The [raw calculations](#combined-case-evidence-for-soham-and-om) use unrounded values. The screen shows the finite mean falling from 13.2 min (21 pairs) to 12.4 min (24 pairs). The matched mean stays at 13.2 min for the same 21 pairs. The three returning pairs change the sample. Eight of 152 named trips are still lost, all to Tata, and six nearest-category trips remain delayed. The result supports restored access without claiming faster travel for the matched group.
+**Reading the impact overview.** The [raw calculations](#combined-case-evidence-for-soham-and-om) use unrounded values. Open **Detailed comparison** to see the finite mean falling from 13.2 min (21 pairs) to 12.4 min (24 pairs). The matched mean stays at 13.2 min for the same 21 pairs. The three returning pairs change the sample. Eight of 152 named trips are still lost, all to Tata, and six nearest-category trips remain delayed. The result supports restored access without claiming faster travel for the matched group.
 
 ### Reproduce and check before recording
 
 1. From the repository root, check `git rev-parse HEAD`. Launch the [local server](README.md) on port 8000 with the exact v1 bundle, for example `python -m backend --study data/derived/mumbai/study.json`.
 2. In another terminal run `python -m tests.demo_evidence` twice. The [explicit HTTP check](tests/demo_evidence.py) verifies the study, closures, run, decision, matched cohort and fixed trips. It runs separately from offline discovery. For a fresh server, run it before opening the UI to see live then cached results. Restart before measuring uncached performance.
-3. Use `python -m tests.mumbai_replay` for independent engine outputs with the local derived study. For recording, check the IDs above, use the displayed rounding and restart from Reset for each rehearsal.
+3. Run `python -m scripts.check_dashboard` against the same server, including the frontend checks. Run `python -m unittest discover -v` and `python -m unittest discover -s scripts -v` for offline coverage.
+4. Use `python -m tests.mumbai_replay` for independent engine outputs with the local derived study. For recording, check the IDs above, use the displayed rounding and restart from Reset for each rehearsal.
 
-**Checks on the merged candidate.** Python 3.11 discovered 55 repository tests and 26 script tests. All 81 passed, with zero skips, failures or errors. One local `/compare` request timed out at the 30-second client limit. The unchanged check then passed live and cached on retry and on three more fresh server instances. The cause is undetermined. Check responsiveness again during rehearsal. The live study reconciliation passed 26/26. This replay covered the API. Om owns visual verification and the two timed rehearsals for P5-T3.
+**Candidate checks.** On `a627735`, Python 3.11 passed all 55 repository tests and 48 script tests, including the backup-route audit tests. There were no skips, errors or failures. A fresh server returned the same one-slot decision on a live request and a cached repeat. All six dashboard checks passed, including installed dependency versions and the served HTML, JavaScript, CSS and Inter fonts. This verifies the existing local build. A clean installation, Om’s independent V7 walkthrough and two timed rehearsals remain separate release checks.
+
+**Tilak Bridge handoff to Om.** At 1280 × 720, select **Street + bus disruption**, budget **1**, then **Run analysis**. With Sewree selected, the closed badge title says “Synthetic Tilak Bridge carriageway closure”. Open **Why?** and select **Reopen Tilak Bridge walking links**. The reopened badge says only “Tilak Bridge” and **Detailed comparison** says “Reopen Tilak Bridge carriageway”. This reproduces [the dashboard finding](data/manifests/DASHBOARD_VALIDATION.md) even when the six checks pass.
+
+Use “Tilak Bridge walking links” in the comparison heading, closed and reopened map labels, tooltips and accessible text. Preserve `ACT_TILAK_BRIDGE`, `closed-tilak-bridge` and the frozen study. The [recovery regression](tests/test_mumbai_recovery.py) checks that the action restores exactly six directed walking links in both street and combined cases. All other blocked links retain their reasons. Parallel footbridges remain open. This action says nothing about vehicle access or bus diversions.
+
+**Backup routes.** [Sachin’s Phase 6 analysis](data/manifests/BACKUP_ROUTES.md) compares paired service suspensions offline. Keep that experiment separate from the one-slot V1.0 recommendation.
 
 **Timing source.** [Soham’s V8 log](SOHAM.md) from [PR #14](https://github.com/Sohambhosale07/Nirbadh/pull/14) reports one-slot engine p95 486.24 ms and API p95 501.56 ms across 20 uncached BOTH requests. One 1280×720 browser observation took 774 ms through the DOM update. Transfer and rendering were combined in that observation. Use these as measurements on that laptop only.
 
