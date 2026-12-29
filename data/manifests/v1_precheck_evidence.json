@@ -1,10 +1,10 @@
 {
   "schema_version": "1.0",
   "check_id": "V1_precheck",
-  "status": "v1_precheck_pass_pending_p3_t2_freeze",
+  "status": "v1_precheck_pass",
   "study_id": "mumbai-dadar-best212",
   "revision": "v1",
-  "ran_at_utc": "2026-12-29T13:05:45.793731+00:00",
+  "ran_at_utc": "2026-12-29T14:16:48.146065+00:00",
   "archives": {
     "mdb-3138-202612250028": {
       "bytes": 18548845,
@@ -31,8 +31,8 @@
     "market": 5,
     "school": 8
   },
-  "checks_passed": 24,
-  "checks_total": 24,
+  "checks_passed": 25,
+  "checks_total": 25,
   "checks": [
     {
       "check": "raw_exists:mdb-3138-202612250028",
@@ -110,6 +110,11 @@
       "detail": "assets={'STREET_TILAK_BRIDGE': 6, 'STREET_PAREL_FOB': 10, 'APPROACH_F_H_TATA': 2, 'ACCESS_O_SEWREE_NAKA': 2, 'BEST_212_DIR1': 47, 'BEST_67_DIR1': 47, 'BEST_C40_DIR1': 35}"
     },
     {
+      "check": "frozen_actions_and_edges",
+      "status": "passed",
+      "detail": "P3-T2 register, directed crosswalk and reviewed study match"
+    },
+    {
       "check": "weight_basis_equal_locations",
       "status": "passed",
       "detail": "weight_basis=equal_locations, population=null on all origins"
@@ -155,5 +160,5 @@
       "detail": "features=6673"
     }
   ],
-  "note": "Pre-check only; formal P4-T1 V1 sign-off requires Srushti P2-T2 and frozen P3-T2 shortlist."
+  "note": "See check_mumbai_network.py for bypass, attachment and named-trip evidence. Physical access remains unverified."
 }

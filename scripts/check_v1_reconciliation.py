@@ -18,6 +18,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 RAW_DIR = REPO_ROOT / "data" / "raw"
 STUDY_PATH = REPO_ROOT / "data" / "derived" / "mumbai" / "study.json"
 GEOJSON_PATH = REPO_ROOT / "data" / "derived" / "mumbai" / "display.geojson"
@@ -27,6 +29,52 @@ ORIGIN_REG_PATH = MANIFEST_DIR / "mumbai_origin_register.json"
 SERVICE_REG_PATH = MANIFEST_DIR / "mumbai_service_register.json"
 CASES_PATH = MANIFEST_DIR / "mumbai_cases_draft.json"
 CROSSWALK_PATH = MANIFEST_DIR / "mumbai_asset_crosswalk_draft.json"
+REGISTER_PATH = MANIFEST_DIR / "mumbai_action_register.json"
+
+
+def digest(value) -> str:
+    """Fingerprint JSON content independently of indentation and line endings."""
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def verify_freeze(study, draft, crosswalk, register):
+    """Keep the reviewed decision inputs separate from regenerated smoke timings."""
+    from nirbadh.mumbai import validate_corridor
+
+    validate_corridor(study, draft, crosswalk)
+    manifest = study["manifest"]
+    if any(register[k] != manifest[k] for k in ("study_id", "revision")) or (
+        register["status"] != "frozen_p3_t2" or register["crosswalk"] != CROSSWALK_PATH.name
+        or register["source_status"] != "synthetic"
+    ):
+        raise ValueError("Unexpected action register or study revision")
+    if digest(study) != register["study_canonical_sha256"] or (
+        digest(crosswalk["assets"]) != register["assets_canonical_sha256"]
+    ):
+        raise ValueError("Study or directed crosswalk changed since P3-T2 review")
+    if draft["actions"] != study["actions"] or draft["criticality_targets"] != study["criticality_targets"]:
+        raise ValueError("Draft action or criticality inventory differs from v1")
+    failures = {f["id"]: f for f in study["failures"]}
+    counts = Counter(e["asset"] for e in study["edges"])
+    if draft["failures"] != [dict(f, affected_edges=counts[f["target"]]) for f in study["failures"]]:
+        raise ValueError("Draft causes or edge counts differ from the reviewed study")
+    if draft["exclusions"] != study["manifest"]["exclusions"] or draft["exclusions"] != crosswalk["explicit_exclusions"]:
+        raise ValueError("Input exclusions differ between study and handoff records")
+    persistent = sorted(k for k, f in failures.items() if f["persistent"])
+    if persistent != register["persistent_failure_ids"]:
+        raise ValueError("Persistent causes changed")
+    actions = {a["id"]: a for a in register["actions"]}
+    if len(actions) != len(register["actions"]) or set(actions) != {a["id"] for a in study["actions"]}:
+        raise ValueError("Missing, extra or duplicate registered action")
+    for a in study["actions"]:
+        row = actions[a["id"]]
+        if (row["clears"] != a["clears"] or row["effort"] != a["effort"]
+                or a["requires"] or a["conflicts"]
+                or any(failures[k]["target"] != row["target"] for k in a["clears"])):
+            raise ValueError(f"Action mismatch: {a['id']}")
+    omitted = set(study["criticality_targets"]) - {a["target"] for a in actions.values()}
+    if omitted != set(register["excluded_targets"]) or not all(register["excluded_targets"].values()):
+        raise ValueError("Missing or incorrect exclusion reasons")
 
 
 def hash_file(path: Path) -> tuple[int, str, str]:
@@ -122,6 +170,8 @@ def run_checks() -> dict:
     )
 
     # 3. Provenance, equal_locations, barriers, shape-free guardrails
+    verify_freeze(study, cases_draft, crosswalk, json.loads(REGISTER_PATH.read_text(encoding="utf-8")))
+    record("frozen_actions_and_edges", True, "P3-T2 register, directed crosswalk and reviewed study match")
     record(
         "weight_basis_equal_locations",
         study["manifest"]["weight_basis"] == "equal_locations"
@@ -194,7 +244,7 @@ def run_checks() -> dict:
     return {
         "schema_version": "1.0",
         "check_id": "V1_precheck",
-        "status": "v1_precheck_pass_pending_p3_t2_freeze",
+        "status": "v1_precheck_pass",
         "study_id": study["manifest"]["study_id"],
         "revision": study["manifest"]["revision"],
         "ran_at_utc": datetime.now(tz=timezone.utc).isoformat(),
@@ -204,7 +254,7 @@ def run_checks() -> dict:
         "checks_passed": sum(1 for c in checks if c["status"] == "passed"),
         "checks_total": len(checks),
         "checks": checks,
-        "note": "Pre-check only; formal P4-T1 V1 sign-off requires Srushti P2-T2 and frozen P3-T2 shortlist.",
+        "note": "See check_mumbai_network.py for bypass, attachment and named-trip evidence. Physical access remains unverified.",
     }
 
 
@@ -215,7 +265,7 @@ def main() -> None:
 
     try:
         report = run_checks()
-    except AssertionError as exc:
+    except (AssertionError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(1)
 

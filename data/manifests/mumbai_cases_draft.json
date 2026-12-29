@@ -1,7 +1,7 @@
 {
   "study_id": "mumbai-dadar-best212",
   "revision": "v1",
-  "status": "draft_pending_p2_t2_and_p3_t2_freeze",
+  "status": "generated_scenarios",
   "source_status": "synthetic",
   "gtfs_patterns_included": [
     {

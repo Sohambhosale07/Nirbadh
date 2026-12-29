@@ -1,8 +1,8 @@
 {
   "study_id": "mumbai-dadar-best212",
   "revision": "v1",
-  "status": "draft_prep_for_p3_t2_blocked_on_p2_t2",
-  "note": "Exact directed edge crosswalk for every candidate synthetic closure and criticality target. Do not freeze as P3-T2 until Srushti completes P2-T2.",
+  "status": "generated_crosswalk",
+  "note": "Generated edge inventory. Check against mumbai_action_register.json before use.",
   "assets": [
     {
       "asset_id": "STREET_TILAK_BRIDGE",
