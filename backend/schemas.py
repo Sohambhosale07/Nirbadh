@@ -325,6 +325,15 @@ class FailureInfoJSON(BaseModel):
     persistent: bool
 
 
+class CaseInfoJSON(BaseModel):
+    case_id: str
+    id: str
+    label: str
+    level: str = "default"
+    failure_ids: list[str]
+    failures: list[str]
+
+
 class StudyResponse(BaseModel):
     study_id: str
     revision: str
@@ -332,7 +341,7 @@ class StudyResponse(BaseModel):
     manifest: dict[str, Any]
     origins: list[dict[str, Any]]
     facilities: list[dict[str, Any]]
-    cases: list[dict[str, Any]]
+    cases: list[CaseInfoJSON]
     actions: list[dict[str, Any]]
     failures: list[FailureInfoJSON]
     criticality: list[CriticalityRowJSON]

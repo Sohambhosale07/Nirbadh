@@ -1,0 +1,2506 @@
+{
+  "run_id": "run-2b8738725e901120",
+  "request_id": "hand-002",
+  "study_id": "hand-case-synthetic",
+  "revision": "v1",
+  "case_id": "BOTH",
+  "level": "default",
+  "slots": 2,
+  "policy_version": "V1.0",
+  "mode": "standard",
+  "execution_mode": "live",
+  "weight_profile": "equal_locations",
+  "weight_profile_label": "equal locations",
+  "compute_ms": 1.915,
+  "evaluations": 8,
+  "warnings": [
+    "Synthetic regression fixture only — do not present hand-case results as Mumbai findings."
+  ],
+  "blocked_reason": null,
+  "decision_reason": "Highest eligible benefit",
+  "maximum_cas": 5.0,
+  "roles": {
+    "raw": [
+      [
+        "R",
+        "U"
+      ]
+    ],
+    "recommended": [
+      [
+        "R",
+        "U"
+      ]
+    ],
+    "review": [],
+    "usage_first": [
+      [
+        "G",
+        "R"
+      ],
+      [
+        "G",
+        "U"
+      ]
+    ]
+  },
+  "unaddressed": {},
+  "excluded": [],
+  "baseline": {
+    "connected": 3,
+    "total_origins": 3,
+    "connected_pct": 100.0,
+    "total_pairs": 9,
+    "reachable_pairs": 9,
+    "missing_pairs": 0,
+    "mean_minutes": 5.777777777777778,
+    "connections": 6,
+    "possible_connections": 6,
+    "connectivity_pct": 100.0,
+    "by_category": {
+      "hospital": 3,
+      "market": 3,
+      "school": 3
+    },
+    "isolated_zones": {
+      "complete": [],
+      "critical": [],
+      "medical": []
+    },
+    "partial_zones": {
+      "complete": [],
+      "critical": [],
+      "medical": []
+    },
+    "isolation": {
+      "A": {
+        "complete": false,
+        "critical": false,
+        "medical": false
+      },
+      "B": {
+        "complete": false,
+        "critical": false,
+        "medical": false
+      },
+      "C": {
+        "complete": false,
+        "critical": false,
+        "medical": false
+      }
+    },
+    "global_gaps": [],
+    "nearest": [
+      {
+        "origin_id": "A",
+        "category": "hospital",
+        "facility_id": "H",
+        "minutes": 2.0
+      },
+      {
+        "origin_id": "A",
+        "category": "market",
+        "facility_id": "M",
+        "minutes": 7.0
+      },
+      {
+        "origin_id": "A",
+        "category": "school",
+        "facility_id": "S",
+        "minutes": 6.0
+      },
+      {
+        "origin_id": "B",
+        "category": "hospital",
+        "facility_id": "H",
+        "minutes": 6.0
+      },
+      {
+        "origin_id": "B",
+        "category": "market",
+        "facility_id": "M",
+        "minutes": 3.0
+      },
+      {
+        "origin_id": "B",
+        "category": "school",
+        "facility_id": "S",
+        "minutes": 2.0
+      },
+      {
+        "origin_id": "C",
+        "category": "hospital",
+        "facility_id": "H",
+        "minutes": 11.0
+      },
+      {
+        "origin_id": "C",
+        "category": "market",
+        "facility_id": "M",
+        "minutes": 8.0
+      },
+      {
+        "origin_id": "C",
+        "category": "school",
+        "facility_id": "S",
+        "minutes": 7.0
+      }
+    ],
+    "blocked_edges": []
+  },
+  "disrupted": {
+    "connected": 2,
+    "total_origins": 3,
+    "connected_pct": 66.66666666666667,
+    "total_pairs": 9,
+    "reachable_pairs": 4,
+    "missing_pairs": 5,
+    "mean_minutes": 7.5,
+    "connections": 2,
+    "possible_connections": 6,
+    "connectivity_pct": 33.333333333333336,
+    "by_category": {
+      "hospital": 2,
+      "market": 2,
+      "school": 0
+    },
+    "isolated_zones": {
+      "complete": [
+        "C"
+      ],
+      "critical": [
+        "C"
+      ],
+      "medical": [
+        "C"
+      ]
+    },
+    "partial_zones": {
+      "complete": [],
+      "critical": [],
+      "medical": []
+    },
+    "isolation": {
+      "A": {
+        "complete": false,
+        "critical": false,
+        "medical": false
+      },
+      "B": {
+        "complete": false,
+        "critical": false,
+        "medical": false
+      },
+      "C": {
+        "complete": true,
+        "critical": true,
+        "medical": true
+      }
+    },
+    "global_gaps": [
+      "S"
+    ],
+    "nearest": [
+      {
+        "origin_id": "A",
+        "category": "hospital",
+        "facility_id": "H",
+        "minutes": 2.0
+      },
+      {
+        "origin_id": "A",
+        "category": "market",
+        "facility_id": "M",
+        "minutes": 13.0
+      },
+      {
+        "origin_id": "B",
+        "category": "hospital",
+        "facility_id": "H",
+        "minutes": 12.0
+      },
+      {
+        "origin_id": "B",
+        "category": "market",
+        "facility_id": "M",
+        "minutes": 3.0
+      }
+    ],
+    "blocked_edges": [
+      {
+        "edge_id": "A-B",
+        "reasons": [
+          "closed-G"
+        ]
+      },
+      {
+        "edge_id": "B-A",
+        "reasons": [
+          "closed-G"
+        ]
+      },
+      {
+        "edge_id": "B-C",
+        "reasons": [
+          "closed-R"
+        ]
+      },
+      {
+        "edge_id": "C-B",
+        "reasons": [
+          "closed-R"
+        ]
+      },
+      {
+        "edge_id": "U-B-S-board",
+        "reasons": [
+          "closed-U"
+        ]
+      },
+      {
+        "edge_id": "U-B-S-exit",
+        "reasons": [
+          "closed-U"
+        ]
+      },
+      {
+        "edge_id": "U-B-S-ride",
+        "reasons": [
+          "closed-U"
+        ]
+      },
+      {
+        "edge_id": "U-S-B-board",
+        "reasons": [
+          "closed-U"
+        ]
+      },
+      {
+        "edge_id": "U-S-B-exit",
+        "reasons": [
+          "closed-U"
+        ]
+      },
+      {
+        "edge_id": "U-S-B-ride",
+        "reasons": [
+          "closed-U"
+        ]
+      }
+    ]
+  },
+  "impact_from_baseline": {
+    "lost_sites": {
+      "A": [
+        "S"
+      ],
+      "B": [
+        "S"
+      ],
+      "C": [
+        "H",
+        "M",
+        "S"
+      ]
+    },
+    "lost_pairs": [
+      {
+        "origin_id": "A",
+        "category": "school"
+      },
+      {
+        "origin_id": "B",
+        "category": "school"
+      },
+      {
+        "origin_id": "C",
+        "category": "hospital"
+      },
+      {
+        "origin_id": "C",
+        "category": "market"
+      },
+      {
+        "origin_id": "C",
+        "category": "school"
+      }
+    ],
+    "delays": [
+      {
+        "origin_id": "A",
+        "category": "market",
+        "delay_minutes": 6.0
+      },
+      {
+        "origin_id": "B",
+        "category": "hospital",
+        "delay_minutes": 6.0
+      }
+    ],
+    "restored": [],
+    "affected_origins": [
+      "A",
+      "B",
+      "C"
+    ],
+    "affected_zones": [
+      "A",
+      "B",
+      "C"
+    ],
+    "newly_isolated": {
+      "complete": [
+        "C"
+      ],
+      "critical": [
+        "C"
+      ],
+      "medical": [
+        "C"
+      ]
+    },
+    "isolated_zone_change": {
+      "complete": 1,
+      "critical": 1,
+      "medical": 1
+    },
+    "connected": -1,
+    "connected_pp": -33.33333333333333,
+    "reachable_pairs": -5,
+    "missing_pairs": 5,
+    "mean_minutes": 1.7222222222222223,
+    "connections": -4,
+    "connectivity_pp": -66.66666666666666
+  },
+  "rows": [
+    {
+      "set_id": "none",
+      "action_ids": [],
+      "spend": 0,
+      "cas": 0.0,
+      "esc": 0.0,
+      "ls": 0.0,
+      "rb": 0.0,
+      "status": "restricted",
+      "retention": 0.0,
+      "retention_null_reason": null,
+      "uses": 0,
+      "beneficiaries": [],
+      "steps": [],
+      "joint_restorations": null,
+      "recovered": {
+        "connected": 2,
+        "total_origins": 3,
+        "connected_pct": 66.66666666666667,
+        "total_pairs": 9,
+        "reachable_pairs": 4,
+        "missing_pairs": 5,
+        "mean_minutes": 7.5,
+        "connections": 2,
+        "possible_connections": 6,
+        "connectivity_pct": 33.333333333333336,
+        "by_category": {
+          "hospital": 2,
+          "market": 2,
+          "school": 0
+        },
+        "isolated_zones": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": true,
+            "critical": true,
+            "medical": true
+          }
+        },
+        "global_gaps": [
+          "S"
+        ],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 13.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "A-B",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "B-A",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "B-C",
+            "reasons": [
+              "closed-R"
+            ]
+          },
+          {
+            "edge_id": "C-B",
+            "reasons": [
+              "closed-R"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": 0,
+        "missing_pairs": 0,
+        "mean_minutes": 0.0,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "residual_from_baseline": {
+        "lost_sites": {
+          "A": [
+            "S"
+          ],
+          "B": [
+            "S"
+          ],
+          "C": [
+            "H",
+            "M",
+            "S"
+          ]
+        },
+        "lost_pairs": [
+          {
+            "origin_id": "A",
+            "category": "school"
+          },
+          {
+            "origin_id": "B",
+            "category": "school"
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital"
+          },
+          {
+            "origin_id": "C",
+            "category": "market"
+          },
+          {
+            "origin_id": "C",
+            "category": "school"
+          }
+        ],
+        "delays": [
+          {
+            "origin_id": "A",
+            "category": "market",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "delay_minutes": 6.0
+          }
+        ],
+        "restored": [],
+        "affected_origins": [
+          "A",
+          "B",
+          "C"
+        ],
+        "affected_zones": [
+          "A",
+          "B",
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "isolated_zone_change": {
+          "complete": 1,
+          "critical": 1,
+          "medical": 1
+        },
+        "connected": -1,
+        "connected_pp": -33.33333333333333,
+        "reachable_pairs": -5,
+        "missing_pairs": 5,
+        "mean_minutes": 1.7222222222222223,
+        "connections": -4,
+        "connectivity_pp": -66.66666666666666
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 7.5
+      }
+    },
+    {
+      "set_id": "G",
+      "action_ids": [
+        "G"
+      ],
+      "spend": 1,
+      "cas": 0.0,
+      "esc": 0.0,
+      "ls": 4.5,
+      "rb": 0.075,
+      "status": "restricted",
+      "retention": 0.0,
+      "retention_null_reason": null,
+      "uses": 4,
+      "beneficiaries": [
+        "A",
+        "B"
+      ],
+      "steps": [
+        {
+          "action_id": "G",
+          "benefit": 0.075,
+          "cleared": [
+            "closed-G"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": 0,
+              "critical": 0,
+              "medical": 0
+            },
+            "connected": 0,
+            "connected_pp": 0.0,
+            "reachable_pairs": 0,
+            "missing_pairs": 0,
+            "mean_minutes": -3.0,
+            "connections": 0,
+            "connectivity_pp": 0.0
+          }
+        }
+      ],
+      "joint_restorations": null,
+      "recovered": {
+        "connected": 2,
+        "total_origins": 3,
+        "connected_pct": 66.66666666666667,
+        "total_pairs": 9,
+        "reachable_pairs": 4,
+        "missing_pairs": 5,
+        "mean_minutes": 4.5,
+        "connections": 2,
+        "possible_connections": 6,
+        "connectivity_pct": 33.333333333333336,
+        "by_category": {
+          "hospital": 2,
+          "market": 2,
+          "school": 0
+        },
+        "isolated_zones": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": true,
+            "critical": true,
+            "medical": true
+          }
+        },
+        "global_gaps": [
+          "S"
+        ],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 7.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "B-C",
+            "reasons": [
+              "closed-R"
+            ]
+          },
+          {
+            "edge_id": "C-B",
+            "reasons": [
+              "closed-R"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": 0,
+        "missing_pairs": 0,
+        "mean_minutes": -3.0,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "residual_from_baseline": {
+        "lost_sites": {
+          "A": [
+            "S"
+          ],
+          "B": [
+            "S"
+          ],
+          "C": [
+            "H",
+            "M",
+            "S"
+          ]
+        },
+        "lost_pairs": [
+          {
+            "origin_id": "A",
+            "category": "school"
+          },
+          {
+            "origin_id": "B",
+            "category": "school"
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital"
+          },
+          {
+            "origin_id": "C",
+            "category": "market"
+          },
+          {
+            "origin_id": "C",
+            "category": "school"
+          }
+        ],
+        "delays": [],
+        "restored": [],
+        "affected_origins": [
+          "A",
+          "B",
+          "C"
+        ],
+        "affected_zones": [
+          "A",
+          "B",
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "isolated_zone_change": {
+          "complete": 1,
+          "critical": 1,
+          "medical": 1
+        },
+        "connected": -1,
+        "connected_pp": -33.33333333333333,
+        "reachable_pairs": -5,
+        "missing_pairs": 5,
+        "mean_minutes": -1.2777777777777777,
+        "connections": -4,
+        "connectivity_pp": -66.66666666666666
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 4.5
+      }
+    },
+    {
+      "set_id": "R",
+      "action_ids": [
+        "R"
+      ],
+      "spend": 1,
+      "cas": 5.0,
+      "esc": 2.0,
+      "ls": 0.0,
+      "rb": 7.0,
+      "status": "automatic",
+      "retention": 1.0,
+      "retention_null_reason": null,
+      "uses": 3,
+      "beneficiaries": [
+        "C"
+      ],
+      "steps": [
+        {
+          "action_id": "R",
+          "benefit": 7.0,
+          "cleared": [
+            "closed-R"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [
+              {
+                "origin_id": "C",
+                "category": "hospital",
+                "minutes": 17.0
+              },
+              {
+                "origin_id": "C",
+                "category": "market",
+                "minutes": 8.0
+              }
+            ],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": -1,
+              "critical": -1,
+              "medical": -1
+            },
+            "connected": 1,
+            "connected_pp": 33.33333333333333,
+            "reachable_pairs": 2,
+            "missing_pairs": -2,
+            "mean_minutes": 1.666666666666666,
+            "connections": 4,
+            "connectivity_pp": 66.66666666666666
+          }
+        }
+      ],
+      "joint_restorations": null,
+      "recovered": {
+        "connected": 3,
+        "total_origins": 3,
+        "connected_pct": 100.0,
+        "total_pairs": 9,
+        "reachable_pairs": 6,
+        "missing_pairs": 3,
+        "mean_minutes": 9.166666666666666,
+        "connections": 6,
+        "possible_connections": 6,
+        "connectivity_pct": 100.0,
+        "by_category": {
+          "hospital": 3,
+          "market": 3,
+          "school": 0
+        },
+        "isolated_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          }
+        },
+        "global_gaps": [
+          "S"
+        ],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 13.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 17.0
+          },
+          {
+            "origin_id": "C",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 8.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "A-B",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "B-A",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "minutes": 17.0
+          },
+          {
+            "origin_id": "C",
+            "category": "market",
+            "minutes": 8.0
+          }
+        ],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": -1,
+          "critical": -1,
+          "medical": -1
+        },
+        "connected": 1,
+        "connected_pp": 33.33333333333333,
+        "reachable_pairs": 2,
+        "missing_pairs": -2,
+        "mean_minutes": 1.666666666666666,
+        "connections": 4,
+        "connectivity_pp": 66.66666666666666
+      },
+      "residual_from_baseline": {
+        "lost_sites": {
+          "A": [
+            "S"
+          ],
+          "B": [
+            "S"
+          ],
+          "C": [
+            "S"
+          ]
+        },
+        "lost_pairs": [
+          {
+            "origin_id": "A",
+            "category": "school"
+          },
+          {
+            "origin_id": "B",
+            "category": "school"
+          },
+          {
+            "origin_id": "C",
+            "category": "school"
+          }
+        ],
+        "delays": [
+          {
+            "origin_id": "A",
+            "category": "market",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "delay_minutes": 6.0
+          }
+        ],
+        "restored": [],
+        "affected_origins": [
+          "A",
+          "B",
+          "C"
+        ],
+        "affected_zones": [
+          "A",
+          "B",
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": -3,
+        "missing_pairs": 3,
+        "mean_minutes": 3.3888888888888884,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 7.5
+      }
+    },
+    {
+      "set_id": "U",
+      "action_ids": [
+        "U"
+      ],
+      "spend": 1,
+      "cas": 0.0,
+      "esc": 2.0,
+      "ls": 0.0,
+      "rb": 2.0,
+      "status": "restricted",
+      "retention": 0.0,
+      "retention_null_reason": null,
+      "uses": 3,
+      "beneficiaries": [
+        "A",
+        "B"
+      ],
+      "steps": [
+        {
+          "action_id": "U",
+          "benefit": 2.0,
+          "cleared": [
+            "closed-U"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [
+              {
+                "origin_id": "A",
+                "category": "school",
+                "minutes": 12.0
+              },
+              {
+                "origin_id": "B",
+                "category": "school",
+                "minutes": 2.0
+              }
+            ],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": 0,
+              "critical": 0,
+              "medical": 0
+            },
+            "connected": 0,
+            "connected_pp": 0.0,
+            "reachable_pairs": 2,
+            "missing_pairs": -2,
+            "mean_minutes": -0.16666666666666696,
+            "connections": 0,
+            "connectivity_pp": 0.0
+          }
+        }
+      ],
+      "joint_restorations": null,
+      "recovered": {
+        "connected": 2,
+        "total_origins": 3,
+        "connected_pct": 66.66666666666667,
+        "total_pairs": 9,
+        "reachable_pairs": 6,
+        "missing_pairs": 3,
+        "mean_minutes": 7.333333333333333,
+        "connections": 2,
+        "possible_connections": 6,
+        "connectivity_pct": 33.333333333333336,
+        "by_category": {
+          "hospital": 2,
+          "market": 2,
+          "school": 2
+        },
+        "isolated_zones": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": true,
+            "critical": true,
+            "medical": true
+          }
+        },
+        "global_gaps": [],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 13.0
+          },
+          {
+            "origin_id": "A",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          },
+          {
+            "origin_id": "B",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 2.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "A-B",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "B-A",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "B-C",
+            "reasons": [
+              "closed-R"
+            ]
+          },
+          {
+            "edge_id": "C-B",
+            "reasons": [
+              "closed-R"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [
+          {
+            "origin_id": "A",
+            "category": "school",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "school",
+            "minutes": 2.0
+          }
+        ],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": 2,
+        "missing_pairs": -2,
+        "mean_minutes": -0.16666666666666696,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "residual_from_baseline": {
+        "lost_sites": {
+          "C": [
+            "H",
+            "M",
+            "S"
+          ]
+        },
+        "lost_pairs": [
+          {
+            "origin_id": "C",
+            "category": "hospital"
+          },
+          {
+            "origin_id": "C",
+            "category": "market"
+          },
+          {
+            "origin_id": "C",
+            "category": "school"
+          }
+        ],
+        "delays": [
+          {
+            "origin_id": "A",
+            "category": "market",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "A",
+            "category": "school",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "delay_minutes": 6.0
+          }
+        ],
+        "restored": [],
+        "affected_origins": [
+          "A",
+          "B",
+          "C"
+        ],
+        "affected_zones": [
+          "A",
+          "B",
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "isolated_zone_change": {
+          "complete": 1,
+          "critical": 1,
+          "medical": 1
+        },
+        "connected": -1,
+        "connected_pp": -33.33333333333333,
+        "reachable_pairs": -3,
+        "missing_pairs": 3,
+        "mean_minutes": 1.5555555555555554,
+        "connections": -4,
+        "connectivity_pp": -66.66666666666666
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 7.5
+      }
+    },
+    {
+      "set_id": "G+R",
+      "action_ids": [
+        "G",
+        "R"
+      ],
+      "spend": 2,
+      "cas": 5.0,
+      "esc": 2.0,
+      "ls": 4.5,
+      "rb": 7.075,
+      "status": "automatic",
+      "retention": 1.0,
+      "retention_null_reason": null,
+      "uses": 7,
+      "beneficiaries": [
+        "A",
+        "B",
+        "C"
+      ],
+      "steps": [
+        {
+          "action_id": "G",
+          "benefit": 0.075,
+          "cleared": [
+            "closed-G"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": 0,
+              "critical": 0,
+              "medical": 0
+            },
+            "connected": 0,
+            "connected_pp": 0.0,
+            "reachable_pairs": 0,
+            "missing_pairs": 0,
+            "mean_minutes": -3.0,
+            "connections": 0,
+            "connectivity_pp": 0.0
+          }
+        },
+        {
+          "action_id": "R",
+          "benefit": 7.0,
+          "cleared": [
+            "closed-R"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [
+              {
+                "origin_id": "C",
+                "category": "hospital",
+                "minutes": 11.0
+              },
+              {
+                "origin_id": "C",
+                "category": "market",
+                "minutes": 8.0
+              }
+            ],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": -1,
+              "critical": -1,
+              "medical": -1
+            },
+            "connected": 1,
+            "connected_pp": 33.33333333333333,
+            "reachable_pairs": 2,
+            "missing_pairs": -2,
+            "mean_minutes": 1.666666666666667,
+            "connections": 4,
+            "connectivity_pp": 66.66666666666666
+          }
+        }
+      ],
+      "joint_restorations": [],
+      "recovered": {
+        "connected": 3,
+        "total_origins": 3,
+        "connected_pct": 100.0,
+        "total_pairs": 9,
+        "reachable_pairs": 6,
+        "missing_pairs": 3,
+        "mean_minutes": 6.166666666666667,
+        "connections": 6,
+        "possible_connections": 6,
+        "connectivity_pct": 100.0,
+        "by_category": {
+          "hospital": 3,
+          "market": 3,
+          "school": 0
+        },
+        "isolated_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          }
+        },
+        "global_gaps": [
+          "S"
+        ],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 7.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 11.0
+          },
+          {
+            "origin_id": "C",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 8.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "U-B-S-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-B-S-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-board",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-exit",
+            "reasons": [
+              "closed-U"
+            ]
+          },
+          {
+            "edge_id": "U-S-B-ride",
+            "reasons": [
+              "closed-U"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "minutes": 11.0
+          },
+          {
+            "origin_id": "C",
+            "category": "market",
+            "minutes": 8.0
+          }
+        ],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": -1,
+          "critical": -1,
+          "medical": -1
+        },
+        "connected": 1,
+        "connected_pp": 33.33333333333333,
+        "reachable_pairs": 2,
+        "missing_pairs": -2,
+        "mean_minutes": -1.333333333333333,
+        "connections": 4,
+        "connectivity_pp": 66.66666666666666
+      },
+      "residual_from_baseline": {
+        "lost_sites": {
+          "A": [
+            "S"
+          ],
+          "B": [
+            "S"
+          ],
+          "C": [
+            "S"
+          ]
+        },
+        "lost_pairs": [
+          {
+            "origin_id": "A",
+            "category": "school"
+          },
+          {
+            "origin_id": "B",
+            "category": "school"
+          },
+          {
+            "origin_id": "C",
+            "category": "school"
+          }
+        ],
+        "delays": [],
+        "restored": [],
+        "affected_origins": [
+          "A",
+          "B",
+          "C"
+        ],
+        "affected_zones": [
+          "A",
+          "B",
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": -3,
+        "missing_pairs": 3,
+        "mean_minutes": 0.3888888888888893,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 4.5
+      }
+    },
+    {
+      "set_id": "G+U",
+      "action_ids": [
+        "G",
+        "U"
+      ],
+      "spend": 2,
+      "cas": 0.0,
+      "esc": 2.0,
+      "ls": 4.5,
+      "rb": 2.075,
+      "status": "restricted",
+      "retention": 0.0,
+      "retention_null_reason": null,
+      "uses": 7,
+      "beneficiaries": [
+        "A",
+        "B"
+      ],
+      "steps": [
+        {
+          "action_id": "G",
+          "benefit": 0.075,
+          "cleared": [
+            "closed-G"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": 0,
+              "critical": 0,
+              "medical": 0
+            },
+            "connected": 0,
+            "connected_pp": 0.0,
+            "reachable_pairs": 0,
+            "missing_pairs": 0,
+            "mean_minutes": -3.0,
+            "connections": 0,
+            "connectivity_pp": 0.0
+          }
+        },
+        {
+          "action_id": "U",
+          "benefit": 2.0,
+          "cleared": [
+            "closed-U"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [
+              {
+                "origin_id": "A",
+                "category": "school",
+                "minutes": 6.0
+              },
+              {
+                "origin_id": "B",
+                "category": "school",
+                "minutes": 2.0
+              }
+            ],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": 0,
+              "critical": 0,
+              "medical": 0
+            },
+            "connected": 0,
+            "connected_pp": 0.0,
+            "reachable_pairs": 2,
+            "missing_pairs": -2,
+            "mean_minutes": -0.16666666666666696,
+            "connections": 0,
+            "connectivity_pp": 0.0
+          }
+        }
+      ],
+      "joint_restorations": [],
+      "recovered": {
+        "connected": 2,
+        "total_origins": 3,
+        "connected_pct": 66.66666666666667,
+        "total_pairs": 9,
+        "reachable_pairs": 6,
+        "missing_pairs": 3,
+        "mean_minutes": 4.333333333333333,
+        "connections": 2,
+        "possible_connections": 6,
+        "connectivity_pct": 33.333333333333336,
+        "by_category": {
+          "hospital": 2,
+          "market": 2,
+          "school": 2
+        },
+        "isolated_zones": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": true,
+            "critical": true,
+            "medical": true
+          }
+        },
+        "global_gaps": [],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 7.0
+          },
+          {
+            "origin_id": "A",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          },
+          {
+            "origin_id": "B",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 2.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "B-C",
+            "reasons": [
+              "closed-R"
+            ]
+          },
+          {
+            "edge_id": "C-B",
+            "reasons": [
+              "closed-R"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [
+          {
+            "origin_id": "A",
+            "category": "school",
+            "minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "school",
+            "minutes": 2.0
+          }
+        ],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": 2,
+        "missing_pairs": -2,
+        "mean_minutes": -3.166666666666667,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "residual_from_baseline": {
+        "lost_sites": {
+          "C": [
+            "H",
+            "M",
+            "S"
+          ]
+        },
+        "lost_pairs": [
+          {
+            "origin_id": "C",
+            "category": "hospital"
+          },
+          {
+            "origin_id": "C",
+            "category": "market"
+          },
+          {
+            "origin_id": "C",
+            "category": "school"
+          }
+        ],
+        "delays": [],
+        "restored": [],
+        "affected_origins": [
+          "C"
+        ],
+        "affected_zones": [
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [
+            "C"
+          ],
+          "critical": [
+            "C"
+          ],
+          "medical": [
+            "C"
+          ]
+        },
+        "isolated_zone_change": {
+          "complete": 1,
+          "critical": 1,
+          "medical": 1
+        },
+        "connected": -1,
+        "connected_pp": -33.33333333333333,
+        "reachable_pairs": -3,
+        "missing_pairs": 3,
+        "mean_minutes": -1.4444444444444446,
+        "connections": -4,
+        "connectivity_pp": -66.66666666666666
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 4.5
+      }
+    },
+    {
+      "set_id": "R+U",
+      "action_ids": [
+        "R",
+        "U"
+      ],
+      "spend": 2,
+      "cas": 5.0,
+      "esc": 5.0,
+      "ls": 0.0,
+      "rb": 10.0,
+      "status": "automatic",
+      "retention": 1.0,
+      "retention_null_reason": null,
+      "uses": 6,
+      "beneficiaries": [
+        "A",
+        "B",
+        "C"
+      ],
+      "steps": [
+        {
+          "action_id": "R",
+          "benefit": 7.0,
+          "cleared": [
+            "closed-R"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [
+              {
+                "origin_id": "C",
+                "category": "hospital",
+                "minutes": 17.0
+              },
+              {
+                "origin_id": "C",
+                "category": "market",
+                "minutes": 8.0
+              }
+            ],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": -1,
+              "critical": -1,
+              "medical": -1
+            },
+            "connected": 1,
+            "connected_pp": 33.33333333333333,
+            "reachable_pairs": 2,
+            "missing_pairs": -2,
+            "mean_minutes": 1.666666666666666,
+            "connections": 4,
+            "connectivity_pp": 66.66666666666666
+          }
+        },
+        {
+          "action_id": "U",
+          "benefit": 3.0,
+          "cleared": [
+            "closed-U"
+          ],
+          "change": {
+            "lost_sites": {},
+            "lost_pairs": [],
+            "delays": [],
+            "restored": [
+              {
+                "origin_id": "A",
+                "category": "school",
+                "minutes": 12.0
+              },
+              {
+                "origin_id": "B",
+                "category": "school",
+                "minutes": 2.0
+              },
+              {
+                "origin_id": "C",
+                "category": "school",
+                "minutes": 7.0
+              }
+            ],
+            "affected_origins": [],
+            "affected_zones": [],
+            "newly_isolated": {
+              "complete": [],
+              "critical": [],
+              "medical": []
+            },
+            "isolated_zone_change": {
+              "complete": 0,
+              "critical": 0,
+              "medical": 0
+            },
+            "connected": 0,
+            "connected_pp": 0.0,
+            "reachable_pairs": 3,
+            "missing_pairs": -3,
+            "mean_minutes": -0.7222222222222214,
+            "connections": 0,
+            "connectivity_pp": 0.0
+          }
+        }
+      ],
+      "joint_restorations": [
+        {
+          "origin_id": "C",
+          "category": "school"
+        }
+      ],
+      "recovered": {
+        "connected": 3,
+        "total_origins": 3,
+        "connected_pct": 100.0,
+        "total_pairs": 9,
+        "reachable_pairs": 9,
+        "missing_pairs": 0,
+        "mean_minutes": 8.444444444444445,
+        "connections": 6,
+        "possible_connections": 6,
+        "connectivity_pct": 100.0,
+        "by_category": {
+          "hospital": 3,
+          "market": 3,
+          "school": 3
+        },
+        "isolated_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "partial_zones": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolation": {
+          "A": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "B": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          },
+          "C": {
+            "complete": false,
+            "critical": false,
+            "medical": false
+          }
+        },
+        "global_gaps": [],
+        "nearest": [
+          {
+            "origin_id": "A",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "A",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 13.0
+          },
+          {
+            "origin_id": "A",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 3.0
+          },
+          {
+            "origin_id": "B",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "facility_id": "H",
+            "minutes": 17.0
+          },
+          {
+            "origin_id": "C",
+            "category": "market",
+            "facility_id": "M",
+            "minutes": 8.0
+          },
+          {
+            "origin_id": "C",
+            "category": "school",
+            "facility_id": "S",
+            "minutes": 7.0
+          }
+        ],
+        "blocked_edges": [
+          {
+            "edge_id": "A-B",
+            "reasons": [
+              "closed-G"
+            ]
+          },
+          {
+            "edge_id": "B-A",
+            "reasons": [
+              "closed-G"
+            ]
+          }
+        ]
+      },
+      "change_from_disrupted": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [],
+        "restored": [
+          {
+            "origin_id": "A",
+            "category": "school",
+            "minutes": 12.0
+          },
+          {
+            "origin_id": "B",
+            "category": "school",
+            "minutes": 2.0
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "minutes": 17.0
+          },
+          {
+            "origin_id": "C",
+            "category": "market",
+            "minutes": 8.0
+          },
+          {
+            "origin_id": "C",
+            "category": "school",
+            "minutes": 7.0
+          }
+        ],
+        "affected_origins": [],
+        "affected_zones": [],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": -1,
+          "critical": -1,
+          "medical": -1
+        },
+        "connected": 1,
+        "connected_pp": 33.33333333333333,
+        "reachable_pairs": 5,
+        "missing_pairs": -5,
+        "mean_minutes": 0.9444444444444446,
+        "connections": 4,
+        "connectivity_pp": 66.66666666666666
+      },
+      "residual_from_baseline": {
+        "lost_sites": {},
+        "lost_pairs": [],
+        "delays": [
+          {
+            "origin_id": "A",
+            "category": "market",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "A",
+            "category": "school",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "B",
+            "category": "hospital",
+            "delay_minutes": 6.0
+          },
+          {
+            "origin_id": "C",
+            "category": "hospital",
+            "delay_minutes": 6.0
+          }
+        ],
+        "restored": [],
+        "affected_origins": [
+          "A",
+          "B",
+          "C"
+        ],
+        "affected_zones": [
+          "A",
+          "B",
+          "C"
+        ],
+        "newly_isolated": {
+          "complete": [],
+          "critical": [],
+          "medical": []
+        },
+        "isolated_zone_change": {
+          "complete": 0,
+          "critical": 0,
+          "medical": 0
+        },
+        "connected": 0,
+        "connected_pp": 0.0,
+        "reachable_pairs": 0,
+        "missing_pairs": 0,
+        "mean_minutes": 2.666666666666667,
+        "connections": 0,
+        "connectivity_pp": 0.0
+      },
+      "matched_means": {
+        "common_count": 4,
+        "baseline": 4.5,
+        "disrupted": 7.5,
+        "recovered": 7.5
+      }
+    }
+  ]
+}

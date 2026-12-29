@@ -79,11 +79,11 @@ def create_app(
     service = StudyService(study_path=resolved_study, raw_study=raw_study)
 
     app = FastAPI(
-        title="Nirbadh Local Analyst API (Contract C — Proposed)",
-        version="0.1.0-proposed",
+        title="Nirbadh Local Analyst API (Contract C — Frozen)",
+        version="1.0.0",
         description=(
             "Single-process local FastAPI adapter over nirbadh/. "
-            "Contract C status: PROPOSED — awaiting Om and Srushti confirmation."
+            "Contract C status: FROZEN (approved by Om and Srushti in PR #8)."
         ),
     )
     app.state.service = service

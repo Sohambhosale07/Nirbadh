@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -338,7 +339,14 @@ class StudyService:
                     }
                     for f in data["facilities"]
                 ],
-                "cases": data["cases"],
+                "cases": [
+                    {
+                        **c,
+                        "id": c["case_id"],
+                        "failures": list(c["failure_ids"]),
+                    }
+                    for c in data["cases"]
+                ],
                 "actions": [
                     {
                         "id": a["id"],
@@ -407,15 +415,48 @@ class StudyService:
 
     @staticmethod
     def _build_asset_labels(data: dict[str, Any]) -> dict[str, str]:
+        """Build human-readable asset labels without falling back to closure sentences."""
         labels: dict[str, str] = {}
+        dir_suffix_re = re.compile(r"_DIR(\d+)$", re.IGNORECASE)
+        source_dir_re = re.compile(r":dir:(\d+)\b", re.IGNORECASE)
+
         for edge in data.get("edges", []):
             asset = edge["asset"]
             if asset not in labels and edge.get("service_name"):
-                labels[asset] = str(edge["service_name"])
-        for fail in data.get("failures", []):
-            target = fail["target"]
-            if target not in labels and fail.get("label"):
-                labels[target] = str(fail["label"])
+                service = str(edge["service_name"]).strip()
+                m = dir_suffix_re.search(asset) or source_dir_re.search(str(edge.get("source_ref", "")))
+                labels[asset] = f"{service} (dir {m.group(1)})" if m else service
+
+        facilities_by_id = {f["id"]: str(f.get("name", f["id"])) for f in data.get("facilities", [])}
+        origins_by_id = {
+            o["id"]: re.sub(r"\s*\(proxy\)\s*$", "", str(o.get("label", o["id"])), flags=re.IGNORECASE).strip()
+            for o in data.get("origins", [])
+        }
+        acronyms = {"FOB", "BEST", "OSM", "GTFS", "TB", "KEM", "MGM", "CSM", "MG", "IES", "JB"}
+
+        def _pretty_tokens(raw_name: str) -> str:
+            words = []
+            for tok in raw_name.split("_"):
+                if not tok:
+                    continue
+                upper = tok.upper()
+                words.append(upper if upper in acronyms else tok.capitalize())
+            return " ".join(words)
+
+        for target in data.get("criticality_targets", []):
+            if target in labels:
+                continue
+            if target.startswith("APPROACH_"):
+                fid = target[len("APPROACH_"):]
+                labels[target] = f"{facilities_by_id.get(fid, _pretty_tokens(fid))} approach"
+            elif target.startswith("ACCESS_"):
+                oid = target[len("ACCESS_"):]
+                labels[target] = f"{origins_by_id.get(oid, _pretty_tokens(oid))} access"
+            elif target.startswith("STREET_"):
+                labels[target] = _pretty_tokens(target[len("STREET_"):])
+            else:
+                labels[target] = target
+
         explicit = data.get("asset_labels")
         if isinstance(explicit, dict):
             for k, v in explicit.items():
