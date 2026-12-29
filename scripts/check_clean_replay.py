@@ -33,8 +33,9 @@ import fetch_mumbai_data
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 LOCAL_PATH_PATTERNS = [
-    ("windows_users_path", re.compile(r"[A-Za-z]:\\Users\\", re.IGNORECASE)),
+    ("windows_users_path", re.compile(r"[A-Za-z]:[/\\]Users[/\\]", re.IGNORECASE)),
     ("unix_users_path", re.compile(r"/Users/[A-Za-z0-9._-]+/")),
+    ("linux_home_path", re.compile(r"/home/[A-Za-z0-9._-]+/")),
     ("onedrive_desktop", re.compile(r"OneDrive[/\\]Desktop", re.IGNORECASE)),
 ]
 IGNORED_REF_TOKENS = (
@@ -46,18 +47,73 @@ IGNORED_REF_TOKENS = (
 )
 
 
+SKIP_DIR_NAMES = frozenset({
+    "__pycache__",
+    ".venv",
+    "venv",
+    "node_modules",
+    "dist",
+    ".vite",
+    ".local",
+    ".git",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+})
+SKIP_REL_PREFIXES = ("data/raw", "data/derived", "runs")
+SKIP_FILENAMES = frozenset({"AGENTS.md", "SKYDIVE_HANDOFF.md"})
+FULL_REPO_DIRS = ("nirbadh", "tests", "backend", "frontend/src", "data/studies")
+FULL_REPO_FILES = ("frontend/index.html", "frontend/package.json", "README.md")
+TEXT_SUFFIXES = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".md", ".txt", ".yml", ".yaml"})
+
+
+def _is_skipped(path: Path) -> bool:
+    rel_path = path.relative_to(REPO_ROOT)
+    rel = rel_path.as_posix()
+    if any(part in SKIP_DIR_NAMES for part in rel_path.parts):
+        return True
+    if any(rel == prefix or rel.startswith(prefix + "/") for prefix in SKIP_REL_PREFIXES):
+        return True
+    if path.name in SKIP_FILENAMES:
+        return True
+    return False
+
+
 def owned_files() -> list[Path]:
     paths: list[Path] = []
     for rel in ("data/fixtures/hand", "data/manifests", "scripts"):
         root = REPO_ROOT / rel
         if root.exists():
             for p in sorted(root.rglob("*")):
-                if p.is_file() and "__pycache__" not in p.parts:
+                if p.is_file() and not _is_skipped(p):
                     paths.append(p)
     sachin_md = REPO_ROOT / "SACHIN.md"
     if sachin_md.exists():
         paths.append(sachin_md)
     return paths
+
+
+def repo_scan_files(full_repo: bool = False) -> list[Path]:
+    """Return files to scan for privacy/path leaks (owned-only by default)."""
+    seen: dict[Path, Path] = {}
+    for p in owned_files():
+        seen[p.resolve()] = p
+    if not full_repo:
+        return list(seen.values())
+    for rel in FULL_REPO_DIRS:
+        root = REPO_ROOT / rel
+        if root.exists():
+            for p in sorted(root.rglob("*")):
+                if p.is_file() and not _is_skipped(p) and p.suffix.lower() in TEXT_SUFFIXES:
+                    seen[p.resolve()] = p
+    for rel in FULL_REPO_FILES:
+        p = REPO_ROOT / rel
+        if p.is_file() and not _is_skipped(p):
+            seen[p.resolve()] = p
+    for p in sorted(REPO_ROOT.glob("*.md")):
+        if p.is_file() and not _is_skipped(p):
+            seen[p.resolve()] = p
+    return sorted(seen.values(), key=lambda p: p.relative_to(REPO_ROOT).as_posix())
 
 
 def check_mumbai_study(path: Path) -> None:
@@ -80,15 +136,24 @@ def check_mumbai_study(path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mumbai-study", type=Path, help="Check a supplied frozen v1 study, without source downloads")
+    parser.add_argument(
+        "--full-repo",
+        action="store_true",
+        help="Expand email and local-path leak scan to backend/, frontend/src/, nirbadh/, tests/, README.md, data/studies/, and root Markdown docs (excludes .venv/, node_modules/, dist/, data/raw/, data/derived/, and AGENTS.md).",
+    )
     args = parser.parse_args()
     issues: list[str] = []
-    files = owned_files()
+    files = repo_scan_files(full_repo=args.full_repo)
     self_path = Path(__file__).resolve()
 
     for p in files:
-        text = p.read_text(encoding="utf-8")
         rel = str(p.relative_to(REPO_ROOT)).replace("\\", "/")
         if p.resolve() == self_path:
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            issues.append(f"{rel}: non-UTF-8 or binary file ({exc})")
             continue
         emails = EMAIL_RE.findall(text)
         if emails:
@@ -96,7 +161,7 @@ def main() -> None:
         for label, rx in LOCAL_PATH_PATTERNS:
             if rx.search(text):
                 issues.append(f"{rel}: found {label}")
-        if p.suffix == ".py":
+        if p.suffix == ".py" and rel.startswith("scripts/"):
             for tok in IGNORED_REF_TOKENS:
                 if tok in text:
                     issues.append(f"{rel}: references gitignored local file token {tok!r}")
@@ -132,8 +197,9 @@ def main() -> None:
             print(f"ISSUE: {item}", file=sys.stderr)
         sys.exit(1)
 
+    scope_label = "full-repo files" if args.full_repo else "owned files"
     print(
-        f"CLEAN REPLAY CHECK PASS: scanned {len(files) - 1} owned files (excludes this checker), "
+        f"CLEAN REPLAY CHECK PASS: scanned {len(files) - 1} {scope_label} (excludes this checker), "
         f"hand fixture matches after newline normalization, {len(fetch_mumbai_data.SOURCES)} sources pinned."
     )
 

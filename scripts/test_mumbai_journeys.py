@@ -89,6 +89,43 @@ class JourneyTraceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tolerance"):
             vj.check_tolerance(10.0, 10.015, tolerance=0.01)
 
+    def test_calendar_dates_exceptions_without_calendar_txt(self) -> None:
+        spec = {
+            "agency_id": "BEST",
+            "route_id": "R1",
+            "direction_id": "1",
+            "board_stop_id": "S1",
+            "alight_stop_id": "S3",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            gtfs = Path(tmp) / "gtfs_dates.zip"
+            with zipfile.ZipFile(gtfs, "w") as zf:
+                zf.writestr("routes.txt", "route_id,agency_id,route_short_name\nR1,BEST,R1\n")
+                zf.writestr("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\nS1,One,19.010,72.840\nS3,Three,19.020,72.850\n")
+                zf.writestr("calendar_dates.txt", "service_id,date,exception_type\nADD,20261229,1\nDROP,20261229,2\n")
+                zf.writestr("trips.txt", "route_id,service_id,trip_id,direction_id\nR1,ADD,T1,1\nR1,ADD,T2,1\nR1,DROP,T3,1\n")
+                zf.writestr(
+                    "stop_times.txt",
+                    "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+                    "T1,08:00:00,08:00:00,S1,1\nT1,08:02:00,08:02:00,S3,2\n"
+                    "T2,08:20:00,08:20:00,S1,1\nT2,08:22:00,08:22:00,S3,2\n"
+                    "T3,08:05:00,08:05:00,S1,1\nT3,08:07:00,08:07:00,S3,2\n",
+                )
+            res = vj.compute_gtfs_leg(gtfs, spec)
+        self.assertEqual(res["active_service_ids_matching_route"], ["ADD"])
+        self.assertEqual(res["dedup_trips_in_window"], 2)
+        self.assertAlmostEqual(res["half_headway_wait_min"], 10.0)
+
+    def test_rejects_multi_boarding_and_out_of_phase_edges(self) -> None:
+        from types import SimpleNamespace
+        mk = lambda eid, kind, mins=1.0: SimpleNamespace(id=eid, asset="A", kind=kind, minutes=mins)
+        with self.assertRaisesRegex(ValueError, "repeated boarding"):
+            vj.extract_frozen_walk_components((mk("b1", "board"), mk("r1", "ride"), mk("a1", "alight", 0.0), mk("b2", "board")))
+        with self.assertRaisesRegex(ValueError, "outside transit phase"):
+            vj.extract_frozen_walk_components((mk("r1", "ride"),))
+        with self.assertRaisesRegex(ValueError, "outside transit phase"):
+            vj.extract_frozen_walk_components((mk("a1", "alight", 0.0),))
+
     @unittest.skipUnless(
         vj.GTFS_ZIP.is_file() and vj.STUDY_PATH.is_file(),
         "Local Mumbai raw GTFS or derived study absent",

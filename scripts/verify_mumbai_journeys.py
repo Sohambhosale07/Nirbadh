@@ -115,11 +115,13 @@ def compute_gtfs_leg(
         if spec["route_id"] not in routes:
             raise ValueError(f"Route {spec['route_id']} missing for agency {spec['agency_id']}")
 
-        active_services = {
-            r["service_id"]
-            for r in read_csv("calendar.txt")
-            if r["start_date"] <= target_date <= r["end_date"] and r.get(target_weekday) == "1"
-        }
+        active_services: set[str] = set()
+        if "calendar.txt" in names:
+            active_services = {
+                r["service_id"]
+                for r in read_csv("calendar.txt")
+                if r["start_date"] <= target_date <= r["end_date"] and r.get(target_weekday) == "1"
+            }
         exceptions_applied: list[dict[str, str]] = []
         if "calendar_dates.txt" in names:
             for r in read_csv("calendar_dates.txt"):
@@ -309,13 +311,19 @@ def extract_frozen_walk_components(trip_edges: tuple[Any, ...]) -> dict[str, Any
 
     for edge in trip_edges:
         if edge.kind == "board":
+            if phase != "before":
+                raise ValueError(f"Unexpected transfer or repeated boarding edge: {edge.id}")
             phase = "transit"
             engine_board_min += edge.minutes
             board_edge_ids.append(edge.id)
         elif edge.kind == "ride":
+            if phase != "transit":
+                raise ValueError(f"Unexpected ride edge outside transit phase: {edge.id}")
             engine_ride_min += edge.minutes
             ride_edge_ids.append(edge.id)
         elif edge.kind == "alight":
+            if phase != "transit":
+                raise ValueError(f"Unexpected alight edge outside transit phase: {edge.id}")
             phase = "after"
             engine_alight_min += edge.minutes
             alight_edge_ids.append(edge.id)
@@ -363,6 +371,18 @@ def build_report(gtfs_zip: Path = GTFS_ZIP, study_path: Path = STUDY_PATH) -> di
         if trip.status != "reachable" or trip.minutes is None:
             raise ValueError(f"Expected reachable baseline trip for {spec['origin_id']} -> {spec['facility_id']}")
         frozen = extract_frozen_walk_components(trip.edges)
+        board_edges = [e for e in trip.edges if e.kind == "board"]
+        ride_edges = [e for e in trip.edges if e.kind == "ride"]
+        alight_edges = [e for e in trip.edges if e.kind == "alight"]
+        if len(board_edges) != 1 or len(alight_edges) != 1:
+            raise ValueError(f"Expected single boarding and alighting on {spec['journey_id']}")
+        if (board_edges[0].asset != spec["asset_id"]
+                or board_edges[0].start != f"gtfs_stop_{spec['board_stop_id']}"
+                or alight_edges[0].asset != spec["asset_id"]
+                or alight_edges[0].end != f"gtfs_stop_{spec['alight_stop_id']}"
+                or not ride_edges
+                or any(e.asset != spec["asset_id"] for e in ride_edges)):
+            raise ValueError(f"Engine route used unexpected service or stops on {spec['journey_id']}")
 
         if abs(gtfs_leg["half_headway_wait_min"] - frozen["engine_board_minutes"]) > 1e-6:
             raise ValueError(f"Wait mismatch on {spec['journey_id']}")
@@ -447,6 +467,7 @@ def main() -> None:
     try:
         report = build_report()
         if args.write_report:
+            args.write_report.parent.mkdir(parents=True, exist_ok=True)
             args.write_report.write_text(
                 json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
             )
