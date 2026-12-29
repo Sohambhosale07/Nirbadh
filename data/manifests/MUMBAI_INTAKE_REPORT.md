@@ -1,6 +1,6 @@
 # Mumbai Dadar–Parel–Matunga Corridor Intake Report (`P2-T1`)
 
-**Owner:** Sachin · **Branch:** `sachin/mumbai-corridor-data` · **Study ID / Revision:** `mumbai-dadar-best212` / `v1`  
+**Owner:** Sachin · **Intake Branch:** `sachin/mumbai-corridor-data` *(audit updates on `sachin/p4-t1-final-v1-validation`, base `2a7ba1c`)* · **Study ID / Revision:** `mumbai-dadar-best212` / `v1`  
 **Service Window:** Tuesday **29 December 2026, 08:00–10:00 IST** (`Asia/Kolkata`) · **Weight Basis:** `equal_locations` (`population: null`)  
 **Status** - The [P3-T2 register](mumbai_action_register.json) freezes the synthetic v1 shortlist following the routing review by Srushti. Physical access and displayed credits remain under review.
 
@@ -71,9 +71,9 @@ All failures are hypothetical. The [scenario inventory](mumbai_cases_draft.json)
   - `closed-tilak-bridge` alone: **`lost = 0`, `delayed = 2`** (parallel pedestrian footbridges remain open across the railway).
   - `closed-best-212-dir1` alone leaves nearest-category times unchanged. Four trips to specific facilities slow down. Dadar West to Municipal TB Hospital switches from BEST 212 to walking (29.7552 to 34.9278 min).
 - **Sample baseline trip & surviving alternative:**
-  - `O_DADAR_E -> F_H_TATA`: **`17.904 min`** baseline (`walk` → `BEST_67_DIR1` board `11.0 min` + 6 rides `5.0 min` + alight → `walk`); **`no path`** in synthetic `BOTH`.
-  - `O_DADAR_E -> F_H_WADIA` stays reachable in **`18.292 min`** in baseline and synthetic `BOTH`. [Nowrosjee Wadia Maternity Hospital](https://www.wadiahospitals.org/women-contact-us.aspx) preserves a destination in the hospital category. The model cannot determine whether it provides equivalent care.
-  - `O_DADAR_W -> F_S_ORION`: **`11.35 min`** baseline and **`11.35 min`** in synthetic `BOTH` (survives).
+  - `O_DADAR_E -> F_H_TATA`: **`17.9038 min`** baseline (`walk` → `BEST_67_DIR1` board `11.0000 min` + 6 rides `5.0000 min` + alight → `walk`); **`no path`** in synthetic `BOTH`.
+  - `O_DADAR_E -> F_H_WADIA` stays reachable in **`18.2918 min`** in baseline and synthetic `BOTH`. [Nowrosjee Wadia Maternity Hospital](https://www.wadiahospitals.org/women-contact-us.aspx) preserves a destination in the hospital category. The model cannot determine whether it provides equivalent care.
+  - `O_DADAR_W -> F_S_ORION`: **`11.3500 min`** baseline and **`11.3500 min`** in synthetic `BOTH` (survives).
 
 ---
 
@@ -194,7 +194,22 @@ One 212 leg was already blocked in BOTH. With Tilak alone, Sewree Naka to Dr Pur
 
 ### Final map check
 
-**Live HTTP data parity passed; visual verification remains pending.** A live server (`python -m backend --study data/derived/mumbai/study.json --host 127.0.0.1 --port 18000`) returned HTTP `200` for `GET /study` (`2,853,460` bytes), `POST /compare` (`BOTH`, `slots=1`, `recommended=[["ACT_SEWREE_ACCESS"]]`, `usage_first=[["ACT_TATA_HOSP_APPROACH"]]`), and `POST /route` (`O_DADAR_E -> F_H_TATA`: `17.9038` → `no path` → `no path`; `O_DADAR_W -> F_H_TB`: `29.7552` → `34.9278` → `34.9278`). Saving the unmodified UTF-8 `GET /study` response as `data/derived/mumbai/study-response.json` and running `python scripts/check_v1_reconciliation.py --study-response data/derived/mumbai/study-response.json` passed **26/26** checks (covering canonical hash, manifest, origins, facilities, cases, actions, failures, proof trips, labelled target IDs, 6,775 edge-to-feature links and 6,673 GeoJSON features). This supersedes the earlier isolated `StudyService`-only check for data parity; rendered frontend map inspection and Srushti's independent recovery checks remain pending.
+**Data parity, live HTTP and static frontend source audit completed; integration blocker `C1`, display bugs `B1–B5`, and live rendered `1280×720` browser inspection remain pending.**
+- **Live HTTP (`backend/` at `2a7ba1c`):** `GET /study`, `POST /compare`, and `POST /route` returned HTTP `200`; `python scripts/check_v1_reconciliation.py --study-response data/derived/mumbai/study-response.json` passed **26/26** checks (canonical hash, manifest, origins, facilities, cases, actions, failures, `proof_trips` empty `[]` on `v1`, labelled targets, 6,775 edge-to-feature links, 6,673 GeoJSON features).
+- **Frontend build & static attribution/wording audit (`frontend/` from PR #11 `2e8c739`, unmodified):** `npm --prefix frontend ci && npm --prefix frontend run build` succeeded cleanly (`dist/assets/index-DIOCFq86.js`, `2.14s`). Source inspection confirms:
+  - Always-visible `.map-attribution-bar` links `© OpenStreetMap contributors` → `https://www.openstreetmap.org/copyright` (`ODbL`) and `BLRTransit Mumbai GTFS (mdb-3138, MIT-0)` → `https://github.com/croyla/mumbai-gtfs`, plus `19 facilities = routing proxies · BEST bus paths = schematic`.
+  - Default basemap is `remoteTiles = false` (`Off (Local)`) with `tileerror` fallback, displaying `"Offline map mode — local study layers active"`.
+  - Facility tooltips, `"Entrance walk"` tooltips, and schematic transit tooltips carry proxy/unverified-alignment disclosures.
+  - The collapsed provenance/gaps drawer in `ComparisonStrip.tsx` includes the plain-text URL `https://www.openstreetmap.org/copyright` and notes all 19 routing proxies, Tilak Bridge walking-links-only scope, and schematic BEST geometry.
+- **Critical cross-boundary blocker (`C1`) found by 4-agent audit (must fix before `P4-T1` visual pass):**
+  - **`GET /study` `cases[].case_id` vs `frontend/` `CaseInfo.id`:** Contract A and `backend/service.py:341` emit `cases[].case_id` and `failure_ids` (untyped `list[dict[str, Any]]` in `backend/schemas.py:335`), whereas `frontend/src/types/contractC.ts:32-36` and `frontend/src/App.tsx:31-34, 244-246, 294-301, 401-405` read `c.id`. At runtime, initial `defaultCaseId()` returns `""`, bootstrap `/compare` never fires, `<select>` options lack `value`, and Reset sends `case_id: ""` (HTTP `422`). **Soham:** type `CaseInfoJSON` explicitly with `case_id`/`failure_ids` and add a `test_api.py` assertion. **Om:** read `c.case_id` / `c.failure_ids` (do not alter frozen Contract A).
+- **Display & wording issues (`B1–B5`) handed off to Om / Soham:**
+  - **`B1` (`NetworkMap.tsx:434` + `backend/service.py:134`):** Selected-trip tooltips append `" schematic"` whenever `edge.service_name` is truthy — falsely tagging 3,378 public OSM `walk` edges (e.g., `Dr Ernest Borges Marg schematic`). Append `" schematic"` only on transit `ride` edges.
+  - **`B2` (`NetworkMap.tsx:355, 388`):** `closedBadgeCoords < 18` cap on ASCII-sorted `blocked_edges` drops **all 6 `STREET_TILAK_BRIDGE` edges** from `×` markers in `BOTH` (and `reopenedBadges < 12` caps `ACT_BEST_212_DIR1` at 12/15 rides). Deduplicate per asset or raise the cap.
+  - **`B3` (`backend/service.py:_build_asset_labels`):** Missing `asset_labels` on frozen `v1` falls back to closure sentences (`"Synthetic Sewree Naka local access closure"`, `"Synthetic Tata Memorial Hospital entrance approach closure"`) and drops `dir 1` / `(schematic)` from transit target labels.
+  - **`B4` (`App.tsx:48, 238, 245`):** Initial load sets `draftSlots = 1` while bootstrapping `appliedSlots = 0`, dimming the UI with `BASELINE · PENDING` before any user edit.
+  - **`B5` (inline disclosures):** Frozen `v1` still shows pre-review strings (`"Reopen Tilak Bridge carriageway"`, `"Reopen Sewree Naka local access"`, stale `manifest.warnings[3]`) directly in `DecisionPanel.tsx`/overlays; the Sewree single-anchor `3.26 m` connector note is absent from `frontend/src/`; closed/reopened `APPROACH_F_H_TATA` overlays drop the `"(derived proxy connector — gate unverified)"` suffix; `ComparisonStrip.tsx:144` shows unmatched `R − D` mean delta without an `"unmatched"` label; plain-text `https://www.openstreetmap.org/copyright` should appear in video end credits/description (or the visible bar); `*.tsbuildinfo` should be added to `.gitignore`.
+- **Blocked step to close `P4-T1`:** Live rendered `1280×720` Chrome inspection (`http://127.0.0.1:18000/`) was blocked because Chrome remote debugging (`DevToolsActivePort`) was unavailable in this environment. Fix `C1` (+ `B1–B5` wording/marker fixes), enable remote debugging in Chrome (or capture `1280×720` screenshots with Om), and complete visual sign-off.
 
 Inspect the map at 1280 × 720 with and without remote tiles. Record the build revision, case, selected action, screenshot and any mismatch.
 
@@ -209,9 +224,9 @@ Use the [action register](mumbai_action_register.json) for presentation scope. T
 
 Confirm that the rendered map visibly credits [© OpenStreetMap contributors (ODbL)](https://www.openstreetmap.org/copyright) and [BLRTransit Mumbai GTFS (mdb-3138, MIT-0)](https://github.com/croyla/mumbai-gtfs). Check legibility, links and offline presentation against the [OSMF attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). Manifest credits alone cannot verify the rendered display.
 
-## 8. D2 review for Srushti, 29 December 2026
+## 8. D2 review — closed (`v1` locked with Srushti)
 
-**Recommendation from Sachin's data review:** retain the verified v1 study. Srushti's review is still open. The experiments below test geography without changing the failure list, computing a new ranking or introducing a v2. Reproduce them with `python scripts/review_mumbai_access.py` and inspect `hospital_omissions` and `sewree_junction` in the [access evidence](mumbai_access_review.json).
+**Decision D2 confirmed (`2a7ba1c`, PR #12):** Both Sachin and Srushti agree to retain unchanged verified `v1` (`51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`). No `v2` will be built. The experiments below document why KEM Hospital was withheld and why Sewree junction does not justify a new revision. Reproduce them with `python scripts/review_mumbai_access.py` and inspect `hospital_omissions` and `sewree_junction` in the [access evidence](mumbai_access_review.json).
 
 ### Selection and omitted hospitals
 
@@ -240,7 +255,7 @@ Both the corridor and wider walking extracts produced the same counts. The last 
 
 ## 9. D3 redistribution review
 
-**Release remains pending.** The frozen `v1` study carries attribution and licence names but lacks the ODbL licence URI. Preserve its frozen bytes. A production-ready proposed adjacent notice is prepared at [NOTICE_PROPOSED.txt](NOTICE_PROPOSED.txt) for review with Soham as part of a package containing the exact machine-readable study, source information and `README.md`. Do not copy it to `data/studies/mumbai/` or change repository visibility until contributor permissions, licensing obligations and packaging are confirmed. No legal clearance is claimed.
+**Release remains pending.** The frozen `v1` study carries attribution and licence names but lacks the ODbL licence URI. Preserve its frozen bytes. A draft adjacent notice is prepared at [NOTICE_PROPOSED.txt](NOTICE_PROPOSED.txt) for review with Soham as part of a package containing the exact machine-readable study, source information and `README.md`. Do not copy it to `data/studies/mumbai/` or change repository visibility until contributor permissions, licensing obligations and packaging are confirmed. No legal clearance is claimed.
 
 - **Downloaded archive inspection:**
   - `western-zone-261228.osm.pbf` header reports bounding box `(67.3022349, 14.3708450, 80.9136190, 25.4465750)`, `osmosis_replication_timestamp: 2026-12-28T21:21:02Z`, sequence `1903`, generator `osmium/1.16.0`, sourced from [Geofabrik Western Zone](https://download.geofabrik.de/asia/india/western-zone/).
@@ -260,7 +275,7 @@ Both the corridor and wider walking extracts produced the same counts. The last 
 
 ## 10. Independent V2 journey traces (supporting evidence for Srushti)
 
-Reproduce with `python scripts/verify_mumbai_journeys.py` (compares against [mumbai_journey_traces.json](mumbai_journey_traces.json)). GTFS boarding waits and unrounded ride durations are recomputed independently from `mdb-3138-202612250028.zip` (agency `BEST`, Tuesday `2026-12-29`, `08:00–10:00 IST`, zero duplicate drops in both selected patterns). Initial and final walking legs are read from the frozen `v1` graph edges. Both journeys pass the `0.01 min` tolerance. This is supporting evidence for Srushti's review and does not close Srushti's `P4-T2`.
+Reproduce with `python scripts/verify_mumbai_journeys.py` (compares against [mumbai_journey_traces.json](mumbai_journey_traces.json)). GTFS boarding waits and unrounded ride durations are recomputed independently from `mdb-3138-202612250028.zip` (agency `BEST`, Tuesday `2026-12-29`, `08:00–10:00 IST`, zero duplicate drops in both selected patterns). Initial and final walking legs are read from the frozen `v1` graph edges. Both journeys pass the `0.01 min` tolerance. **Post-PR #12 update (`2a7ba1c`):** Srushti cross-checked these traces in `SRUSHTI.md` (`17.903784` and `29.755101 min`) and completed `P4-T2` analytical checks for the engine and in-memory API.
 
 | Journey | Service & Stops | Frozen Walk In | GTFS Wait | GTFS Ride (Unrounded) | Frozen Walk Out | Indep. Total | Engine Total | Abs Diff |
 |---|---|---:|---:|---:|---:|---:|---:|---:|

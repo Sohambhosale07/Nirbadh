@@ -4,7 +4,8 @@
   "status": "v1_precheck_pass",
   "study_id": "mumbai-dadar-best212",
   "revision": "v1",
-  "ran_at_utc": "2026-12-29T14:16:48.146065+00:00",
+  "study_canonical_sha256": "51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972",
+  "ran_at_utc": "2026-12-29T18:19:32.997670+00:00",
   "archives": {
     "mdb-3138-202612250028": {
       "bytes": 18548845,
@@ -24,7 +25,8 @@
     "edges": 6775,
     "failures": 4,
     "actions": 4,
-    "features": 6673
+    "features": 6673,
+    "rejected_attachments": 0
   },
   "facility_categories": {
     "hospital": 6,

@@ -13,6 +13,7 @@
     {
       "id": "ACT_SEWREE_ACCESS",
       "label": "Reconnect the Sewree Naka model origin",
+      "frozen_v1_study_label": "Reopen Sewree Naka local access",
       "target": "ACCESS_O_SEWREE_NAKA",
       "clears": ["closed-sewree-access"],
       "effort": 1,
@@ -21,6 +22,7 @@
     {
       "id": "ACT_TATA_HOSP_APPROACH",
       "label": "Restore the modelled Tata Memorial approach",
+      "frozen_v1_study_label": "Reopen Tata Memorial Hospital approach",
       "target": "APPROACH_F_H_TATA",
       "clears": ["closed-tata-hosp-approach"],
       "effort": 1,
@@ -29,6 +31,7 @@
     {
       "id": "ACT_TILAK_BRIDGE",
       "label": "Restore the Tilak Bridge walking links",
+      "frozen_v1_study_label": "Reopen Tilak Bridge carriageway",
       "target": "STREET_TILAK_BRIDGE",
       "clears": ["closed-tilak-bridge"],
       "effort": 1,
@@ -37,6 +40,7 @@
     {
       "id": "ACT_BEST_212_DIR1",
       "label": "Resume BEST 212 direction 1",
+      "frozen_v1_study_label": "Restore BEST 212 direction 1",
       "target": "BEST_212_DIR1",
       "clears": ["closed-best-212-dir1"],
       "effort": 1,
