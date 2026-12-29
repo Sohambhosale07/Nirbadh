@@ -1,0 +1,103 @@
+"""Offline tests for independent GTFS journey trace verification."""
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from scripts import verify_mumbai_journeys as vj
+
+
+def _write_synthetic_gtfs(dest: Path) -> None:
+    files = {
+        "agency.txt": "agency_id,agency_name,agency_url,agency_timezone\nBEST,BEST,https://example.invalid,Asia/Kolkata\n",
+        "routes.txt": "route_id,agency_id,route_short_name,route_long_name,route_type\nR1,BEST,R1,Test,3\n",
+        "calendar.txt": (
+            "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+            "WK,0,1,0,0,0,0,0,20261220,20270110\n"
+            "SUN,0,0,0,0,0,0,1,20261220,20270110\n"
+        ),
+        "stops.txt": (
+            "stop_id,stop_name,stop_lat,stop_lon\n"
+            "S1,One,19.010,72.840\n"
+            "S2,Two,19.015,72.845\n"
+            "S3,Three,19.020,72.850\n"
+        ),
+        "trips.txt": (
+            "route_id,service_id,trip_id,direction_id\n"
+            "R1,WK,T1,1\n"
+            "R1,WK,T1_DUP,1\n"
+            "R1,WK,T2,1\n"
+            "R1,WK,T3,1\n"
+            "R1,SUN,T_SUN,1\n"
+        ),
+        "stop_times.txt": (
+            "trip_id,arrival_time,departure_time,stop_id,stop_sequence\n"
+            "T1,08:00:00,08:00:00,S1,1\n"
+            "T1,08:01:01,08:01:01,S2,2\n"
+            "T1,08:01:50,08:01:50,S3,3\n"
+            "T1_DUP,08:00:00,08:00:00,S1,1\n"
+            "T1_DUP,08:01:01,08:01:01,S2,2\n"
+            "T1_DUP,08:01:50,08:01:50,S3,3\n"
+            "T2,08:20:00,08:20:00,S1,1\n"
+            "T2,08:21:01,08:21:01,S2,2\n"
+            "T2,08:21:50,08:21:50,S3,3\n"
+            "T3,08:50:00,08:50:00,S1,1\n"
+            "T3,08:51:01,08:51:01,S2,2\n"
+            "T3,08:51:50,08:51:50,S3,3\n"
+            "T_SUN,08:05:00,08:05:00,S1,1\n"
+            "T_SUN,08:06:00,08:06:00,S2,2\n"
+            "T_SUN,08:07:00,08:07:00,S3,3\n"
+        ),
+    }
+    with zipfile.ZipFile(dest, "w") as zf:
+        for name, content in files.items():
+            zf.writestr(name, content)
+
+
+class JourneyTraceTests(unittest.TestCase):
+    def test_calendar_dedup_headway_and_rounding(self) -> None:
+        spec = {
+            "agency_id": "BEST",
+            "route_id": "R1",
+            "direction_id": "1",
+            "board_stop_id": "S1",
+            "alight_stop_id": "S3",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            gtfs = Path(tmp) / "gtfs.zip"
+            _write_synthetic_gtfs(gtfs)
+            result = vj.compute_gtfs_leg(gtfs, spec)
+        # SUN trip excluded; T1_DUP dropped; remaining departures: 08:00, 08:20, 08:50 -> headways 20, 30 -> median 25 -> wait 12.5
+        self.assertEqual(result["raw_trips_in_window"], 4)
+        self.assertEqual(result["dedup_trips_in_window"], 3)
+        self.assertEqual(result["exact_duplicates_dropped"], 1)
+        self.assertEqual(result["active_service_ids_matching_route"], ["WK"])
+        self.assertAlmostEqual(result["median_headway_min"], 25.0, places=6)
+        self.assertAlmostEqual(result["half_headway_wait_min"], 12.5, places=6)
+        # Ride: 61s + 49s = 110s = 1.833333... min; rounded 4dp: 1.0167 + 0.8167 = 1.8334 min
+        self.assertAlmostEqual(result["total_ride_seconds_unrounded"], 110.0, places=6)
+        self.assertAlmostEqual(result["total_ride_minutes_unrounded"], 110.0 / 60.0, places=6)
+        self.assertAlmostEqual(result["total_ride_minutes_sum_4dp_edges"], 1.8334, places=4)
+        self.assertAlmostEqual(result["ride_rounding_delta_min"], 1.8334 - (110.0 / 60.0), places=5)
+
+    def test_tolerance_rejects_excess_difference(self) -> None:
+        self.assertAlmostEqual(vj.check_tolerance(17.9038, 17.9038), 0.0)
+        self.assertAlmostEqual(vj.check_tolerance(29.7551, 29.7552), 0.0001, places=6)
+        with self.assertRaisesRegex(ValueError, "tolerance"):
+            vj.check_tolerance(10.0, 10.015, tolerance=0.01)
+
+    @unittest.skipUnless(
+        vj.GTFS_ZIP.is_file() and vj.STUDY_PATH.is_file(),
+        "Local Mumbai raw GTFS or derived study absent",
+    )
+    def test_mumbai_journey_traces_match_tracked_report(self) -> None:
+        expected = json.loads(vj.DEFAULT_REPORT.read_text(encoding="utf-8"))
+        actual = vj.build_report()
+        self.assertEqual(actual, expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

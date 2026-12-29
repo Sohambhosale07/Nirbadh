@@ -9,6 +9,20 @@
     "unique_nodes": 73,
     "excluded_pairs": 59,
     "unconfirmed_pairs": 20,
+    "unconfirmed_on_main_walk_component": [
+      {
+        "facility": "F_M_WADALA",
+        "node": 14285584525
+      },
+      {
+        "facility": "F_M_WADALA",
+        "node": 14285584515
+      },
+      {
+        "facility": "F_S_ORION",
+        "node": 12760272364
+      }
+    ],
     "scope": "Nearby candidates only. All 19 sites remain proxies. No gates automatically attached.",
     "sites": {
       "F_H_TATA": {
@@ -705,6 +719,217 @@
       }
     }
   },
+  "hospital_omissions": {
+    "kem_grounds_way": 113561413,
+    "kem_building_way": 113570526,
+    "unique_vertices": 126,
+    "vertices_on_main_walk": [],
+    "gate_search_bounds": [
+      72.8399743,
+      18.9993587,
+      72.8439977,
+      19.0038503
+    ],
+    "nearby_candidates": [
+      {
+        "node": 10943915035,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      },
+      {
+        "node": 10943915037,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      },
+      {
+        "node": 11025628667,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      },
+      {
+        "node": 11025628668,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      },
+      {
+        "node": 11036715445,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      },
+      {
+        "node": 11133951306,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": true
+      },
+      {
+        "node": 14016740304,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      },
+      {
+        "node": 14017207756,
+        "access": "private",
+        "campus_or_building_vertex": false,
+        "on_main_walk": false
+      }
+    ],
+    "other_omitted_hospitals": [
+      {
+        "ref": "way/113716578",
+        "name": "Hinduja Hospital",
+        "intake_point": [
+          72.8384787,
+          19.0331578
+        ],
+        "inside_corridor": false
+      },
+      {
+        "ref": "way/152244251",
+        "name": "BPT Hospital",
+        "intake_point": [
+          72.8614941,
+          19.0129189
+        ],
+        "inside_corridor": false
+      }
+    ],
+    "scope": "KEM access remains unverified. Intake point bounds do not describe a whole hospital campus."
+  },
+  "sewree_junction": {
+    "node": 13664066136,
+    "metres_from_southern_boundary": 422.05,
+    "scope": "Synthetic segment removals only. All transit and attachments stay fixed.",
+    "arms": [
+      {
+        "to": 7735948667,
+        "source": "osm:way:1490911433",
+        "length_m": 60.74
+      },
+      {
+        "to": 13664066129,
+        "source": "osm:way:1490911433",
+        "length_m": 22.47
+      },
+      {
+        "to": 13664066140,
+        "source": "osm:way:1490911438",
+        "length_m": 8.68
+      }
+    ],
+    "corridor": [
+      {
+        "closed_to": [],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          13664066129
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          13664066140
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667,
+          13664066129
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667,
+          13664066140
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          13664066129,
+          13664066140
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667,
+          13664066129,
+          13664066140
+        ],
+        "reachable_sites": 0
+      }
+    ],
+    "wider": [
+      {
+        "closed_to": [],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          13664066129
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          13664066140
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667,
+          13664066129
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667,
+          13664066140
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          13664066129,
+          13664066140
+        ],
+        "reachable_sites": 19
+      },
+      {
+        "closed_to": [
+          7735948667,
+          13664066129,
+          13664066140
+        ],
+        "reachable_sites": 0
+      }
+    ]
+  },
   "bhave": {
     "nearby_stop_screen": {
       "radius_m": 150.0,
@@ -760,7 +985,79 @@
         "STREET": 0,
         "TRANSIT": 0,
         "BOTH": 0
-      }
+      },
+      "boarding_or_alighting": {
+        "baseline": {
+          "reachable_named": 152,
+          "named_using_flagged_stops": 22,
+          "reachable_nearest": 24,
+          "nearest_using_flagged_stops": 2
+        },
+        "STREET": {
+          "reachable_named": 126,
+          "named_using_flagged_stops": 19,
+          "reachable_nearest": 21,
+          "nearest_using_flagged_stops": 3
+        },
+        "TRANSIT": {
+          "reachable_named": 152,
+          "named_using_flagged_stops": 22,
+          "reachable_nearest": 24,
+          "nearest_using_flagged_stops": 2
+        },
+        "BOTH": {
+          "reachable_named": 126,
+          "named_using_flagged_stops": 19,
+          "reachable_nearest": 21,
+          "nearest_using_flagged_stops": 3
+        }
+      },
+      "crossings": {
+        "gtfs_stop_BEST_RvkNbyHd": {
+          "nearby_crossing_nodes": [],
+          "on_main_walk_component": []
+        },
+        "gtfs_stop_BEST_VJWZhgpq": {
+          "nearby_crossing_nodes": [
+            1179261841,
+            13386425882,
+            13386465168
+          ],
+          "on_main_walk_component": [
+            1179261841,
+            13386425882,
+            13386465168
+          ]
+        },
+        "gtfs_stop_BEST_ZemWKJKs": {
+          "nearby_crossing_nodes": [],
+          "on_main_walk_component": []
+        },
+        "gtfs_stop_BEST_cWIRUhDB": {
+          "nearby_crossing_nodes": [
+            245661752,
+            1650694489,
+            12760272362,
+            13386465152
+          ],
+          "on_main_walk_component": [
+            13386465152
+          ]
+        },
+        "gtfs_stop_BEST_iRyORIGc": {
+          "nearby_crossing_nodes": [],
+          "on_main_walk_component": []
+        },
+        "gtfs_stop_BEST_uWtOUHNC": {
+          "nearby_crossing_nodes": [
+            1179261841
+          ],
+          "on_main_walk_component": [
+            1179261841
+          ]
+        }
+      },
+      "scope": "Nearby highway=crossing nodes and main component membership before contraction. Neither proximity nor stop use proves a crossing was used."
     },
     "air_distance_m": 88.55,
     "walks": [
@@ -957,6 +1254,7 @@
       "BEST_C40_DIR0_s09_ride",
       "BEST_C40_DIR1_s02_ride"
     ],
+    "independent_trip_comparisons": 456,
     "results": {
       "tilak_only": {
         "newly_blocked_ride_edges": [
