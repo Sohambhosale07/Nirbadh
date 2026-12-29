@@ -1,0 +1,1055 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "study_canonical_sha256": "51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972",
+  "source_status": "derived",
+  "attribution": "© OpenStreetMap contributors (ODbL); BLRTransit Mumbai GTFS (mdb-3138, MIT-0)",
+  "gates": {
+    "radius_m": 150.0,
+    "unique_nodes": 73,
+    "excluded_pairs": 59,
+    "unconfirmed_pairs": 20,
+    "scope": "Nearby candidates only. All 19 sites remain proxies. No gates automatically attached.",
+    "sites": {
+      "F_H_TATA": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 14279289230,
+            "restricted_or_unsuitable_refs": [
+              "node/14279289230",
+              "way/1567868893"
+            ]
+          },
+          {
+            "node": 13664026638,
+            "restricted_or_unsuitable_refs": [
+              "node/13664026638",
+              "way/1490906323"
+            ]
+          },
+          {
+            "node": 11036705488,
+            "restricted_or_unsuitable_refs": [
+              "node/11036705488",
+              "way/423809285"
+            ]
+          },
+          {
+            "node": 11266638494,
+            "restricted_or_unsuitable_refs": [
+              "way/1215995568"
+            ]
+          },
+          {
+            "node": 14016679775,
+            "restricted_or_unsuitable_refs": [
+              "node/14016679775",
+              "way/1539343175"
+            ]
+          }
+        ]
+      },
+      "F_H_WADIA": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 11266638494,
+            "restricted_or_unsuitable_refs": [
+              "way/1215995568"
+            ]
+          },
+          {
+            "node": 11036705488,
+            "restricted_or_unsuitable_refs": [
+              "node/11036705488",
+              "way/423809285"
+            ]
+          },
+          {
+            "node": 11025628668,
+            "restricted_or_unsuitable_refs": [
+              "node/11025628668",
+              "way/1187305862"
+            ]
+          },
+          {
+            "node": 11025730493,
+            "restricted_or_unsuitable_refs": [
+              "node/11025730493",
+              "way/1187325222"
+            ]
+          },
+          {
+            "node": 14279289230,
+            "restricted_or_unsuitable_refs": [
+              "node/14279289230",
+              "way/1567868893"
+            ]
+          },
+          {
+            "node": 11133951306,
+            "restricted_or_unsuitable_refs": [
+              "node/11133951306",
+              "way/1200810583"
+            ]
+          },
+          {
+            "node": 14016740304,
+            "restricted_or_unsuitable_refs": [
+              "node/14016740304",
+              "way/1539344825"
+            ]
+          },
+          {
+            "node": 11025730494,
+            "restricted_or_unsuitable_refs": [
+              "node/11025730494",
+              "way/1187325221"
+            ]
+          }
+        ]
+      },
+      "F_H_TB": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 10920931678,
+            "restricted_or_unsuitable_refs": [
+              "node/10920931678",
+              "way/726269652"
+            ]
+          }
+        ]
+      },
+      "F_H_GLENEAGLES": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 14016885048,
+            "restricted_or_unsuitable_refs": [
+              "node/14016885048",
+              "way/1539364765"
+            ]
+          },
+          {
+            "node": 14016885047,
+            "restricted_or_unsuitable_refs": [
+              "node/14016885047",
+              "way/1539364769"
+            ]
+          },
+          {
+            "node": 11033702810,
+            "restricted_or_unsuitable_refs": [
+              "node/11033702810",
+              "way/1188219097"
+            ]
+          }
+        ]
+      },
+      "F_H_MGM": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 14282919234,
+            "restricted_or_unsuitable_refs": [
+              "node/14282919234",
+              "way/1568190466"
+            ]
+          },
+          {
+            "node": 14282919233,
+            "restricted_or_unsuitable_refs": [
+              "node/14282919233",
+              "way/1568190457"
+            ]
+          },
+          {
+            "node": 11039603142,
+            "restricted_or_unsuitable_refs": [
+              "node/11039603142",
+              "way/438982322"
+            ]
+          },
+          {
+            "node": 10943897140,
+            "restricted_or_unsuitable_refs": [
+              "node/10943897140",
+              "way/1178069007"
+            ]
+          }
+        ]
+      },
+      "F_H_PURANDARE": {
+        "unconfirmed": [
+          {
+            "node": 9055082868,
+            "distance_m": 27.03,
+            "parent_ways": [
+              978615006
+            ],
+            "parent_names": []
+          },
+          {
+            "node": 12620085555,
+            "distance_m": 113.4,
+            "parent_ways": [
+              113711205
+            ],
+            "parent_names": [
+              "Shivaji Park"
+            ]
+          }
+        ],
+        "excluded": []
+      },
+      "F_M_MG": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 13991977863,
+            "restricted_or_unsuitable_refs": [
+              "node/13991977863",
+              "way/1535787720"
+            ]
+          },
+          {
+            "node": 13994631837,
+            "restricted_or_unsuitable_refs": [
+              "node/13994631837",
+              "way/691944622"
+            ]
+          },
+          {
+            "node": 13992243837,
+            "restricted_or_unsuitable_refs": [
+              "node/13992243837",
+              "way/1535816569"
+            ]
+          },
+          {
+            "node": 13408490485,
+            "restricted_or_unsuitable_refs": [
+              "node/13408490485",
+              "way/1461817806"
+            ]
+          },
+          {
+            "node": 13667094565,
+            "restricted_or_unsuitable_refs": [
+              "node/13667094565",
+              "way/1491251223"
+            ]
+          },
+          {
+            "node": 13667094566,
+            "restricted_or_unsuitable_refs": [
+              "node/13667094566",
+              "way/1491251223"
+            ]
+          },
+          {
+            "node": 14019355162,
+            "restricted_or_unsuitable_refs": [
+              "node/14019355162",
+              "way/1539675336"
+            ]
+          },
+          {
+            "node": 13408490482,
+            "restricted_or_unsuitable_refs": [
+              "node/13408490482",
+              "way/1461817805"
+            ]
+          },
+          {
+            "node": 14019355161,
+            "restricted_or_unsuitable_refs": [
+              "node/14019355161",
+              "way/1539675336"
+            ]
+          },
+          {
+            "node": 14286526657,
+            "restricted_or_unsuitable_refs": [
+              "node/14286526657",
+              "way/1568489393"
+            ]
+          },
+          {
+            "node": 13408490488,
+            "restricted_or_unsuitable_refs": [
+              "node/13408490488",
+              "way/1461817807"
+            ]
+          },
+          {
+            "node": 13408490499,
+            "restricted_or_unsuitable_refs": [
+              "node/13408490499",
+              "way/1461817808"
+            ]
+          }
+        ]
+      },
+      "F_M_CSM": {
+        "unconfirmed": [
+          {
+            "node": 12760272366,
+            "distance_m": 138.11,
+            "parent_ways": [],
+            "parent_names": []
+          },
+          {
+            "node": 12760272370,
+            "distance_m": 140.07,
+            "parent_ways": [],
+            "parent_names": []
+          }
+        ],
+        "excluded": [
+          {
+            "node": 13571609504,
+            "restricted_or_unsuitable_refs": [
+              "node/13571609504",
+              "way/1479472065"
+            ]
+          },
+          {
+            "node": 13565929608,
+            "restricted_or_unsuitable_refs": [
+              "node/13565929608",
+              "way/1478731805"
+            ]
+          }
+        ]
+      },
+      "F_M_WADALA": {
+        "unconfirmed": [
+          {
+            "node": 14285584525,
+            "distance_m": 81.49,
+            "parent_ways": [
+              1568418146
+            ],
+            "parent_names": []
+          },
+          {
+            "node": 14285584515,
+            "distance_m": 130.58,
+            "parent_ways": [
+              1568418145
+            ],
+            "parent_names": []
+          }
+        ],
+        "excluded": [
+          {
+            "node": 14283406137,
+            "restricted_or_unsuitable_refs": [
+              "node/14283406137",
+              "way/1568230598"
+            ]
+          },
+          {
+            "node": 14435491208,
+            "restricted_or_unsuitable_refs": [
+              "node/14435491208",
+              "way/1587237121"
+            ]
+          }
+        ]
+      },
+      "F_M_FLOWER": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 12363806467,
+            "restricted_or_unsuitable_refs": [
+              "node/12363806467",
+              "way/1188566761"
+            ]
+          },
+          {
+            "node": 13330334953,
+            "restricted_or_unsuitable_refs": [
+              "node/13330334953",
+              "way/1451325646"
+            ]
+          },
+          {
+            "node": 10936632966,
+            "restricted_or_unsuitable_refs": [
+              "node/10936632966",
+              "way/788462745"
+            ]
+          }
+        ]
+      },
+      "F_M_SEWRI": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 13664066137,
+            "restricted_or_unsuitable_refs": [
+              "node/13664066137",
+              "way/1490911436"
+            ]
+          },
+          {
+            "node": 13664066138,
+            "restricted_or_unsuitable_refs": [
+              "node/13664066138",
+              "way/1490911436"
+            ]
+          }
+        ]
+      },
+      "F_S_ORION": {
+        "unconfirmed": [
+          {
+            "node": 9055082906,
+            "distance_m": 33.14,
+            "parent_ways": [
+              978615010
+            ],
+            "parent_names": [
+              "IES Padmakar Dhamdhere"
+            ]
+          },
+          {
+            "node": 9055082905,
+            "distance_m": 48.01,
+            "parent_ways": [
+              978615010
+            ],
+            "parent_names": [
+              "IES Padmakar Dhamdhere"
+            ]
+          },
+          {
+            "node": 12760272214,
+            "distance_m": 56.74,
+            "parent_ways": [
+              1378123600
+            ],
+            "parent_names": [
+              "R.A. Poddar College of Economics Playground"
+            ]
+          },
+          {
+            "node": 9055082901,
+            "distance_m": 79.67,
+            "parent_ways": [
+              685548839
+            ],
+            "parent_names": [
+              "IES V N Sule Guruji"
+            ]
+          },
+          {
+            "node": 12760272364,
+            "distance_m": 87.19,
+            "parent_ways": [
+              113586098,
+              1378123576
+            ],
+            "parent_names": []
+          },
+          {
+            "node": 9055082902,
+            "distance_m": 97.11,
+            "parent_ways": [
+              685548841
+            ],
+            "parent_names": [
+              "Raja Shivaji Vidyalay"
+            ]
+          },
+          {
+            "node": 12760272231,
+            "distance_m": 116.92,
+            "parent_ways": [
+              1378123580
+            ],
+            "parent_names": [
+              "BMC Matunga Sewage Water Pumping Station"
+            ]
+          }
+        ],
+        "excluded": []
+      },
+      "F_S_JB_VACCHA": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 13659211311,
+            "restricted_or_unsuitable_refs": [
+              "node/13659211311",
+              "way/1490265932"
+            ]
+          },
+          {
+            "node": 13659211309,
+            "restricted_or_unsuitable_refs": [
+              "node/13659211309",
+              "way/1490265931"
+            ]
+          },
+          {
+            "node": 13659211304,
+            "restricted_or_unsuitable_refs": [
+              "node/13659211304",
+              "way/1490265929"
+            ]
+          }
+        ]
+      },
+      "F_S_BALMOHAN": {
+        "unconfirmed": [
+          {
+            "node": 9055082868,
+            "distance_m": 12.87,
+            "parent_ways": [
+              978615006
+            ],
+            "parent_names": []
+          },
+          {
+            "node": 12620085555,
+            "distance_m": 80.71,
+            "parent_ways": [
+              113711205
+            ],
+            "parent_names": [
+              "Shivaji Park"
+            ]
+          }
+        ],
+        "excluded": []
+      },
+      "F_S_CHHABILDAS": {
+        "unconfirmed": [
+          {
+            "node": 12760272419,
+            "distance_m": 114.81,
+            "parent_ways": [],
+            "parent_names": []
+          },
+          {
+            "node": 12760272370,
+            "distance_m": 149.41,
+            "parent_ways": [],
+            "parent_names": []
+          }
+        ],
+        "excluded": [
+          {
+            "node": 12760272245,
+            "restricted_or_unsuitable_refs": [
+              "node/12760272245"
+            ]
+          },
+          {
+            "node": 13542895500,
+            "restricted_or_unsuitable_refs": [
+              "node/13542895500",
+              "way/1476431637"
+            ]
+          },
+          {
+            "node": 13571647022,
+            "restricted_or_unsuitable_refs": [
+              "node/13571647022",
+              "way/1479476260"
+            ]
+          },
+          {
+            "node": 13550994569,
+            "restricted_or_unsuitable_refs": [
+              "node/13550994569",
+              "way/1328991706"
+            ]
+          },
+          {
+            "node": 13566018578,
+            "restricted_or_unsuitable_refs": [
+              "way/788447285",
+              "way/1479476259"
+            ]
+          },
+          {
+            "node": 13550994570,
+            "restricted_or_unsuitable_refs": [
+              "node/13550994570",
+              "way/1476431638"
+            ]
+          }
+        ]
+      },
+      "F_S_DON_BOSCO": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 11037288025,
+            "restricted_or_unsuitable_refs": [
+              "node/11037288025",
+              "way/789147885"
+            ]
+          }
+        ]
+      },
+      "F_S_BARADEVI": {
+        "unconfirmed": [],
+        "excluded": []
+      },
+      "F_S_DNYANESHWAR": {
+        "unconfirmed": [],
+        "excluded": [
+          {
+            "node": 10945992381,
+            "restricted_or_unsuitable_refs": [
+              "node/10945992381",
+              "way/1303215351"
+            ]
+          },
+          {
+            "node": 10945986205,
+            "restricted_or_unsuitable_refs": [
+              "node/10945986205",
+              "way/726269649"
+            ]
+          }
+        ]
+      },
+      "F_S_ELPHINSTONE": {
+        "unconfirmed": [
+          {
+            "node": 9138895566,
+            "distance_m": 129.7,
+            "parent_ways": [
+              48810172,
+              49686084,
+              251321995,
+              988749924
+            ],
+            "parent_names": [
+              "Western Railway Carriage Repair Workshop"
+            ]
+          },
+          {
+            "node": 9138895562,
+            "distance_m": 130.45,
+            "parent_ways": [
+              49686084,
+              49686088,
+              251321995,
+              988749924
+            ],
+            "parent_names": [
+              "Western Railway Carriage Repair Workshop"
+            ]
+          },
+          {
+            "node": 9138895567,
+            "distance_m": 130.53,
+            "parent_ways": [
+              49686084,
+              251321995,
+              988739461,
+              988749924
+            ],
+            "parent_names": [
+              "Western Railway Carriage Repair Workshop"
+            ]
+          }
+        ],
+        "excluded": [
+          {
+            "node": 13909085247,
+            "restricted_or_unsuitable_refs": [
+              "node/13909085247",
+              "way/1526025064"
+            ]
+          },
+          {
+            "node": 14344942277,
+            "restricted_or_unsuitable_refs": [
+              "node/14344942277",
+              "way/1574995601"
+            ]
+          },
+          {
+            "node": 14344942275,
+            "restricted_or_unsuitable_refs": [
+              "node/14344942275",
+              "way/1574995601"
+            ]
+          },
+          {
+            "node": 13673570372,
+            "restricted_or_unsuitable_refs": [
+              "node/13673570372",
+              "way/1492082186"
+            ]
+          },
+          {
+            "node": 11029023970,
+            "restricted_or_unsuitable_refs": [
+              "node/11029023970",
+              "way/564618849"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "bhave": {
+    "nearby_stop_screen": {
+      "radius_m": 150.0,
+      "directed_pairs": 56,
+      "review_over_min": 5,
+      "boundary_tolerance_min": 0.01,
+      "flagged_walks": [
+        {
+          "from": "gtfs_stop_BEST_RvkNbyHd",
+          "to": "gtfs_stop_BEST_ZemWKJKs",
+          "direct_m": 55.74,
+          "walk_min": 25.3828,
+          "wider_walk_min": 25.3831
+        },
+        {
+          "from": "gtfs_stop_BEST_VJWZhgpq",
+          "to": "gtfs_stop_BEST_uWtOUHNC",
+          "direct_m": 88.55,
+          "walk_min": 20.4383,
+          "wider_walk_min": 20.4353
+        },
+        {
+          "from": "gtfs_stop_BEST_ZemWKJKs",
+          "to": "gtfs_stop_BEST_RvkNbyHd",
+          "direct_m": 55.74,
+          "walk_min": 25.3828,
+          "wider_walk_min": 25.3831
+        },
+        {
+          "from": "gtfs_stop_BEST_cWIRUhDB",
+          "to": "gtfs_stop_BEST_iRyORIGc",
+          "direct_m": 147.39,
+          "walk_min": 11.5007,
+          "wider_walk_min": 11.5008
+        },
+        {
+          "from": "gtfs_stop_BEST_iRyORIGc",
+          "to": "gtfs_stop_BEST_cWIRUhDB",
+          "direct_m": 147.39,
+          "walk_min": 11.5007,
+          "wider_walk_min": 11.5008
+        },
+        {
+          "from": "gtfs_stop_BEST_uWtOUHNC",
+          "to": "gtfs_stop_BEST_VJWZhgpq",
+          "direct_m": 88.55,
+          "walk_min": 20.4383,
+          "wider_walk_min": 20.4353
+        }
+      ],
+      "named_trips_with_multiple_boardings": {
+        "baseline": 0,
+        "STREET": 0,
+        "TRANSIT": 0,
+        "BOTH": 0
+      }
+    },
+    "air_distance_m": 88.55,
+    "walks": [
+      {
+        "from": "gtfs_stop_BEST_VJWZhgpq",
+        "to": "gtfs_stop_BEST_uWtOUHNC",
+        "minutes": 20.4383,
+        "first_street_node": "osm_n_13386465110",
+        "last_street_node": "osm_n_587976149",
+        "uses_crossing": true
+      },
+      {
+        "from": "gtfs_stop_BEST_uWtOUHNC",
+        "to": "gtfs_stop_BEST_VJWZhgpq",
+        "minutes": 20.4383,
+        "first_street_node": "osm_n_587976149",
+        "last_street_node": "osm_n_13386465110",
+        "uses_crossing": true
+      }
+    ],
+    "crossing_way": 1459553158,
+    "trunk_intersections": [
+      {
+        "excluded_way": 102161593,
+        "crossing_nodes": [
+          245660792
+        ],
+        "includes_second_stop_junction": true
+      },
+      {
+        "excluded_way": 102178069,
+        "crossing_nodes": [
+          1179261841
+        ],
+        "includes_second_stop_junction": false
+      }
+    ],
+    "review": "Verify continuous pedestrian access from the mapped crossing to the south-west stop."
+  },
+  "bus_alignment": {
+    "relation_screen": {
+      "16946180": {
+        "route": "C-40",
+        "to": "Prabodhankar Thakare Udyan Sewri",
+        "shared_tilak_ways": [
+          1333709266,
+          1333709269
+        ],
+        "adjacent_way_pairs_without_shared_node": 3
+      },
+      "16946181": {
+        "route": "C-40",
+        "to": "Dindoshi Depot",
+        "shared_tilak_ways": [
+          151748416
+        ],
+        "adjacent_way_pairs_without_shared_node": 6
+      },
+      "17017337": {
+        "route": "67",
+        "to": "Walkeshwar",
+        "shared_tilak_ways": [],
+        "adjacent_way_pairs_without_shared_node": 7
+      },
+      "17017338": {
+        "route": "67",
+        "to": "Antop Hill",
+        "shared_tilak_ways": [],
+        "adjacent_way_pairs_without_shared_node": 7
+      },
+      "17252500": {
+        "route": "212",
+        "to": "Prabodhankar Thakare Udyan Sewri",
+        "shared_tilak_ways": [
+          1333709266,
+          1333709269
+        ],
+        "adjacent_way_pairs_without_shared_node": 0
+      },
+      "17252501": {
+        "route": "212",
+        "to": "Bandra Reclamation Bus Stand",
+        "shared_tilak_ways": [
+          151748416
+        ],
+        "adjacent_way_pairs_without_shared_node": 1
+      }
+    },
+    "nearest_platforms_212_dir1": [
+      {
+        "gtfs": "gtfs_stop_BEST_JPQxydkK",
+        "osm_node": 13978699988,
+        "platform_index": 8,
+        "distance_m": 422.21
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_IutxRJSc",
+        "osm_node": 11451995919,
+        "platform_index": 9,
+        "distance_m": 94.77
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_IutxRJSc",
+        "osm_node": 11451995919,
+        "platform_index": 9,
+        "distance_m": 94.77
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_nclVShQJ",
+        "osm_node": 13978699983,
+        "platform_index": 11,
+        "distance_m": 6.75
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_VJWZhgpq",
+        "osm_node": 2446139795,
+        "platform_index": 12,
+        "distance_m": 25.95
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_fVsMRppM",
+        "osm_node": 3214194358,
+        "platform_index": 13,
+        "distance_m": 50.31
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_eZMRpRQb",
+        "osm_node": 13978699981,
+        "platform_index": 14,
+        "distance_m": 15.93
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_JkSrIasN",
+        "osm_node": 13978699980,
+        "platform_index": 15,
+        "distance_m": 21.7
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_wscrkrKB",
+        "osm_node": 13978699979,
+        "platform_index": 16,
+        "distance_m": 16.01
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_msOKLyxj",
+        "osm_node": 13978699977,
+        "platform_index": 18,
+        "distance_m": 13.22
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_uGjCFcvm",
+        "osm_node": 13978699976,
+        "platform_index": 19,
+        "distance_m": 23.43
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_PxdqoAPJ",
+        "osm_node": 13978699975,
+        "platform_index": 20,
+        "distance_m": 11.8
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_utLQDTwM",
+        "osm_node": 13978699973,
+        "platform_index": 21,
+        "distance_m": 9.14
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_wKLYAjLc",
+        "osm_node": 13978699972,
+        "platform_index": 22,
+        "distance_m": 24.7
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_MUDWAGIA",
+        "osm_node": 13978699970,
+        "platform_index": 23,
+        "distance_m": 11.07
+      },
+      {
+        "gtfs": "gtfs_stop_BEST_WxSngUuI",
+        "osm_node": 13978699964,
+        "platform_index": 24,
+        "distance_m": 60.01
+      }
+    ],
+    "limit": "Proximity and shared OSM way IDs are evidence for review, not proof of operating alignment."
+  },
+  "tilak_sensitivity": {
+    "scope": "Synthetic sensitivity vs the same v1 walking closure. No recovery ranking or dependency change.",
+    "ride_edges_removed": [
+      "BEST_212_DIR0_s12_ride",
+      "BEST_212_DIR1_s03_ride",
+      "BEST_C40_DIR0_s09_ride",
+      "BEST_C40_DIR1_s02_ride"
+    ],
+    "results": {
+      "tilak_only": {
+        "newly_blocked_ride_edges": [
+          "BEST_212_DIR0_s12_ride",
+          "BEST_212_DIR1_s03_ride",
+          "BEST_C40_DIR0_s09_ride",
+          "BEST_C40_DIR1_s02_ride"
+        ],
+        "additional_site_losses": 0,
+        "additional_category_losses": 0,
+        "additional_category_delays": 0,
+        "additional_named_delays": 23,
+        "largest_named_delay": {
+          "origin": "O_SEWREE_NAKA",
+          "facility": "F_H_PURANDARE",
+          "before": {
+            "status": "reachable",
+            "minutes": 25.182,
+            "services": [
+              "BEST_C40_DIR0"
+            ]
+          },
+          "after": {
+            "status": "reachable",
+            "minutes": 39.2758,
+            "services": [
+              "BEST_C40_DIR0"
+            ]
+          },
+          "delay_min": 14.0938
+        }
+      },
+      "STREET": {
+        "newly_blocked_ride_edges": [
+          "BEST_212_DIR0_s12_ride",
+          "BEST_212_DIR1_s03_ride",
+          "BEST_C40_DIR0_s09_ride",
+          "BEST_C40_DIR1_s02_ride"
+        ],
+        "additional_site_losses": 0,
+        "additional_category_losses": 0,
+        "additional_category_delays": 0,
+        "additional_named_delays": 18,
+        "largest_named_delay": {
+          "origin": "O_PAREL_TATA",
+          "facility": "F_H_PURANDARE",
+          "before": {
+            "status": "reachable",
+            "minutes": 25.1984,
+            "services": [
+              "BEST_C40_DIR0"
+            ]
+          },
+          "after": {
+            "status": "reachable",
+            "minutes": 38.1347,
+            "services": [
+              "BEST_67_DIR0"
+            ]
+          },
+          "delay_min": 12.9363
+        }
+      },
+      "BOTH": {
+        "newly_blocked_ride_edges": [
+          "BEST_212_DIR0_s12_ride",
+          "BEST_C40_DIR0_s09_ride",
+          "BEST_C40_DIR1_s02_ride"
+        ],
+        "additional_site_losses": 0,
+        "additional_category_losses": 0,
+        "additional_category_delays": 0,
+        "additional_named_delays": 17,
+        "largest_named_delay": {
+          "origin": "O_PAREL_TATA",
+          "facility": "F_H_PURANDARE",
+          "before": {
+            "status": "reachable",
+            "minutes": 25.1984,
+            "services": [
+              "BEST_C40_DIR0"
+            ]
+          },
+          "after": {
+            "status": "reachable",
+            "minutes": 38.1347,
+            "services": [
+              "BEST_67_DIR0"
+            ]
+          },
+          "delay_min": 12.9363
+        }
+      }
+    }
+  }
+}

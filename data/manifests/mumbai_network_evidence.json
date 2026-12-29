@@ -1,0 +1,442 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "study_canonical_sha256": "51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972",
+  "source_status": "derived",
+  "review": "Automated validation only. Street conditions, entrances and bus alignment require independent evidence.",
+  "attachments": {
+    "checked": 84,
+    "max_distance_m": 104.58,
+    "sewree_connector_m": 3.26,
+    "khodadad_osm_separation_m": 516.0,
+    "rail_intersections": 0,
+    "limit": "2D rail and radius screening cannot verify gates, dividers or legal access on site.",
+    "facilities": {
+      "source_nodes_checked": 104,
+      "entrance_or_gate_candidates": [],
+      "proxy_sites": [
+        "F_H_GLENEAGLES",
+        "F_H_MGM",
+        "F_H_PURANDARE",
+        "F_H_TATA",
+        "F_H_TB",
+        "F_H_WADIA",
+        "F_M_CSM",
+        "F_M_FLOWER",
+        "F_M_MG",
+        "F_M_SEWRI",
+        "F_M_WADALA",
+        "F_S_BALMOHAN",
+        "F_S_BARADEVI",
+        "F_S_CHHABILDAS",
+        "F_S_DNYANESHWAR",
+        "F_S_DON_BOSCO",
+        "F_S_ELPHINSTONE",
+        "F_S_JB_VACCHA",
+        "F_S_ORION"
+      ],
+      "limit": "Facility points and way centres are proxies. Physical entrances require separate verification."
+    }
+  },
+  "walking_network": {
+    "inner_bounds": [
+      72.833,
+      18.995,
+      72.861,
+      19.033
+    ],
+    "outer_bounds": [
+      72.825,
+      18.99,
+      72.865,
+      19.035
+    ],
+    "inner_nodes": 5919,
+    "outer_nodes": 8771,
+    "excluded_inner_nodes": 332,
+    "tolerance_minutes": 0.01,
+    "scope": "Fixed transit, origin and site inventory. Wider walk network only."
+  },
+  "sewree": {
+    "junction": "osm_n_13664066136",
+    "connector_edges": [
+      "attach_O_SEWREE_NAKA_in",
+      "attach_O_SEWREE_NAKA_out"
+    ],
+    "single_way_controls": [
+      {
+        "closed_asset": "osm:way:1490911433",
+        "directed_edges": 8,
+        "sewree_sites_reachable": 19
+      },
+      {
+        "closed_asset": "osm:way:1490911438",
+        "directed_edges": 2,
+        "sewree_sites_reachable": 19
+      }
+    ],
+    "interpretation": "Synthetic isolation of a single model origin. Neither adjacent way alone isolates it."
+  },
+  "street_cut_screen": {
+    "candidates_by_origin": {
+      "O_DADAR_E": [],
+      "O_DADAR_W": [
+        "osm:way:1235213726"
+      ],
+      "O_PARSI_COLONY": [
+        "osm:way:1459553145",
+        "osm:way:796994437"
+      ],
+      "O_SHARDA_NAIGAON": [],
+      "O_BHOIWADA": [],
+      "O_PAREL_TATA": [
+        "osm:way:1188576726"
+      ],
+      "O_HINDMATA": [],
+      "O_SEWREE_NAKA": []
+    },
+    "isolated_origins_after_rerouting": {
+      "osm:way:1188576726": {
+        "corridor": [
+          "O_PAREL_TATA"
+        ],
+        "wider": [
+          "O_PAREL_TATA"
+        ]
+      },
+      "osm:way:1235213726": {
+        "corridor": [],
+        "wider": []
+      },
+      "osm:way:1459553145": {
+        "corridor": [
+          "O_PARSI_COLONY"
+        ],
+        "wider": [
+          "O_PARSI_COLONY"
+        ]
+      },
+      "osm:way:796994437": {
+        "corridor": [
+          "O_PARSI_COLONY"
+        ],
+        "wider": [
+          "O_PARSI_COLONY"
+        ]
+      }
+    },
+    "scope": "One mapped street asset at a time, all connectors open. Model sensitivity only. Excluded from recovery."
+  },
+  "khodadad_transfer": {
+    "from": "gtfs_stop_BEST_VJWZhgpq",
+    "to": "gtfs_stop_BEST_uWtOUHNC",
+    "straight_line_m": 88.55,
+    "walk_min": 20.4383,
+    "wider_walk_min": 20.4353,
+    "review": "Check the long walking detour against local crossings before claiming a realistic transfer."
+  },
+  "scenarios": {
+    "baseline": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032514,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 0,
+      "category_delays": 0,
+      "named_losses": 0,
+      "named_delays": 0,
+      "complete_isolation": [],
+      "sewree_sites_reachable": 19
+    },
+    "tilak_only": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032492,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 0,
+      "category_delays": 2,
+      "named_losses": 0,
+      "named_delays": 11,
+      "complete_isolation": [],
+      "sewree_sites_reachable": 19
+    },
+    "STREET": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032492,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 3,
+      "category_delays": 6,
+      "named_losses": 26,
+      "named_delays": 11,
+      "complete_isolation": [
+        "Z_SEWREE"
+      ],
+      "sewree_sites_reachable": 0
+    },
+    "TRANSIT": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032514,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 0,
+      "category_delays": 0,
+      "named_losses": 0,
+      "named_delays": 4,
+      "complete_isolation": [],
+      "sewree_sites_reachable": 19
+    },
+    "BOTH": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032492,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 3,
+      "category_delays": 6,
+      "named_losses": 26,
+      "named_delays": 14,
+      "complete_isolation": [
+        "Z_SEWREE"
+      ],
+      "sewree_sites_reachable": 0
+    },
+    "connector_only": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032514,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 3,
+      "category_delays": 0,
+      "named_losses": 19,
+      "named_delays": 0,
+      "complete_isolation": [
+        "Z_SEWREE"
+      ],
+      "sewree_sites_reachable": 0
+    },
+    "combined_without_connector_cut": {
+      "named_trips_checked": 152,
+      "max_contraction_delta_min": 0.0032492,
+      "max_boundary_delta_min": 0.0,
+      "category_losses": 0,
+      "category_delays": 6,
+      "named_losses": 8,
+      "named_delays": 14,
+      "complete_isolation": [],
+      "sewree_sites_reachable": 18
+    }
+  },
+  "proof_trips": {
+    "dadar_east_to_csm_tilak_only": {
+      "before": {
+        "status": "reachable",
+        "minutes": 20.3114,
+        "services": []
+      },
+      "after": {
+        "status": "reachable",
+        "minutes": 20.6852,
+        "services": []
+      },
+      "avoided_edges": [
+        "w_01599",
+        "w_02112"
+      ],
+      "new_footbridge_assets": [
+        "osm:way:206352348"
+      ],
+      "detour_edges": [
+        "attach_O_DADAR_E_out",
+        "w_04877",
+        "w_04844",
+        "w_04843",
+        "w_04856",
+        "w_04865",
+        "w_01278",
+        "w_05004",
+        "w_04910",
+        "w_04943",
+        "w_04940",
+        "w_04947",
+        "w_04859",
+        "w_04925",
+        "w_04861",
+        "w_04888",
+        "w_01437",
+        "w_01434",
+        "w_00592",
+        "w_04956",
+        "w_04967",
+        "w_00618",
+        "w_00606",
+        "w_00581",
+        "w_00553",
+        "w_03689",
+        "w_05622",
+        "w_03692",
+        "w_01609",
+        "w_01618",
+        "w_02345",
+        "w_02340",
+        "w_02337",
+        "w_02333",
+        "w_01619",
+        "w_01452",
+        "w_02973",
+        "w_00587",
+        "entrance_F_M_CSM_in"
+      ]
+    },
+    "dadar_east_hospitals": {
+      "F_H_TATA": {
+        "baseline": {
+          "status": "reachable",
+          "minutes": 17.9038,
+          "services": [
+            "BEST_67_DIR1"
+          ]
+        },
+        "both": {
+          "status": "no path",
+          "minutes": null,
+          "services": []
+        }
+      },
+      "F_H_WADIA": {
+        "baseline": {
+          "status": "reachable",
+          "minutes": 18.2918,
+          "services": [
+            "BEST_67_DIR1"
+          ]
+        },
+        "both": {
+          "status": "reachable",
+          "minutes": 18.2918,
+          "services": [
+            "BEST_67_DIR1"
+          ]
+        }
+      }
+    },
+    "best_212_suspension": [
+      {
+        "origin": "O_DADAR_W",
+        "facility": "F_H_TATA",
+        "before": {
+          "status": "reachable",
+          "minutes": 25.0862,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 25.6169,
+          "services": [
+            "BEST_C40_DIR1"
+          ]
+        },
+        "delay_min": 0.5307
+      },
+      {
+        "origin": "O_DADAR_W",
+        "facility": "F_H_TB",
+        "before": {
+          "status": "reachable",
+          "minutes": 29.7552,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 34.9278,
+          "services": []
+        },
+        "delay_min": 5.1726
+      },
+      {
+        "origin": "O_SHARDA_NAIGAON",
+        "facility": "F_M_SEWRI",
+        "before": {
+          "status": "reachable",
+          "minutes": 20.2554,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 20.7608,
+          "services": []
+        },
+        "delay_min": 0.5054
+      },
+      {
+        "origin": "O_SHARDA_NAIGAON",
+        "facility": "F_S_BARADEVI",
+        "before": {
+          "status": "reachable",
+          "minutes": 26.597,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 26.7057,
+          "services": []
+        },
+        "delay_min": 0.1087
+      }
+    ],
+    "additional_delays_from_street_to_both": [
+      {
+        "origin": "O_DADAR_W",
+        "facility": "F_H_TB",
+        "before": {
+          "status": "reachable",
+          "minutes": 29.7552,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 34.9278,
+          "services": []
+        },
+        "delay_min": 5.1726
+      },
+      {
+        "origin": "O_SHARDA_NAIGAON",
+        "facility": "F_M_SEWRI",
+        "before": {
+          "status": "reachable",
+          "minutes": 20.2554,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 20.7608,
+          "services": []
+        },
+        "delay_min": 0.5054
+      },
+      {
+        "origin": "O_SHARDA_NAIGAON",
+        "facility": "F_S_BARADEVI",
+        "before": {
+          "status": "reachable",
+          "minutes": 26.597,
+          "services": [
+            "BEST_212_DIR1"
+          ]
+        },
+        "after": {
+          "status": "reachable",
+          "minutes": 26.7057,
+          "services": []
+        },
+        "delay_min": 0.1087
+      }
+    ]
+  }
+}
