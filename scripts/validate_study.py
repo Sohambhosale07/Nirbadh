@@ -126,6 +126,9 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
     missing_manifest = REQUIRED_MANIFEST_KEYS - manifest.keys()
     if missing_manifest:
         raise ContractAError(f"Missing manifest keys: {sorted(missing_manifest)}")
+    for key in ("study_id", "revision"):
+        if not isinstance(manifest[key], str) or not manifest[key].strip():
+            raise ContractAError(f"manifest.{key} must be a non-empty string")
 
     city = str(manifest["city"])
     bounds_raw = manifest["bounds"]
@@ -150,6 +153,9 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
 
     if not isinstance(manifest["sources"], list) or not manifest["sources"]:
         raise ContractAError("manifest.sources must be a non-empty list")
+    for i, source in enumerate(manifest["sources"]):
+        if not isinstance(source, dict) or not source:
+            raise ContractAError(f"manifest.sources[{i}] must be a non-empty source record")
 
     nodes = _unique_ids(data["nodes"], "id", "nodes")
     edges = _unique_ids(data["edges"], "id", "edges")
@@ -157,6 +163,8 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
     facilities = _unique_ids(data["facilities"], "id", "facilities")
     failures = _unique_ids(data["failures"], "id", "failures")
     cases = _unique_ids(data["cases"], "case_id", "cases")
+    if not cases:
+        raise ContractAError("At least one disruption case is required")
     actions = _unique_ids(data["actions"], "id", "actions")
 
     if not origins or not facilities:
@@ -413,6 +421,9 @@ def run_negative_self_tests(valid_data: dict) -> None:
             return
         raise AssertionError(f"Negative test {label!r} unexpectedly passed validation")
 
+    expect_fail("blank_revision", lambda d: d["manifest"].update(revision=" "))
+    expect_fail("empty_source", lambda d: d["manifest"].update(sources=[{}]))
+    expect_fail("empty_cases", lambda d: d.update(cases=[]))
     expect_fail("duplicate_node_id", lambda d: d["nodes"].append(dict(d["nodes"][0])))
     expect_fail("zero_walk_duration", lambda d: d["edges"][0].__setitem__("minutes", 0.0))
     expect_fail("orphan_edge_node", lambda d: d["edges"][0].__setitem__("end", "MISSING"))

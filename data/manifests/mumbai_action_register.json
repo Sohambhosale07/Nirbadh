@@ -1,0 +1,54 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "osm_cache_canonical_sha256": "99ab74a8a940eefdf72e38c43a4e7254f57f72324157d9f1836e1bf5d321f493",
+  "status": "frozen_p3_t2",
+  "review": "Srushti P2-T2 (1826cf9, merged ae90cc7) and Sachin P3-T2 checks",
+  "source_status": "synthetic",
+  "scope": "Equal-location planning scenarios. All closures are hypothetical. No measured traffic, flood extent or resident counts.",
+  "study_canonical_sha256": "51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972",
+  "crosswalk": "mumbai_asset_crosswalk_draft.json",
+  "assets_canonical_sha256": "0abf0806901cb0882b58c2c0ad6d1f5f7c1271848852984cc1d79f71f16f7cb8",
+  "actions": [
+    {
+      "id": "ACT_SEWREE_ACCESS",
+      "label": "Reconnect the Sewree Naka model origin",
+      "target": "ACCESS_O_SEWREE_NAKA",
+      "clears": ["closed-sewree-access"],
+      "effort": 1,
+      "scope": "Both directions of one derived connector. Only this anchor is isolated. No neighbourhood-wide inference."
+    },
+    {
+      "id": "ACT_TATA_HOSP_APPROACH",
+      "label": "Restore the modelled Tata Memorial approach",
+      "target": "APPROACH_F_H_TATA",
+      "clears": ["closed-tata-hosp-approach"],
+      "effort": 1,
+      "scope": "One derived link in both directions. The hospital remains available. The facility point is a proxy for an entrance."
+    },
+    {
+      "id": "ACT_TILAK_BRIDGE",
+      "label": "Restore the Tilak Bridge walking links",
+      "target": "STREET_TILAK_BRIDGE",
+      "clears": ["closed-tilak-bridge"],
+      "effort": 1,
+      "scope": "Only the six reviewed directed walk edges. The parallel footbridge stays open."
+    },
+    {
+      "id": "ACT_BEST_212_DIR1",
+      "label": "Resume BEST 212 direction 1",
+      "target": "BEST_212_DIR1",
+      "clears": ["closed-best-212-dir1"],
+      "effort": 1,
+      "scope": "Independent suspension including boarding, riding and alighting. Road alignment remains unverified."
+    }
+  ],
+  "persistent_failure_ids": [],
+  "excluded_targets": {
+    "STREET_PAREL_FOB": "Criticality only. Open in every case.",
+    "BEST_67_DIR1": "Criticality only. Overlapping service remains active.",
+    "BEST_C40_DIR1": "Criticality only. Overlapping service remains active."
+  },
+  "eligibility": "Only actions whose entire clears list is active. No prerequisites or conflicts in v1. All assets outside the seven reviewed targets are outside this shortlist.",
+  "evidence": "mumbai_network_evidence.json"
+}

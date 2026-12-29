@@ -449,6 +449,56 @@ def audit_gtfs_named_stops(selected_stop_ids: set[str]) -> dict:
     }
 
 
+def railway_segments(osm: dict) -> list:
+    # Build railway barrier segments for legal attachment checks
+    rail_segments = []
+    for rw in osm["rail_ways"]:
+        cs = rw["coords"]
+        for a, b in zip(cs, cs[1:]):
+            p1 = (float(a[0]), float(a[1]))
+            p2 = (float(b[0]), float(b[1]))
+            box = (min(p1[0], p2[0]), min(p1[1], p2[1]), max(p1[0], p2[0]), max(p1[1], p2[1]))
+            rail_segments.append((p1, p2, box))
+    return rail_segments
+
+
+def walk_segments(osm: dict, bounds: tuple[float, float, float, float]) -> tuple:
+    """Keep directed street segments with both endpoints inside the requested bounds."""
+    nodes_coords_raw = osm["nodes_coords"]
+    raw_adj: dict[int, set[int]] = defaultdict(set)
+    raw_segs: list[tuple[int, int, str, str, float, str | None]] = []  # u, v, asset, source_ref, dist_m, name
+    way_count_in_bbox = 0
+    for w in osm["walk_ways"]:
+        wid = int(w["id"])
+        nids = [int(n) for n in w["nodes"]]
+        kept_any = False
+        asset = way_asset_id(wid)
+        sref = f"osm:way:{wid}"
+        oneway_foot = w.get("oneway_foot") == "yes"
+        wname = w.get("name")
+        for a, b in zip(nids, nids[1:]):
+            if a == b:
+                continue
+            ca = nodes_coords_raw.get(str(a))
+            cb = nodes_coords_raw.get(str(b))
+            if not ca or not cb:
+                continue
+            if not (in_bbox(ca, bounds) and in_bbox(cb, bounds)):
+                continue
+            dist = haversine_m(ca[0], ca[1], cb[0], cb[1])
+            if dist <= 0.1:
+                continue
+            kept_any = True
+            raw_adj[a].add(b)
+            raw_adj[b].add(a)
+            raw_segs.append((a, b, asset, sref, dist, wname))
+            if not oneway_foot:
+                raw_segs.append((b, a, asset, sref, dist, wname))
+        if kept_any:
+            way_count_in_bbox += 1
+    return raw_adj, raw_segs, way_count_in_bbox
+
+
 def main() -> None:
     t_start = time.perf_counter()
     if not OSM_CACHE.exists():
@@ -474,50 +524,10 @@ def main() -> None:
     osm = json.loads(OSM_CACHE.read_text(encoding="utf-8"))
     nodes_coords_raw: dict[str, list[float]] = osm["nodes_coords"]
 
-    # Build railway barrier segments for legal attachment checks
-    rail_segments = []
-    for rw in osm["rail_ways"]:
-        cs = rw["coords"]
-        for a, b in zip(cs, cs[1:]):
-            p1 = (float(a[0]), float(a[1]))
-            p2 = (float(b[0]), float(b[1]))
-            box = (min(p1[0], p2[0]), min(p1[1], p2[1]), max(p1[0], p2[0]), max(p1[1], p2[1]))
-            rail_segments.append((p1, p2, box))
-
-    # Extract walkable segments strictly inside CORRIDOR_BBOX
-    raw_adj: dict[int, set[int]] = defaultdict(set)
-    raw_segs: list[tuple[int, int, str, str, float, str | None]] = []  # u, v, asset, source_ref, dist_m, name
-    way_count_in_bbox = 0
-    for w in osm["walk_ways"]:
-        wid = int(w["id"])
-        nids = [int(n) for n in w["nodes"]]
-        # Keep consecutive segments where at least one endpoint lies inside CORRIDOR_BBOX
-        kept_any = False
-        asset = way_asset_id(wid)
-        sref = f"osm:way:{wid}"
-        oneway_foot = w.get("oneway_foot") == "yes"
-        wname = w.get("name")
-        for a, b in zip(nids, nids[1:]):
-            if a == b:
-                continue
-            ca = nodes_coords_raw.get(str(a))
-            cb = nodes_coords_raw.get(str(b))
-            if not ca or not cb:
-                continue
-            if not (in_bbox(ca, CORRIDOR_BBOX) and in_bbox(cb, CORRIDOR_BBOX)):
-                continue
-            dist = haversine_m(ca[0], ca[1], cb[0], cb[1])
-            if dist <= 0.1:
-                continue
-            kept_any = True
-            raw_adj[a].add(b)
-            raw_adj[b].add(a)
-            raw_segs.append((a, b, asset, sref, dist, wname))
-            if not oneway_foot:
-                raw_segs.append((b, a, asset, sref, dist, wname))
-        if kept_any:
-            way_count_in_bbox += 1
-
+    if tuple(osm["bbox"]) != OSM_SCAN_BBOX or osm["source_pbf"] != OSM_PBF.name:
+        raise ValueError("OSM cache does not match the reviewed extract and bounds")
+    rail_segments = railway_segments(osm)
+    raw_adj, raw_segs, way_count_in_bbox = walk_segments(osm, CORRIDOR_BBOX)
     main_comp = largest_component(raw_adj)
     dropped_comp_nodes = len(raw_adj) - len(main_comp)
 
@@ -1042,7 +1052,7 @@ def main() -> None:
                 transit_edge_count += 1
             prev_pnode = pnode
 
-    # Predeclared synthetic failures (draft for Srushti P2-T2 & Sachin P3-T2 review!)
+    # Predeclared v1 synthetic failures. Review status lives in the action register.
     # Check asset edge presence
     asset_counts = Counter(e["asset"] for e in edges)
     failures = [
@@ -1418,7 +1428,7 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    # Emit draft asset-to-edge crosswalk for P3-T2 prep (blocked on Srushti P2-T2)
+    # Keep the original crosswalk path for existing consumers.
     edges_by_asset: dict[str, list[dict]] = defaultdict(list)
     for e in edges:
         edges_by_asset[e["asset"]].append(e)
@@ -1474,8 +1484,8 @@ def main() -> None:
             {
                 "study_id": "mumbai-dadar-best212",
                 "revision": "v1",
-                "status": "draft_prep_for_p3_t2_blocked_on_p2_t2",
-                "note": "Exact directed edge crosswalk for every candidate synthetic closure and criticality target. Do not freeze as P3-T2 until Srushti completes P2-T2.",
+                "status": "generated_crosswalk",
+                "note": "Generated edge inventory. Check against mumbai_action_register.json before use.",
                 "assets": crosswalk_assets,
                 "draft_proof_and_detour_pairs": [
                     {
@@ -1513,7 +1523,7 @@ def main() -> None:
             {
                 "study_id": "mumbai-dadar-best212",
                 "revision": "v1",
-                "status": "draft_pending_p2_t2_and_p3_t2_freeze",
+                "status": "generated_scenarios",
                 "source_status": "synthetic",
                 "gtfs_patterns_included": [
                     {k: v for k, v in p.items() if k != "stops"} | {"stops_count": len(p["stops"])}
@@ -1544,8 +1554,8 @@ def main() -> None:
     print(f"Counts: {json.dumps(study['manifest']['counts'])}")
     print(f"Smoke: {json.dumps(smoke, indent=2)}")
     print(f"Sample trips: {json.dumps(sample_trips, indent=2)}")
-    print(f"Single-cause Tilak Bridge: lost={len(tilak_diff['lost_pairs'])}, delayed={len(tilak_diff['delays'])}")
-    print(f"Single-cause BEST 212 dir1: lost={len(transit_diff['lost_pairs'])}, delayed={len(transit_diff['delays'])}")
+    print(f"Nearest categories, Tilak Bridge alone: lost={len(tilak_diff['lost_pairs'])}, delayed={len(tilak_diff['delays'])}")
+    print(f"Nearest categories, BEST 212 dir1 alone: lost={len(transit_diff['lost_pairs'])}, delayed={len(transit_diff['delays'])}")
 
 
 if __name__ == "__main__":
