@@ -215,3 +215,14 @@ Local branch `sachin/dashboard-validation` from PR #20 (`5ff1310`), including Sr
 | P7-T6 · Check Phase 6 compatibility | Passed locally | Two identical offline runs. The live bus-only control confirmed the named-trip distinction. Keep paired suspensions outside the current UI. |
 | P7-T7 · Repeat source replay | Data passed | Rebuilt all three outputs from pinned local archives. Each matched byte for byte. A new study response passed 26/26 checks. Fresh installation and public access remain open. |
 | P7-T8 · Regression and release audit | Release held | 55 project and 48 script tests passed without skips. The default dashboard check reported two frontend errors. See the [validation results](data/manifests/DASHBOARD_VALIDATION.md) and [sign-off checklist](data/manifests/ROUND2_SUBMISSION_DRAFT.md). |
+
+## Phase 8 · Assumption robustness and disclosure (Sachin only)
+
+Local branch `sachin/assumption-robustness` from `main` at `a627735`. Offline checks only. No change to the frozen study, scoring, API or frontend, and no shared task-board change.
+
+- **P8-T1 · Assumption robustness.** [Script](scripts/audit_assumptions.py), [tests](scripts/test_assumptions.py) and [results](data/manifests/ASSUMPTION_ROBUSTNESS.md). The one-slot winner with all four failures stayed the Sewree connector in 7 of 7 walking-speed and bus-wait variants. Usage-first disagreed in 4 of 15 subsets, or 8 of 15 with doubled waits.
+- **P8-T2 · Third-party disclosure.** [THIRD_PARTY_NOTICES.md](data/manifests/THIRD_PARTY_NOTICES.md) lists data, Python and frontend licences from installed metadata. Open items for the team: project licence, AI-assistance statement, tile credit in the video.
+- **P8-T3 · Access evidence.** [Script](scripts/audit_access_layers.py) and [tests](scripts/test_access_layers.py). Lighting is tagged on 4.6% of 2,537 walkable ways, so no safety score is claimed. The step-free what-if is not computed.
+- **Verification (`sachin/assumption-robustness`):** 55/55 root tests, 58/58 script tests (10 new), 101-file `check_clean_replay.py --full-repo`, 25/25 `check_v1_reconciliation.py`, and `validate_study.py --self-test` passed; frozen study `51c72e19...`, frontend, and API untouched.
+- **Not done and not claimed:** D3 shipping decision, organizer-pack importer, shared-document status updates (`FEATURES.md`, `MASTER_TASK_BOARD.md`, `.gitignore` need a dedicated shared PR), frontend features.
+- **Plan and assignments.** The full audit, issue list, plain-English decision notes and per-member tasks are in [FINAL_SPRINT_PLAN.md](data/manifests/FINAL_SPRINT_PLAN.md). The proposed `P8-*` IDs there are not yet on the shared task board.
