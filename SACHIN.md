@@ -15,15 +15,15 @@
 
 ## Parallel Readiness Summary
 
-- **Can Start RIGHT NOW (Independent):**
-  - `P0-T1` — Confirm leader's Unstop selection status + inventory Mumbai source terms/constraints.
-  - `P1-T1` — Publish Contract A hand-case `study.json` + GeoJSON in `data/fixtures/hand/` (unblocks Soham's JSON load and Mumbai column mapping).
-- **Blocked Until Upstream Task Completes:**
-  - `P2-T1` waits on `P0-T1`, `P1-T1`
-  - `P3-T2` waits on `P2-T2` (Srushti's Mumbai graph reachability check)
-  - `P4-T1` waits on `P3-T2`
-  - `P5-T1` waits on `P4-T1`, `P4-T3` (Soham's frozen revision & draft `README.md`)
-  - `P5-T5` waits on `P5-T4` (Soham's non-owner link verification)
+- **Completed on `sachin/mumbai-corridor-data` (uncommitted, ready for review / handoff):**
+  - `P0-T1` (**Done**) — Round 2 selection confirmed separately from build status; machine constraints and Mumbai source/terms inventory logged in `data/manifests/round2_intake_manifest.json`.
+  - `P1-T1` (**Done**) — Contract A hand-case fixture (`data/fixtures/hand/study.json` + `data/fixtures/hand/display.geojson`), stdlib builder/validator (`scripts/build_hand_fixture.py`, `scripts/validate_study.py`) and Mumbai column-mapping notes (`data/manifests/MUMBAI_COLUMN_MAPPING.md`) verified against `nirbadh/` and `tests/hand_case.py`. Unblocks Soham (`P1-T3`).
+  - `P2-T1` (**Done**) — Downloaded and verified Mumbai GTFS (`mdb-3138-202612250028.zip`, MIT-0) & OSM (`western-zone-261228.osm.pbf`, ODbL 1.0) into gitignored `data/raw/`; built Contract A Mumbai bundle (`data/derived/mumbai/study.json` + `display.geojson`, `2,592` nodes / `6,775` edges / `8` origins / `19` facilities / `57` distinct GTFS stops / `0` rejected attachments) and tracked registers + `data/manifests/MUMBAI_INTAKE_REPORT.md`. Unblocks Srushti (`P2-T2`) and Soham (`P2-T3`).
+- **Blocked Until Upstream Task Completes (Next Waiting Point):**
+  - `P3-T2` waits on `P2-T2` (Srushti's Mumbai graph reachability check) — *draft asset-to-edge crosswalk pre-staged in `data/manifests/mumbai_asset_crosswalk_draft.json`.*
+  - `P4-T1` waits on `P3-T2` — *automated `V1` precheck script pre-staged in `scripts/check_v1_reconciliation.py` (`data/manifests/v1_precheck_evidence.json`: 24/24 prechecks passing).*
+  - `P5-T1` waits on `P4-T1`, `P4-T3` (Soham's frozen revision & draft `README.md`) — *clean-replay leak audit pre-staged in `scripts/check_clean_replay.py`.*
+  - `P5-T5` waits on `P5-T4` (Soham's non-owner link verification) — *truthful submission draft template pre-staged in `data/manifests/ROUND2_SUBMISSION_DRAFT.md`.*
 
 ---
 
@@ -31,9 +31,9 @@
 
 | Phase | Task ID | Deliverable | Mode | Depends On | Blocks | Status | Acceptance Check |
 |---|---|---|---|---|---|---|---|
-| Phase 0 · Kickoff | `P0-T1` | Confirm leader's Round 2 selection email & Unstop team status; document machine constraints and Mumbai source/terms inventory. | Independent | — | `P2-T1` | Pending | Eligibility logged separately from build; `mdb-3138` & `western-zone-261228` intake scope recorded. |
-| Phase 1 · Hand Case | `P1-T1` | Publish Contract A hand-case fixture (`data/fixtures/hand/study.json` + GeoJSON) and column-mapping notes for Mumbai. | Independent | — | `P1-T3`, `P2-T1` | Pending | Contains `A/B/C`, `H/M/S`, `G/R/U`, `T`, WGS84 `[lon, lat]`, equal weights and `synthetic` labels; loads without ignored files. |
-| Phase 2 · Mumbai | `P2-T1` | Prepare versioned Mumbai corridor bundle (`scripts/`, `data/manifests/`): `BEST 212` dir 1 (`mdb-3138`), `western-zone-261228.osm.pbf`, Tue `08:00–10:00 IST`, separated Khodadad Circle / Tata / Pritam stops, `H/M/S` entrances, origins, barriers & wider bypass. | Dependent | `P0-T1`, `P1-T1` | `P2-T2`, `P2-T3` | Pending | Checksums, retrieval notes, source-vs-included counts, rejected attachments and `STREET`/`TRANSIT`/`BOTH` draft IDs delivered. |
+| Phase 0 · Kickoff | `P0-T1` | Confirm leader's Round 2 selection email & Unstop team status; document machine constraints and Mumbai source/terms inventory. | Independent | — | `P2-T1` | **Done** | Eligibility logged separately from build (`confirmed`); `mdb-3138` & `western-zone-261228` intake scope recorded in `data/manifests/round2_intake_manifest.json`. |
+| Phase 1 · Hand Case | `P1-T1` | Publish Contract A hand-case fixture (`data/fixtures/hand/study.json` + GeoJSON) and column-mapping notes for Mumbai. | Independent | — | `P1-T3`, `P2-T1` | **Done** | Contains `A/B/C`, `H/M/S`, `G/R/U`, `T`, WGS84 `[lon, lat]`, equal weights and `synthetic` labels; passes `scripts/validate_study.py --check-hand-parity --self-test` without ignored files. |
+| Phase 2 · Mumbai | `P2-T1` | Prepare versioned Mumbai corridor bundle (`scripts/`, `data/manifests/`): `BEST 212` dir 1 (`mdb-3138`), `western-zone-261228.osm.pbf`, Tue `08:00–10:00 IST`, separated Khodadad Circle / Tata / Pritam stops, `H/M/S` entrances, origins, barriers & wider bypass. | Dependent | `P0-T1`, `P1-T1` | `P2-T2`, `P2-T3` | **Done** | Checksums/MD5 verified, source-vs-included counts & registers tracked in `data/manifests/`, `validate_study.py` passes (`2,592` nodes / `6,775` edges / `0` rejected attachments), draft `STREET`/`TRANSIT`/`BOTH` cases delivered. |
 | Phase 3 · Recovery | `P3-T2` | Freeze Mumbai eligible action shortlist (up to 6 actions, 1 slot each), full asset-to-edge crosswalk, persistent causes, exclusions and proof/detour pair. | Dependent | `P2-T2` | `P3-T3`, `P4-T1` | Pending | Every target's edges, directions, modes and reversible causes documented before scoring; zero hidden exclusions. |
 | Phase 4 · Verify | `P4-T1` | Complete `V1`: reconcile source vs included counts, inspect boundary bypass, baseline island, facility entrance, Khodadad Circle transfer, attribution & exclusions. | Dependent | `P3-T2` | `P5-T1` | Pending | Every case ID has a mapped status or explicit blocker; credits match displayed layers. |
 | Phase 5 · Package | `P5-T1` | Clean-copy replay solely from Soham's `README.md`, verify provenance wording & draft project description/actual stack/features from checked evidence. | Dependent | `P4-T1`, `P4-T3` | `P5-T3` | Pending | Fresh clone reproduces case without ignored files; missing instructions logged and retested. |
@@ -55,3 +55,41 @@
 - **If blocked:** Log the failed source/reason in `MASTER_TASK_BOARD.md`, never swap data under the same `revision`, and continue `P1-T1` / manifest documentation while coordinating with Soham.
 
 **Finish line:** Any reviewer can trace an affected Mumbai site back to its public source record, identify synthetic closures, verify credits and reproduce the exact revision without any ignored local file.
+
+---
+
+## Handoff Evidence Log
+
+### `P0-T1` + `P1-T1` (29 Dec 2026 · Branch: `sachin/hand-case-fixture` from `origin/main` `fbb802d`)
+- **`source_status`:** `synthetic` (hand-case fixture) · `public` / `derived_schematic` / `synthetic` intake register (`pending_p2_t1` retrieval for Mumbai raw files)
+- **Deliverables:**
+  - `data/manifests/round2_intake_manifest.json` — Team Psychopan Round 2 eligibility (`confirmed`, tracked separately from build status), non-sensitive Windows/Python runtime constraints, and `mdb-3138-202612250028` + `western-zone-261228.osm.pbf` source/terms inventory.
+  - `data/manifests/MUMBAI_COLUMN_MAPPING.md` — OSM + GTFS → Contract A → Contract B field mapping and separation guardrails.
+  - `data/fixtures/hand/study.json` + `data/fixtures/hand/display.geojson` — Canonical Contract A hand-case bundle (`study_id="hand-case-synthetic"`, `revision="v1"`, 16 nodes, 24 directed edges, 3 origins, 3 facilities, 3 failures, 3 cases `STREET`/`TRANSIT`/`BOTH`, 3 1-slot actions `G`/`R`/`U`, criticality targets `G`/`R`/`U`/`T`, 24 WGS84 `[lon, lat]` GeoJSON features).
+  - `scripts/build_hand_fixture.py` + `scripts/validate_study.py` — Deterministic stdlib fixture generator and reusable Contract A + `nirbadh/` validator.
+- **Verification run:**
+  - `python scripts/validate_study.py data/fixtures/hand/study.json --geojson data/fixtures/hand/display.geojson --check-hand-parity --self-test` → **PASS** (loaded `Study == tests.hand_case.hand_case()`, `A -> M` `7.0 -> 13.0 min`, `C -> H` `11.0 -> no path`, all 7 plan scores/statuses, `slots=0/1/2`, matched means `(4.5, 7.5, 7.5)`, criticality order `R, U, G, T`, `display.geojson == study.json["features"]`, and 8/8 negative rejection checks).
+  - `python -m unittest discover -v` → **24/24 OK**.
+- **Known limitations:** Hand-case coordinates are synthetic schematic WGS84 coordinates near `[0.004..0.0115, 0.0054..0.0092]` for distortion-free 2D display — never present hand-case results as Mumbai findings. Mumbai SHA-256 checksums and retrieval timestamps stay `null` until `P2-T1` downloads raw archives into gitignored `data/raw/`.
+- **Unblocks:** Soham (`P1-T3` FastAPI Contract A JSON loading) and Sachin (`P2-T1` Mumbai corridor extraction).
+
+### `P2-T1` (29 Dec 2026 · Branch: `sachin/mumbai-corridor-data`)
+- **`source_status`:** `public` (OSM streets/facilities & BEST GTFS schedule) · `derived` (origin anchors & approach links) · `derived_schematic` (shape-free transit geometry) · `synthetic` (draft `STREET`/`TRANSIT`/`BOTH` closures & actions)
+- **Deliverables:**
+  - Scripts (`scripts/`): `fetch_mumbai_data.py`, `requirements-intake.txt`, `inspect_mumbai_gtfs.py`, `inspect_mumbai_osm.py`, `build_mumbai_study.py`.
+  - Gitignored local data: `data/raw/` (pinned `mdb-3138-202612250028.zip` & `western-zone-261228.osm.pbf`), `.venv/` (Python 3.12 + `osmium 4.4.0`), `data/derived/mumbai/study.json` (`5.1 MB`), `data/derived/mumbai/display.geojson`.
+  - Tracked manifests (`data/manifests/`): updated `round2_intake_manifest.json` (SHA-256, MD5, sizes, UTC timestamps, licences), `mumbai_origin_register.json`, `mumbai_service_register.json`, `mumbai_cases_draft.json`, `MUMBAI_INTAKE_REPORT.md`.
+- **Verification run:**
+  - `python scripts/validate_study.py data/derived/mumbai/study.json --geojson data/derived/mumbai/display.geojson` → **PASS** (`study_id=mumbai-dadar-best212`, `revision=v1`, `nodes=2592`, `edges=6775`, `origins=8`, `facilities=19`, `cases=['STREET', 'TRANSIT', 'BOTH']`).
+  - `nirbadh` smoke timings: `BOTH` 1-slot **`218.38 ms`**, 2-slot **`488.21 ms`** (`12` evals); `STREET`/`BOTH` 1-slot V1.0 recommends `ACT_SEWREE_ACCESS` vs usage-first `ACT_TATA_HOSP_APPROACH`.
+  - Honest single-cause checks: `closed-tilak-bridge` alone = `0` lost / `2` delayed (parallel footbridges survive); `closed-best-212-dir1` alone = `0` lost / `0` delayed (`BEST_67_DIR1` and `BEST_C40_DIR1` overlap corridor).
+  - Key spot checks: Khodadad Circle OSM platforms `node/9739425785` & `node/9788462283` separated by **`516.0 m`**; Tata Memorial Hospital `node/7052388277` kept distinct from namesake bus stops; `shapes.txt` confirmed absent.
+- **Unblocks:** Srushti (`P2-T2` Mumbai graph validation) and Soham (`P2-T3` Mumbai bundle loading). Next Sachin task **`P3-T2`** waits on `P2-T2`.
+
+### Downstream Prep Assets (Staged — Blocked Tasks Remain `Pending`)
+- `scripts/build_mumbai_study.py` hardened with auto-extraction fallback for `osm_corridor_cache.json` + stop/entrance separation audit (Pritam Hotel `BEST_yLNKSDVg`/`BEST_fJyiPNHM`, Khodadad Circle stops, `NMMT_4265` exclusion, Tata Memorial entrance distances `74.96 m` / `97.3 m`).
+- `data/manifests/mumbai_asset_crosswalk_draft.json` — draft `P3-T2` edge-level crosswalk across all 7 criticality/candidate targets (do **not** freeze until `P2-T2` finishes).
+- `scripts/check_v1_reconciliation.py` + `data/manifests/v1_precheck_evidence.json` — `P4-T1` automated `V1` precheck (**24/24** checks passing).
+- `scripts/check_clean_replay.py` — `P5-T1` leak & reproducibility audit (zero personal emails/paths/ignored-file reads, byte-identical hand fixture, 2 pinned Mumbai sources).
+- `data/manifests/ROUND2_SUBMISSION_DRAFT.md` — `P5-T1`/`P5-T5` truthful submission draft & audit checklist separating verified facts from `[PENDING VERIFICATION]` items.
+

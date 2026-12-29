@@ -1,0 +1,1523 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "status": "draft_prep_for_p3_t2_blocked_on_p2_t2",
+  "note": "Exact directed edge crosswalk for every candidate synthetic closure and criticality target. Do not freeze as P3-T2 until Srushti completes P2-T2.",
+  "assets": [
+    {
+      "asset_id": "STREET_TILAK_BRIDGE",
+      "layer": "streets",
+      "source_status": "public",
+      "geometry_status_values": [
+        "public"
+      ],
+      "edge_count": 6,
+      "modes": [
+        "walk"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": true,
+      "clears_failure_ids": [
+        "closed-tilak-bridge"
+      ],
+      "draft_action_id": "ACT_TILAK_BRIDGE",
+      "edges": [
+        {
+          "id": "w_01251",
+          "start": "osm_n_1233329692",
+          "end": "osm_n_1233329720",
+          "kind": "walk",
+          "minutes": 5.3596,
+          "source_ref": "osm:way:151748416",
+          "direction": "osm_n_1233329692 to osm_n_1233329720"
+        },
+        {
+          "id": "w_01259",
+          "start": "osm_n_1233329720",
+          "end": "osm_n_1233329692",
+          "kind": "walk",
+          "minutes": 5.3596,
+          "source_ref": "osm:way:151748416",
+          "direction": "osm_n_1233329720 to osm_n_1233329692"
+        },
+        {
+          "id": "w_01599",
+          "start": "osm_n_2163592469",
+          "end": "osm_n_5122630382",
+          "kind": "walk",
+          "minutes": 4.2841,
+          "source_ref": "osm:way:1333709269",
+          "direction": "osm_n_2163592469 to osm_n_5122630382"
+        },
+        {
+          "id": "w_01616",
+          "start": "osm_n_2163592478",
+          "end": "osm_n_5122630382",
+          "kind": "walk",
+          "minutes": 1.0737,
+          "source_ref": "osm:way:1333709266",
+          "direction": "osm_n_2163592478 to osm_n_5122630382"
+        },
+        {
+          "id": "w_02111",
+          "start": "osm_n_5122630382",
+          "end": "osm_n_2163592469",
+          "kind": "walk",
+          "minutes": 4.2841,
+          "source_ref": "osm:way:1333709269",
+          "direction": "osm_n_5122630382 to osm_n_2163592469"
+        },
+        {
+          "id": "w_02112",
+          "start": "osm_n_5122630382",
+          "end": "osm_n_2163592478",
+          "kind": "walk",
+          "minutes": 1.0737,
+          "source_ref": "osm:way:1333709266",
+          "direction": "osm_n_5122630382 to osm_n_2163592478"
+        }
+      ]
+    },
+    {
+      "asset_id": "STREET_PAREL_FOB",
+      "layer": "streets",
+      "source_status": "public",
+      "geometry_status_values": [
+        "public"
+      ],
+      "edge_count": 10,
+      "modes": [
+        "walk"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": false,
+      "clears_failure_ids": [],
+      "draft_action_id": null,
+      "edges": [
+        {
+          "id": "w_02425",
+          "start": "osm_n_6212373210",
+          "end": "osm_n_6212373214",
+          "kind": "walk",
+          "minutes": 0.3745,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373210 to osm_n_6212373214"
+        },
+        {
+          "id": "w_02427",
+          "start": "osm_n_6212373210",
+          "end": "osm_n_9140363054",
+          "kind": "walk",
+          "minutes": 0.175,
+          "source_ref": "osm:way:988924359",
+          "direction": "osm_n_6212373210 to osm_n_9140363054"
+        },
+        {
+          "id": "w_02436",
+          "start": "osm_n_6212373214",
+          "end": "osm_n_6212373210",
+          "kind": "walk",
+          "minutes": 0.3745,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373214 to osm_n_6212373210"
+        },
+        {
+          "id": "w_02438",
+          "start": "osm_n_6212373214",
+          "end": "osm_n_6212373220",
+          "kind": "walk",
+          "minutes": 0.497,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373214 to osm_n_6212373220"
+        },
+        {
+          "id": "w_02445",
+          "start": "osm_n_6212373217",
+          "end": "osm_n_6212373222",
+          "kind": "walk",
+          "minutes": 0.4047,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373217 to osm_n_6212373222"
+        },
+        {
+          "id": "w_02449",
+          "start": "osm_n_6212373220",
+          "end": "osm_n_6212373214",
+          "kind": "walk",
+          "minutes": 0.497,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373220 to osm_n_6212373214"
+        },
+        {
+          "id": "w_02450",
+          "start": "osm_n_6212373220",
+          "end": "osm_n_6212373222",
+          "kind": "walk",
+          "minutes": 0.1478,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373220 to osm_n_6212373222"
+        },
+        {
+          "id": "w_02456",
+          "start": "osm_n_6212373222",
+          "end": "osm_n_6212373217",
+          "kind": "walk",
+          "minutes": 0.4047,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373222 to osm_n_6212373217"
+        },
+        {
+          "id": "w_02457",
+          "start": "osm_n_6212373222",
+          "end": "osm_n_6212373220",
+          "kind": "walk",
+          "minutes": 0.1478,
+          "source_ref": "osm:way:663712822",
+          "direction": "osm_n_6212373222 to osm_n_6212373220"
+        },
+        {
+          "id": "w_03503",
+          "start": "osm_n_9140363054",
+          "end": "osm_n_6212373210",
+          "kind": "walk",
+          "minutes": 0.175,
+          "source_ref": "osm:way:988924359",
+          "direction": "osm_n_9140363054 to osm_n_6212373210"
+        }
+      ]
+    },
+    {
+      "asset_id": "APPROACH_F_H_TATA",
+      "layer": "derived_access",
+      "source_status": "derived",
+      "geometry_status_values": [
+        "derived"
+      ],
+      "edge_count": 2,
+      "modes": [
+        "walk"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": true,
+      "clears_failure_ids": [
+        "closed-tata-hosp-approach"
+      ],
+      "draft_action_id": "ACT_TATA_HOSP_APPROACH",
+      "edges": [
+        {
+          "id": "entrance_F_H_TATA_in",
+          "start": "osm_n_13754265352",
+          "end": "fac_n_F_H_TATA",
+          "kind": "walk",
+          "minutes": 0.2625,
+          "source_ref": "derived:entrance:node/7052388277",
+          "direction": "osm_n_13754265352 to fac_n_F_H_TATA"
+        },
+        {
+          "id": "entrance_F_H_TATA_out",
+          "start": "fac_n_F_H_TATA",
+          "end": "osm_n_13754265352",
+          "kind": "walk",
+          "minutes": 0.2625,
+          "source_ref": "derived:entrance:node/7052388277",
+          "direction": "fac_n_F_H_TATA to osm_n_13754265352"
+        }
+      ]
+    },
+    {
+      "asset_id": "ACCESS_O_SEWREE_NAKA",
+      "layer": "derived_access",
+      "source_status": "derived",
+      "geometry_status_values": [
+        "derived"
+      ],
+      "edge_count": 2,
+      "modes": [
+        "walk"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": true,
+      "clears_failure_ids": [
+        "closed-sewree-access"
+      ],
+      "draft_action_id": "ACT_SEWREE_ACCESS",
+      "edges": [
+        {
+          "id": "attach_O_SEWREE_NAKA_out",
+          "start": "origin_n_O_SEWREE_NAKA",
+          "end": "osm_n_13664066136",
+          "kind": "walk",
+          "minutes": 0.05,
+          "source_ref": "derived:origin_access:O_SEWREE_NAKA",
+          "direction": "origin_n_O_SEWREE_NAKA to osm_n_13664066136"
+        },
+        {
+          "id": "attach_O_SEWREE_NAKA_in",
+          "start": "osm_n_13664066136",
+          "end": "origin_n_O_SEWREE_NAKA",
+          "kind": "walk",
+          "minutes": 0.05,
+          "source_ref": "derived:origin_access:O_SEWREE_NAKA",
+          "direction": "osm_n_13664066136 to origin_n_O_SEWREE_NAKA"
+        }
+      ]
+    },
+    {
+      "asset_id": "BEST_212_DIR1",
+      "layer": "transit",
+      "source_status": "public",
+      "geometry_status_values": [
+        "derived_schematic"
+      ],
+      "edge_count": 47,
+      "modes": [
+        "alight",
+        "board",
+        "ride"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": true,
+      "clears_failure_ids": [
+        "closed-best-212-dir1"
+      ],
+      "draft_action_id": "ACT_BEST_212_DIR1",
+      "edges": [
+        {
+          "id": "BEST_212_DIR1_s00_board",
+          "start": "gtfs_stop_BEST_JPQxydkK",
+          "end": "pat_BEST_212_DIR1_00",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s00_exit",
+          "start": "pat_BEST_212_DIR1_00",
+          "end": "gtfs_stop_BEST_JPQxydkK",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s01_board",
+          "start": "gtfs_stop_BEST_IutxRJSc",
+          "end": "pat_BEST_212_DIR1_01",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s01_exit",
+          "start": "pat_BEST_212_DIR1_01",
+          "end": "gtfs_stop_BEST_IutxRJSc",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s00_ride",
+          "start": "pat_BEST_212_DIR1_00",
+          "end": "pat_BEST_212_DIR1_01",
+          "kind": "ride",
+          "minutes": 1.2167,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s02_board",
+          "start": "gtfs_stop_BEST_IutxRJSc",
+          "end": "pat_BEST_212_DIR1_02",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s02_exit",
+          "start": "pat_BEST_212_DIR1_02",
+          "end": "gtfs_stop_BEST_IutxRJSc",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s01_ride",
+          "start": "pat_BEST_212_DIR1_01",
+          "end": "pat_BEST_212_DIR1_02",
+          "kind": "ride",
+          "minutes": 0.6333,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s03_board",
+          "start": "gtfs_stop_BEST_nclVShQJ",
+          "end": "pat_BEST_212_DIR1_03",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s03_exit",
+          "start": "pat_BEST_212_DIR1_03",
+          "end": "gtfs_stop_BEST_nclVShQJ",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s02_ride",
+          "start": "pat_BEST_212_DIR1_02",
+          "end": "pat_BEST_212_DIR1_03",
+          "kind": "ride",
+          "minutes": 0.4167,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s04_board",
+          "start": "gtfs_stop_BEST_VJWZhgpq",
+          "end": "pat_BEST_212_DIR1_04",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s04_exit",
+          "start": "pat_BEST_212_DIR1_04",
+          "end": "gtfs_stop_BEST_VJWZhgpq",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s03_ride",
+          "start": "pat_BEST_212_DIR1_03",
+          "end": "pat_BEST_212_DIR1_04",
+          "kind": "ride",
+          "minutes": 2.35,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s05_board",
+          "start": "gtfs_stop_BEST_fVsMRppM",
+          "end": "pat_BEST_212_DIR1_05",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s05_exit",
+          "start": "pat_BEST_212_DIR1_05",
+          "end": "gtfs_stop_BEST_fVsMRppM",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s04_ride",
+          "start": "pat_BEST_212_DIR1_04",
+          "end": "pat_BEST_212_DIR1_05",
+          "kind": "ride",
+          "minutes": 1.0167,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s06_board",
+          "start": "gtfs_stop_BEST_eZMRpRQb",
+          "end": "pat_BEST_212_DIR1_06",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s06_exit",
+          "start": "pat_BEST_212_DIR1_06",
+          "end": "gtfs_stop_BEST_eZMRpRQb",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s05_ride",
+          "start": "pat_BEST_212_DIR1_05",
+          "end": "pat_BEST_212_DIR1_06",
+          "kind": "ride",
+          "minutes": 0.7,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s07_board",
+          "start": "gtfs_stop_BEST_JkSrIasN",
+          "end": "pat_BEST_212_DIR1_07",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s07_exit",
+          "start": "pat_BEST_212_DIR1_07",
+          "end": "gtfs_stop_BEST_JkSrIasN",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s06_ride",
+          "start": "pat_BEST_212_DIR1_06",
+          "end": "pat_BEST_212_DIR1_07",
+          "kind": "ride",
+          "minutes": 0.8167,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s08_board",
+          "start": "gtfs_stop_BEST_wscrkrKB",
+          "end": "pat_BEST_212_DIR1_08",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s08_exit",
+          "start": "pat_BEST_212_DIR1_08",
+          "end": "gtfs_stop_BEST_wscrkrKB",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s07_ride",
+          "start": "pat_BEST_212_DIR1_07",
+          "end": "pat_BEST_212_DIR1_08",
+          "kind": "ride",
+          "minutes": 0.8167,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s09_board",
+          "start": "gtfs_stop_BEST_msOKLyxj",
+          "end": "pat_BEST_212_DIR1_09",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s09_exit",
+          "start": "pat_BEST_212_DIR1_09",
+          "end": "gtfs_stop_BEST_msOKLyxj",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s08_ride",
+          "start": "pat_BEST_212_DIR1_08",
+          "end": "pat_BEST_212_DIR1_09",
+          "kind": "ride",
+          "minutes": 0.9833,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s10_board",
+          "start": "gtfs_stop_BEST_uGjCFcvm",
+          "end": "pat_BEST_212_DIR1_10",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s10_exit",
+          "start": "pat_BEST_212_DIR1_10",
+          "end": "gtfs_stop_BEST_uGjCFcvm",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s09_ride",
+          "start": "pat_BEST_212_DIR1_09",
+          "end": "pat_BEST_212_DIR1_10",
+          "kind": "ride",
+          "minutes": 0.6667,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s11_board",
+          "start": "gtfs_stop_BEST_PxdqoAPJ",
+          "end": "pat_BEST_212_DIR1_11",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s11_exit",
+          "start": "pat_BEST_212_DIR1_11",
+          "end": "gtfs_stop_BEST_PxdqoAPJ",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s10_ride",
+          "start": "pat_BEST_212_DIR1_10",
+          "end": "pat_BEST_212_DIR1_11",
+          "kind": "ride",
+          "minutes": 0.4,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s12_board",
+          "start": "gtfs_stop_BEST_utLQDTwM",
+          "end": "pat_BEST_212_DIR1_12",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s12_exit",
+          "start": "pat_BEST_212_DIR1_12",
+          "end": "gtfs_stop_BEST_utLQDTwM",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s11_ride",
+          "start": "pat_BEST_212_DIR1_11",
+          "end": "pat_BEST_212_DIR1_12",
+          "kind": "ride",
+          "minutes": 0.6667,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s13_board",
+          "start": "gtfs_stop_BEST_wKLYAjLc",
+          "end": "pat_BEST_212_DIR1_13",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s13_exit",
+          "start": "pat_BEST_212_DIR1_13",
+          "end": "gtfs_stop_BEST_wKLYAjLc",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s12_ride",
+          "start": "pat_BEST_212_DIR1_12",
+          "end": "pat_BEST_212_DIR1_13",
+          "kind": "ride",
+          "minutes": 0.4167,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s14_board",
+          "start": "gtfs_stop_BEST_MUDWAGIA",
+          "end": "pat_BEST_212_DIR1_14",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s14_exit",
+          "start": "pat_BEST_212_DIR1_14",
+          "end": "gtfs_stop_BEST_MUDWAGIA",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s13_ride",
+          "start": "pat_BEST_212_DIR1_13",
+          "end": "pat_BEST_212_DIR1_14",
+          "kind": "ride",
+          "minutes": 1.3667,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s15_board",
+          "start": "gtfs_stop_BEST_WxSngUuI",
+          "end": "pat_BEST_212_DIR1_15",
+          "kind": "board",
+          "minutes": 13.5,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s15_exit",
+          "start": "pat_BEST_212_DIR1_15",
+          "end": "gtfs_stop_BEST_WxSngUuI",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        },
+        {
+          "id": "BEST_212_DIR1_s14_ride",
+          "start": "pat_BEST_212_DIR1_14",
+          "end": "pat_BEST_212_DIR1_15",
+          "kind": "ride",
+          "minutes": 0.8,
+          "source_ref": "gtfs:route:212-2:dir:1",
+          "direction": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)"
+        }
+      ]
+    },
+    {
+      "asset_id": "BEST_67_DIR1",
+      "layer": "transit",
+      "source_status": "public",
+      "geometry_status_values": [
+        "derived_schematic"
+      ],
+      "edge_count": 47,
+      "modes": [
+        "alight",
+        "board",
+        "ride"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": false,
+      "clears_failure_ids": [],
+      "draft_action_id": null,
+      "edges": [
+        {
+          "id": "BEST_67_DIR1_s00_board",
+          "start": "gtfs_stop_BEST_iRyORIGc",
+          "end": "pat_BEST_67_DIR1_00",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s00_exit",
+          "start": "pat_BEST_67_DIR1_00",
+          "end": "gtfs_stop_BEST_iRyORIGc",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s01_board",
+          "start": "gtfs_stop_BEST_acXIbuQg",
+          "end": "pat_BEST_67_DIR1_01",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s01_exit",
+          "start": "pat_BEST_67_DIR1_01",
+          "end": "gtfs_stop_BEST_acXIbuQg",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s00_ride",
+          "start": "pat_BEST_67_DIR1_00",
+          "end": "pat_BEST_67_DIR1_01",
+          "kind": "ride",
+          "minutes": 0.6833,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s02_board",
+          "start": "gtfs_stop_BEST_rojfcjdN",
+          "end": "pat_BEST_67_DIR1_02",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s02_exit",
+          "start": "pat_BEST_67_DIR1_02",
+          "end": "gtfs_stop_BEST_rojfcjdN",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s01_ride",
+          "start": "pat_BEST_67_DIR1_01",
+          "end": "pat_BEST_67_DIR1_02",
+          "kind": "ride",
+          "minutes": 0.95,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s03_board",
+          "start": "gtfs_stop_BEST_umYeVFDS",
+          "end": "pat_BEST_67_DIR1_03",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s03_exit",
+          "start": "pat_BEST_67_DIR1_03",
+          "end": "gtfs_stop_BEST_umYeVFDS",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s02_ride",
+          "start": "pat_BEST_67_DIR1_02",
+          "end": "pat_BEST_67_DIR1_03",
+          "kind": "ride",
+          "minutes": 1.1667,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s04_board",
+          "start": "gtfs_stop_BEST_Uhzpqjfx",
+          "end": "pat_BEST_67_DIR1_04",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s04_exit",
+          "start": "pat_BEST_67_DIR1_04",
+          "end": "gtfs_stop_BEST_Uhzpqjfx",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s03_ride",
+          "start": "pat_BEST_67_DIR1_03",
+          "end": "pat_BEST_67_DIR1_04",
+          "kind": "ride",
+          "minutes": 1.05,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s05_board",
+          "start": "gtfs_stop_BEST_AjpFuScx",
+          "end": "pat_BEST_67_DIR1_05",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s05_exit",
+          "start": "pat_BEST_67_DIR1_05",
+          "end": "gtfs_stop_BEST_AjpFuScx",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s04_ride",
+          "start": "pat_BEST_67_DIR1_04",
+          "end": "pat_BEST_67_DIR1_05",
+          "kind": "ride",
+          "minutes": 0.7667,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s06_board",
+          "start": "gtfs_stop_BEST_VJWZhgpq",
+          "end": "pat_BEST_67_DIR1_06",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s06_exit",
+          "start": "pat_BEST_67_DIR1_06",
+          "end": "gtfs_stop_BEST_VJWZhgpq",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s05_ride",
+          "start": "pat_BEST_67_DIR1_05",
+          "end": "pat_BEST_67_DIR1_06",
+          "kind": "ride",
+          "minutes": 0.7333,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s07_board",
+          "start": "gtfs_stop_BEST_fVsMRppM",
+          "end": "pat_BEST_67_DIR1_07",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s07_exit",
+          "start": "pat_BEST_67_DIR1_07",
+          "end": "gtfs_stop_BEST_fVsMRppM",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s06_ride",
+          "start": "pat_BEST_67_DIR1_06",
+          "end": "pat_BEST_67_DIR1_07",
+          "kind": "ride",
+          "minutes": 1.0167,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s08_board",
+          "start": "gtfs_stop_BEST_eZMRpRQb",
+          "end": "pat_BEST_67_DIR1_08",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s08_exit",
+          "start": "pat_BEST_67_DIR1_08",
+          "end": "gtfs_stop_BEST_eZMRpRQb",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s07_ride",
+          "start": "pat_BEST_67_DIR1_07",
+          "end": "pat_BEST_67_DIR1_08",
+          "kind": "ride",
+          "minutes": 0.6833,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s09_board",
+          "start": "gtfs_stop_BEST_JkSrIasN",
+          "end": "pat_BEST_67_DIR1_09",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s09_exit",
+          "start": "pat_BEST_67_DIR1_09",
+          "end": "gtfs_stop_BEST_JkSrIasN",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s08_ride",
+          "start": "pat_BEST_67_DIR1_08",
+          "end": "pat_BEST_67_DIR1_09",
+          "kind": "ride",
+          "minutes": 0.8333,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s10_board",
+          "start": "gtfs_stop_BEST_wscrkrKB",
+          "end": "pat_BEST_67_DIR1_10",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s10_exit",
+          "start": "pat_BEST_67_DIR1_10",
+          "end": "gtfs_stop_BEST_wscrkrKB",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s09_ride",
+          "start": "pat_BEST_67_DIR1_09",
+          "end": "pat_BEST_67_DIR1_10",
+          "kind": "ride",
+          "minutes": 0.8167,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s11_board",
+          "start": "gtfs_stop_BEST_msOKLyxj",
+          "end": "pat_BEST_67_DIR1_11",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s11_exit",
+          "start": "pat_BEST_67_DIR1_11",
+          "end": "gtfs_stop_BEST_msOKLyxj",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s10_ride",
+          "start": "pat_BEST_67_DIR1_10",
+          "end": "pat_BEST_67_DIR1_11",
+          "kind": "ride",
+          "minutes": 0.9833,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s12_board",
+          "start": "gtfs_stop_BEST_uGjCFcvm",
+          "end": "pat_BEST_67_DIR1_12",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s12_exit",
+          "start": "pat_BEST_67_DIR1_12",
+          "end": "gtfs_stop_BEST_uGjCFcvm",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s11_ride",
+          "start": "pat_BEST_67_DIR1_11",
+          "end": "pat_BEST_67_DIR1_12",
+          "kind": "ride",
+          "minutes": 0.6667,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s13_board",
+          "start": "gtfs_stop_BEST_PxdqoAPJ",
+          "end": "pat_BEST_67_DIR1_13",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s13_exit",
+          "start": "pat_BEST_67_DIR1_13",
+          "end": "gtfs_stop_BEST_PxdqoAPJ",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s12_ride",
+          "start": "pat_BEST_67_DIR1_12",
+          "end": "pat_BEST_67_DIR1_13",
+          "kind": "ride",
+          "minutes": 0.4,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s14_board",
+          "start": "gtfs_stop_BEST_OWilhcxH",
+          "end": "pat_BEST_67_DIR1_14",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s14_exit",
+          "start": "pat_BEST_67_DIR1_14",
+          "end": "gtfs_stop_BEST_OWilhcxH",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s13_ride",
+          "start": "pat_BEST_67_DIR1_13",
+          "end": "pat_BEST_67_DIR1_14",
+          "kind": "ride",
+          "minutes": 0.6333,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s15_board",
+          "start": "gtfs_stop_BEST_vvSlbdOg",
+          "end": "pat_BEST_67_DIR1_15",
+          "kind": "board",
+          "minutes": 11.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s15_exit",
+          "start": "pat_BEST_67_DIR1_15",
+          "end": "gtfs_stop_BEST_vvSlbdOg",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        },
+        {
+          "id": "BEST_67_DIR1_s14_ride",
+          "start": "pat_BEST_67_DIR1_14",
+          "end": "pat_BEST_67_DIR1_15",
+          "kind": "ride",
+          "minutes": 1.2333,
+          "source_ref": "gtfs:route:67-4:dir:1",
+          "direction": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)"
+        }
+      ]
+    },
+    {
+      "asset_id": "BEST_C40_DIR1",
+      "layer": "transit",
+      "source_status": "public",
+      "geometry_status_values": [
+        "derived_schematic"
+      ],
+      "edge_count": 35,
+      "modes": [
+        "alight",
+        "board",
+        "ride"
+      ],
+      "depends_on_values": [],
+      "reversible_draft": false,
+      "clears_failure_ids": [],
+      "draft_action_id": null,
+      "edges": [
+        {
+          "id": "BEST_C40_DIR1_s00_board",
+          "start": "gtfs_stop_BEST_JPQxydkK",
+          "end": "pat_BEST_C40_DIR1_00",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s00_exit",
+          "start": "pat_BEST_C40_DIR1_00",
+          "end": "gtfs_stop_BEST_JPQxydkK",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s01_board",
+          "start": "gtfs_stop_BEST_IutxRJSc",
+          "end": "pat_BEST_C40_DIR1_01",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s01_exit",
+          "start": "pat_BEST_C40_DIR1_01",
+          "end": "gtfs_stop_BEST_IutxRJSc",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s00_ride",
+          "start": "pat_BEST_C40_DIR1_00",
+          "end": "pat_BEST_C40_DIR1_01",
+          "kind": "ride",
+          "minutes": 1.2333,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s02_board",
+          "start": "gtfs_stop_BEST_nclVShQJ",
+          "end": "pat_BEST_C40_DIR1_02",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s02_exit",
+          "start": "pat_BEST_C40_DIR1_02",
+          "end": "gtfs_stop_BEST_nclVShQJ",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s01_ride",
+          "start": "pat_BEST_C40_DIR1_01",
+          "end": "pat_BEST_C40_DIR1_02",
+          "kind": "ride",
+          "minutes": 0.9833,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s03_board",
+          "start": "gtfs_stop_BEST_VJWZhgpq",
+          "end": "pat_BEST_C40_DIR1_03",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s03_exit",
+          "start": "pat_BEST_C40_DIR1_03",
+          "end": "gtfs_stop_BEST_VJWZhgpq",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s02_ride",
+          "start": "pat_BEST_C40_DIR1_02",
+          "end": "pat_BEST_C40_DIR1_03",
+          "kind": "ride",
+          "minutes": 2.35,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s04_board",
+          "start": "gtfs_stop_BEST_HOtYvQXj",
+          "end": "pat_BEST_C40_DIR1_04",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s04_exit",
+          "start": "pat_BEST_C40_DIR1_04",
+          "end": "gtfs_stop_BEST_HOtYvQXj",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s03_ride",
+          "start": "pat_BEST_C40_DIR1_03",
+          "end": "pat_BEST_C40_DIR1_04",
+          "kind": "ride",
+          "minutes": 1.35,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s05_board",
+          "start": "gtfs_stop_BEST_ZemWKJKs",
+          "end": "pat_BEST_C40_DIR1_05",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s05_exit",
+          "start": "pat_BEST_C40_DIR1_05",
+          "end": "gtfs_stop_BEST_ZemWKJKs",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s04_ride",
+          "start": "pat_BEST_C40_DIR1_04",
+          "end": "pat_BEST_C40_DIR1_05",
+          "kind": "ride",
+          "minutes": 1.7167,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s06_board",
+          "start": "gtfs_stop_BEST_pMomKyQu",
+          "end": "pat_BEST_C40_DIR1_06",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s06_exit",
+          "start": "pat_BEST_C40_DIR1_06",
+          "end": "gtfs_stop_BEST_pMomKyQu",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s05_ride",
+          "start": "pat_BEST_C40_DIR1_05",
+          "end": "pat_BEST_C40_DIR1_06",
+          "kind": "ride",
+          "minutes": 1.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s07_board",
+          "start": "gtfs_stop_BEST_PxdqoAPJ",
+          "end": "pat_BEST_C40_DIR1_07",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s07_exit",
+          "start": "pat_BEST_C40_DIR1_07",
+          "end": "gtfs_stop_BEST_PxdqoAPJ",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s06_ride",
+          "start": "pat_BEST_C40_DIR1_06",
+          "end": "pat_BEST_C40_DIR1_07",
+          "kind": "ride",
+          "minutes": 0.8167,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s08_board",
+          "start": "gtfs_stop_BEST_utLQDTwM",
+          "end": "pat_BEST_C40_DIR1_08",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s08_exit",
+          "start": "pat_BEST_C40_DIR1_08",
+          "end": "gtfs_stop_BEST_utLQDTwM",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s07_ride",
+          "start": "pat_BEST_C40_DIR1_07",
+          "end": "pat_BEST_C40_DIR1_08",
+          "kind": "ride",
+          "minutes": 0.6667,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s09_board",
+          "start": "gtfs_stop_BEST_wKLYAjLc",
+          "end": "pat_BEST_C40_DIR1_09",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s09_exit",
+          "start": "pat_BEST_C40_DIR1_09",
+          "end": "gtfs_stop_BEST_wKLYAjLc",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s08_ride",
+          "start": "pat_BEST_C40_DIR1_08",
+          "end": "pat_BEST_C40_DIR1_09",
+          "kind": "ride",
+          "minutes": 0.4167,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s10_board",
+          "start": "gtfs_stop_BEST_MUDWAGIA",
+          "end": "pat_BEST_C40_DIR1_10",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s10_exit",
+          "start": "pat_BEST_C40_DIR1_10",
+          "end": "gtfs_stop_BEST_MUDWAGIA",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s09_ride",
+          "start": "pat_BEST_C40_DIR1_09",
+          "end": "pat_BEST_C40_DIR1_10",
+          "kind": "ride",
+          "minutes": 1.3667,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s11_board",
+          "start": "gtfs_stop_BEST_WxSngUuI",
+          "end": "pat_BEST_C40_DIR1_11",
+          "kind": "board",
+          "minutes": 11.25,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s11_exit",
+          "start": "pat_BEST_C40_DIR1_11",
+          "end": "gtfs_stop_BEST_WxSngUuI",
+          "kind": "alight",
+          "minutes": 0.0,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        },
+        {
+          "id": "BEST_C40_DIR1_s10_ride",
+          "start": "pat_BEST_C40_DIR1_10",
+          "end": "pat_BEST_C40_DIR1_11",
+          "kind": "ride",
+          "minutes": 0.8,
+          "source_ref": "gtfs:route:C-40:dir:1",
+          "direction": "Dindoshi -> Sewree (via Hindmata-Wadia)"
+        }
+      ]
+    }
+  ],
+  "draft_proof_and_detour_pairs": [
+    {
+      "role": "lost_named_destination",
+      "origin_id": "O_DADAR_E",
+      "facility_id": "F_H_TATA",
+      "baseline_min": 17.904,
+      "disrupted_both_status": "no path"
+    },
+    {
+      "role": "surviving_substitute_hospital",
+      "origin_id": "O_DADAR_E",
+      "facility_id": "F_H_WADIA",
+      "baseline_min": 18.292,
+      "disrupted_both_min": 18.292
+    },
+    {
+      "role": "surviving_corridor_trip",
+      "origin_id": "O_DADAR_W",
+      "facility_id": "F_S_ORION",
+      "baseline_min": 11.35,
+      "disrupted_both_min": 11.35
+    }
+  ],
+  "explicit_exclusions": [
+    {
+      "type": "disconnected_street_component",
+      "count_nodes": 332,
+      "reason": "Excluded isolated walkable fragments not connected to the main Dadar-Parel-Matunga component inside CORRIDOR_BBOX."
+    },
+    {
+      "type": "gtfs_data_notice",
+      "reason": "Consecutive identical stop_id BEST_IutxRJSc on 212-2 dir=1 (kept separate per GTFS)"
+    }
+  ]
+}

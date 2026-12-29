@@ -1,0 +1,566 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "status": "draft_pending_p2_t2_and_p3_t2_freeze",
+  "source_status": "synthetic",
+  "gtfs_patterns_included": [
+    {
+      "route_id": "212-2",
+      "direction_id": "1",
+      "asset_id": "BEST_212_DIR1",
+      "service_name": "BEST 212",
+      "direction_label": "Bandra Reclamation -> Sewree (via Dadar-Tata Hospital)",
+      "raw_trips_in_window": 5,
+      "dedup_trips_in_window": 5,
+      "exact_dups_dropped": 0,
+      "headway_median_min": 27.0,
+      "half_headway_wait_min": 13.5,
+      "segment_minutes": [
+        1.2167,
+        0.6333,
+        0.4167,
+        2.35,
+        1.0167,
+        0.7,
+        0.8167,
+        0.8167,
+        0.9833,
+        0.6667,
+        0.4,
+        0.6667,
+        0.4167,
+        1.3667,
+        0.8
+      ],
+      "stops_count": 16
+    },
+    {
+      "route_id": "212-2",
+      "direction_id": "0",
+      "asset_id": "BEST_212_DIR0",
+      "service_name": "BEST 212",
+      "direction_label": "Sewree -> Bandra Reclamation (via Tata Hospital-Dadar)",
+      "raw_trips_in_window": 5,
+      "dedup_trips_in_window": 5,
+      "exact_dups_dropped": 0,
+      "headway_median_min": 27.0,
+      "half_headway_wait_min": 13.5,
+      "segment_minutes": [
+        0.8,
+        1.25,
+        0.45,
+        0.6667,
+        0.55,
+        0.7167,
+        0.9833,
+        0.9667,
+        0.5333,
+        0.9,
+        0.3167,
+        0.6,
+        2.0167,
+        1.3833,
+        1.2
+      ],
+      "stops_count": 16
+    },
+    {
+      "route_id": "67-4",
+      "direction_id": "1",
+      "asset_id": "BEST_67_DIR1",
+      "service_name": "BEST 67",
+      "direction_label": "Antop Hill -> Kamla Nehru Park (via Khodadad Circle-Tata Hospital)",
+      "raw_trips_in_window": 5,
+      "dedup_trips_in_window": 5,
+      "exact_dups_dropped": 0,
+      "headway_median_min": 22.0,
+      "half_headway_wait_min": 11.0,
+      "segment_minutes": [
+        0.6833,
+        0.95,
+        1.1667,
+        1.05,
+        0.7667,
+        0.7333,
+        1.0167,
+        0.6833,
+        0.8333,
+        0.8167,
+        0.9833,
+        0.6667,
+        0.4,
+        0.6333,
+        1.2333
+      ],
+      "stops_count": 16
+    },
+    {
+      "route_id": "67-4",
+      "direction_id": "0",
+      "asset_id": "BEST_67_DIR0",
+      "service_name": "BEST 67",
+      "direction_label": "Kamla Nehru Park -> Antop Hill (via Tata Hospital-Khodadad Circle)",
+      "raw_trips_in_window": 6,
+      "dedup_trips_in_window": 6,
+      "exact_dups_dropped": 0,
+      "headway_median_min": 22.0,
+      "half_headway_wait_min": 11.0,
+      "segment_minutes": [
+        1.2167,
+        1.2167,
+        0.4667,
+        0.55,
+        0.7,
+        1.0,
+        0.9667,
+        0.5333,
+        0.9,
+        0.7833,
+        0.8333,
+        0.8,
+        1.3333,
+        0.9333,
+        0.6,
+        1.0833,
+        1.45,
+        0.8167
+      ],
+      "stops_count": 19
+    },
+    {
+      "route_id": "C-40",
+      "direction_id": "1",
+      "asset_id": "BEST_C40_DIR1",
+      "service_name": "BEST C-40",
+      "direction_label": "Dindoshi -> Sewree (via Hindmata-Wadia)",
+      "raw_trips_in_window": 5,
+      "dedup_trips_in_window": 5,
+      "exact_dups_dropped": 0,
+      "headway_median_min": 22.5,
+      "half_headway_wait_min": 11.25,
+      "segment_minutes": [
+        1.2333,
+        0.9833,
+        2.35,
+        1.35,
+        1.7167,
+        1.25,
+        0.8167,
+        0.6667,
+        0.4167,
+        1.3667,
+        0.8
+      ],
+      "stops_count": 12
+    },
+    {
+      "route_id": "C-40",
+      "direction_id": "0",
+      "asset_id": "BEST_C40_DIR0",
+      "service_name": "BEST C-40",
+      "direction_label": "Sewree -> Dindoshi (via Wadia-Hindmata)",
+      "raw_trips_in_window": 6,
+      "dedup_trips_in_window": 6,
+      "exact_dups_dropped": 0,
+      "headway_median_min": 21.0,
+      "half_headway_wait_min": 10.5,
+      "segment_minutes": [
+        0.8167,
+        1.25,
+        0.4333,
+        0.6833,
+        0.7833,
+        0.5667,
+        1.1667,
+        1.55,
+        1.0667,
+        2.0167,
+        0.5333,
+        0.85,
+        1.2
+      ],
+      "stops_count": 14
+    }
+  ],
+  "failures": [
+    {
+      "id": "closed-tilak-bridge",
+      "target": "STREET_TILAK_BRIDGE",
+      "case_id": "STREET",
+      "level": "default",
+      "persistent": false,
+      "label": "Synthetic Tilak Bridge carriageway closure",
+      "cause": "synthetic_street_closure",
+      "affected_edges": 6
+    },
+    {
+      "id": "closed-tata-hosp-approach",
+      "target": "APPROACH_F_H_TATA",
+      "case_id": "STREET",
+      "level": "default",
+      "persistent": false,
+      "label": "Synthetic Tata Memorial Hospital entrance approach closure",
+      "cause": "synthetic_access_closure",
+      "affected_edges": 2
+    },
+    {
+      "id": "closed-sewree-access",
+      "target": "ACCESS_O_SEWREE_NAKA",
+      "case_id": "STREET",
+      "level": "default",
+      "persistent": false,
+      "label": "Synthetic Sewree Naka local access closure",
+      "cause": "synthetic_access_closure",
+      "affected_edges": 2
+    },
+    {
+      "id": "closed-best-212-dir1",
+      "target": "BEST_212_DIR1",
+      "case_id": "TRANSIT",
+      "level": "default",
+      "persistent": false,
+      "label": "Synthetic BEST 212 direction 1 suspension (shape-free independent outage)",
+      "cause": "synthetic_transit_suspension",
+      "affected_edges": 47
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "STREET",
+      "label": "Synthetic street & access closures (Tilak Bridge + Tata Hospital approach + Sewree Naka access)",
+      "level": "default",
+      "failure_ids": [
+        "closed-tilak-bridge",
+        "closed-tata-hosp-approach",
+        "closed-sewree-access"
+      ]
+    },
+    {
+      "case_id": "TRANSIT",
+      "label": "Synthetic BEST 212 dir 1 suspension only",
+      "level": "default",
+      "failure_ids": [
+        "closed-best-212-dir1"
+      ]
+    },
+    {
+      "case_id": "BOTH",
+      "label": "Synthetic street/access closures + BEST 212 dir 1 suspension",
+      "level": "default",
+      "failure_ids": [
+        "closed-tilak-bridge",
+        "closed-tata-hosp-approach",
+        "closed-sewree-access",
+        "closed-best-212-dir1"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "ACT_TILAK_BRIDGE",
+      "label": "Reopen Tilak Bridge carriageway",
+      "clears": [
+        "closed-tilak-bridge"
+      ],
+      "requires": [],
+      "conflicts": [],
+      "effort": 1,
+      "justification": "Synthetic reversible east-west Dadar crossing closure (parallel pedestrian footbridges remain open)."
+    },
+    {
+      "id": "ACT_TATA_HOSP_APPROACH",
+      "label": "Reopen Tata Memorial Hospital approach",
+      "clears": [
+        "closed-tata-hosp-approach"
+      ],
+      "requires": [],
+      "conflicts": [],
+      "effort": 1,
+      "justification": "Synthetic reversible entrance approach closure for Tata Memorial Hospital (alternative hospitals remain open)."
+    },
+    {
+      "id": "ACT_SEWREE_ACCESS",
+      "label": "Reopen Sewree Naka local access",
+      "clears": [
+        "closed-sewree-access"
+      ],
+      "requires": [],
+      "conflicts": [],
+      "effort": 1,
+      "justification": "Synthetic reversible neighbourhood access closure isolating Sewree Naka origin anchor."
+    },
+    {
+      "id": "ACT_BEST_212_DIR1",
+      "label": "Restore BEST 212 direction 1",
+      "clears": [
+        "closed-best-212-dir1"
+      ],
+      "requires": [],
+      "conflicts": [],
+      "effort": 1,
+      "justification": "Synthetic reversible independent transit suspension (BEST 67 and BEST C-40 remain active)."
+    }
+  ],
+  "criticality_targets": [
+    "STREET_TILAK_BRIDGE",
+    "STREET_PAREL_FOB",
+    "APPROACH_F_H_TATA",
+    "ACCESS_O_SEWREE_NAKA",
+    "BEST_212_DIR1",
+    "BEST_67_DIR1",
+    "BEST_C40_DIR1"
+  ],
+  "single_cause_observations": {
+    "tilak_bridge_only_lost_pairs": 0,
+    "tilak_bridge_only_delayed_pairs": 2,
+    "best_212_dir1_only_lost_pairs": 0,
+    "best_212_dir1_only_delayed_pairs": 0
+  },
+  "smoke_results": {
+    "STREET": {
+      "active_failures": [
+        "closed-tilak-bridge",
+        "closed-tata-hosp-approach",
+        "closed-sewree-access"
+      ],
+      "connected_base": "8/8",
+      "connected_disrupted": "7/8",
+      "isolated_complete_disrupted": [
+        "Z_SEWREE"
+      ],
+      "lost_pairs": 3,
+      "lost_sites_origins": {
+        "O_DADAR_E": [
+          "F_H_TATA"
+        ],
+        "O_DADAR_W": [
+          "F_H_TATA"
+        ],
+        "O_PARSI_COLONY": [
+          "F_H_TATA"
+        ],
+        "O_SHARDA_NAIGAON": [
+          "F_H_TATA"
+        ],
+        "O_BHOIWADA": [
+          "F_H_TATA"
+        ],
+        "O_PAREL_TATA": [
+          "F_H_TATA"
+        ],
+        "O_HINDMATA": [
+          "F_H_TATA"
+        ],
+        "O_SEWREE_NAKA": [
+          "F_H_GLENEAGLES",
+          "F_H_MGM",
+          "F_H_PURANDARE",
+          "F_H_TATA",
+          "F_H_TB",
+          "F_H_WADIA",
+          "F_M_CSM",
+          "F_M_FLOWER",
+          "F_M_MG",
+          "F_M_SEWRI",
+          "F_M_WADALA",
+          "F_S_BALMOHAN",
+          "F_S_BARADEVI",
+          "F_S_CHHABILDAS",
+          "F_S_DNYANESHWAR",
+          "F_S_DON_BOSCO",
+          "F_S_ELPHINSTONE",
+          "F_S_JB_VACCHA",
+          "F_S_ORION"
+        ]
+      },
+      "delayed_pairs": 6,
+      "recommended_1slot": [
+        [
+          "ACT_SEWREE_ACCESS"
+        ]
+      ],
+      "usage_first_1slot": [
+        [
+          "ACT_TATA_HOSP_APPROACH"
+        ]
+      ],
+      "max_cas_1slot": 5.0,
+      "recommended_2slot": [
+        [
+          "ACT_SEWREE_ACCESS",
+          "ACT_TATA_HOSP_APPROACH"
+        ]
+      ],
+      "compare_1slot_ms": 593.31,
+      "compare_2slot_ms": 1084.13,
+      "evaluations_2slot": 8
+    },
+    "TRANSIT": {
+      "active_failures": [
+        "closed-best-212-dir1"
+      ],
+      "connected_base": "8/8",
+      "connected_disrupted": "8/8",
+      "isolated_complete_disrupted": [],
+      "lost_pairs": 0,
+      "lost_sites_origins": {},
+      "delayed_pairs": 0,
+      "recommended_1slot": [
+        [],
+        [
+          "ACT_BEST_212_DIR1"
+        ]
+      ],
+      "usage_first_1slot": [
+        [],
+        [
+          "ACT_BEST_212_DIR1"
+        ]
+      ],
+      "max_cas_1slot": 0.0,
+      "recommended_2slot": [
+        [],
+        [
+          "ACT_BEST_212_DIR1"
+        ]
+      ],
+      "compare_1slot_ms": 221.86,
+      "compare_2slot_ms": 240.24,
+      "evaluations_2slot": 2
+    },
+    "BOTH": {
+      "active_failures": [
+        "closed-tilak-bridge",
+        "closed-tata-hosp-approach",
+        "closed-sewree-access",
+        "closed-best-212-dir1"
+      ],
+      "connected_base": "8/8",
+      "connected_disrupted": "7/8",
+      "isolated_complete_disrupted": [
+        "Z_SEWREE"
+      ],
+      "lost_pairs": 3,
+      "lost_sites_origins": {
+        "O_DADAR_E": [
+          "F_H_TATA"
+        ],
+        "O_DADAR_W": [
+          "F_H_TATA"
+        ],
+        "O_PARSI_COLONY": [
+          "F_H_TATA"
+        ],
+        "O_SHARDA_NAIGAON": [
+          "F_H_TATA"
+        ],
+        "O_BHOIWADA": [
+          "F_H_TATA"
+        ],
+        "O_PAREL_TATA": [
+          "F_H_TATA"
+        ],
+        "O_HINDMATA": [
+          "F_H_TATA"
+        ],
+        "O_SEWREE_NAKA": [
+          "F_H_GLENEAGLES",
+          "F_H_MGM",
+          "F_H_PURANDARE",
+          "F_H_TATA",
+          "F_H_TB",
+          "F_H_WADIA",
+          "F_M_CSM",
+          "F_M_FLOWER",
+          "F_M_MG",
+          "F_M_SEWRI",
+          "F_M_WADALA",
+          "F_S_BALMOHAN",
+          "F_S_BARADEVI",
+          "F_S_CHHABILDAS",
+          "F_S_DNYANESHWAR",
+          "F_S_DON_BOSCO",
+          "F_S_ELPHINSTONE",
+          "F_S_JB_VACCHA",
+          "F_S_ORION"
+        ]
+      },
+      "delayed_pairs": 6,
+      "recommended_1slot": [
+        [
+          "ACT_SEWREE_ACCESS"
+        ]
+      ],
+      "usage_first_1slot": [
+        [
+          "ACT_TATA_HOSP_APPROACH"
+        ]
+      ],
+      "max_cas_1slot": 5.0,
+      "recommended_2slot": [
+        [
+          "ACT_SEWREE_ACCESS",
+          "ACT_TATA_HOSP_APPROACH"
+        ]
+      ],
+      "compare_1slot_ms": 737.72,
+      "compare_2slot_ms": 1631.37,
+      "evaluations_2slot": 12
+    }
+  },
+  "sample_trips": {
+    "O_DADAR_E->F_H_TATA": {
+      "baseline_min": 17.904,
+      "baseline_kinds": [
+        "walk",
+        "walk",
+        "board",
+        "ride",
+        "ride",
+        "ride",
+        "ride",
+        "ride",
+        "ride",
+        "alight",
+        "walk",
+        "walk",
+        "walk",
+        "walk",
+        "walk"
+      ],
+      "disrupted_both_status": "no path",
+      "disrupted_both_min": null
+    },
+    "O_DADAR_E->F_H_WADIA": {
+      "baseline_min": 18.292,
+      "disrupted_both_status": "reachable",
+      "disrupted_both_min": 18.292
+    },
+    "O_SEWREE_NAKA->F_H_TATA": {
+      "baseline_min": 15.375,
+      "disrupted_both_status": "no path",
+      "disrupted_both_min": null
+    },
+    "O_DADAR_W->F_S_ORION": {
+      "baseline_min": 11.35,
+      "disrupted_both_status": "reachable",
+      "disrupted_both_min": 11.35
+    },
+    "O_DADAR_E->F_M_WADALA": {
+      "baseline_min": 21.325,
+      "disrupted_both_status": "reachable",
+      "disrupted_both_min": 21.325
+    }
+  },
+  "exclusions": [
+    {
+      "type": "disconnected_street_component",
+      "count_nodes": 332,
+      "reason": "Excluded isolated walkable fragments not connected to the main Dadar-Parel-Matunga component inside CORRIDOR_BBOX."
+    },
+    {
+      "type": "gtfs_data_notice",
+      "reason": "Consecutive identical stop_id BEST_IutxRJSc on 212-2 dir=1 (kept separate per GTFS)"
+    }
+  ]
+}

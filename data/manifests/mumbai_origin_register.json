@@ -1,0 +1,153 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "source_status": "derived",
+  "weight_basis": "equal_locations",
+  "attachment_radius_m": 150.0,
+  "origins": [
+    {
+      "id": "O_DADAR_E",
+      "zone": "Z_DADAR_E",
+      "label": "Dadar East / Khodadad Circle (proxy)",
+      "coords": [
+        72.8475,
+        19.0172
+      ],
+      "attached_osm_node": 13386465110,
+      "attached_coords": [
+        72.8475777,
+        19.0171119
+      ],
+      "approach_m": 12.75,
+      "approach_minutes": 0.1594,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_DADAR_W",
+      "zone": "Z_DADAR_W",
+      "label": "Dadar West / Veer Kotwal Plaza (proxy)",
+      "coords": [
+        72.8421,
+        19.0214
+      ],
+      "attached_osm_node": 245661232,
+      "attached_coords": [
+        72.8421895,
+        19.0215258
+      ],
+      "approach_m": 16.86,
+      "approach_minutes": 0.2107,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_PARSI_COLONY",
+      "zone": "Z_MATUNGA_E",
+      "label": "Matunga East / Parsi Colony (proxy)",
+      "coords": [
+        72.851,
+        19.0228
+      ],
+      "attached_osm_node": 7453717333,
+      "attached_coords": [
+        72.851034,
+        19.0228233
+      ],
+      "approach_m": 4.41,
+      "approach_minutes": 0.0552,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_SHARDA_NAIGAON",
+      "zone": "Z_NAIGAON",
+      "label": "Naigaon / Spring Mill (proxy)",
+      "coords": [
+        72.8482,
+        19.0102
+      ],
+      "attached_osm_node": 13260912882,
+      "attached_coords": [
+        72.8482319,
+        19.0102077
+      ],
+      "approach_m": 3.46,
+      "approach_minutes": 0.05,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_BHOIWADA",
+      "zone": "Z_BHOIWADA",
+      "label": "Bhoiwada / Mane Master Chowk (proxy)",
+      "coords": [
+        72.8449,
+        19.0056
+      ],
+      "attached_osm_node": 10883614934,
+      "attached_coords": [
+        72.8447964,
+        19.0054378
+      ],
+      "approach_m": 21.07,
+      "approach_minutes": 0.2634,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_PAREL_TATA",
+      "zone": "Z_PAREL",
+      "label": "Parel / Tata-Wadia Hospital Precinct (proxy)",
+      "coords": [
+        72.843,
+        19.004
+      ],
+      "attached_osm_node": 10883614940,
+      "attached_coords": [
+        72.8427367,
+        19.0041007
+      ],
+      "approach_m": 29.86,
+      "approach_minutes": 0.3733,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_HINDMATA",
+      "zone": "Z_HINDMATA",
+      "label": "Hindmata / Dr. B.A. Road (proxy)",
+      "coords": [
+        72.842,
+        19.0097
+      ],
+      "attached_osm_node": 12566268246,
+      "attached_coords": [
+        72.842106,
+        19.0095276
+      ],
+      "approach_m": 22.17,
+      "approach_minutes": 0.2772,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    },
+    {
+      "id": "O_SEWREE_NAKA",
+      "zone": "Z_SEWREE",
+      "label": "Sewree Naka / Parel Village (proxy)",
+      "coords": [
+        72.8498,
+        18.9988
+      ],
+      "attached_osm_node": 13664066136,
+      "attached_coords": [
+        72.8498307,
+        18.9987956
+      ],
+      "approach_m": 3.26,
+      "approach_minutes": 0.05,
+      "barrier_check": "passed_no_rail_crossing",
+      "population": null
+    }
+  ]
+}

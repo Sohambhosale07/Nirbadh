@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "task_id": "P0-T1",
+  "owner": "Sachin",
+  "recorded_at_ist": "2026-12-29T18:10:00+05:30",
+  "eligibility": {
+    "separate_from_build_status": true,
+    "team_name": "Team Psychopan",
+    "institution": "VIT Pune",
+    "track": "Track 5 · Survival City · SC-1 Urban Mobility",
+    "round2_selection_status": "confirmed",
+    "selection_recorded_date": "2026-12-29",
+    "confirmation_note": "Confirmed selected for Round 2 by team (no personal email addresses or credentials stored in Git).",
+    "unstop_cutoff_ist": "2026-12-31T23:59:00+05:30",
+    "internal_submission_target_ist": "2026-12-31T21:00:00+05:30",
+    "unstop_submission_receipt": null,
+    "unstop_submitted_at_ist": null
+  },
+  "machine_constraints": {
+    "recorded_date": "2026-12-29",
+    "os": "Windows 11 AMD64",
+    "cpu": "13th Gen Intel Core i7-13650HX",
+    "logical_cores": 20,
+    "ram_gb": 23.7,
+    "free_disk_gb_approx": 30,
+    "python_default": "3.15.3",
+    "python_alternates": [
+      "3.12.10",
+      "3.11.18",
+      "3.11.15"
+    ],
+    "node_version": "v26.1.0",
+    "npm_version": "11.13.0",
+    "git_version": "2.45.1",
+    "third_party_gis_packages_in_default_python": false,
+    "operational_constraints": [
+      "Default Python 3.15.3 currently runs stdlib-only (nirbadh/ passes 24/24 tests in ~0.02s). Compiled GIS wheels (osmium, shapely, pyproj, geopandas) are not installed in Python 3.15.3 and may lack 3.15 prebuilt wheels; P2-T1 should use stdlib parsers or an isolated gitignored .venv on Python 3.12.10.",
+      "Keep unmodified public downloads (~216 MB OSM PBF + ~17.69 MB GTFS zip / ~157.67 MB unzipped) in gitignored data/raw/ and generated study outputs in gitignored data/derived/.",
+      "~30 GB free disk is sufficient for raw extracts, derived corridor outputs and 3-5 minute demo recordings, but avoid duplicating full-India extracts.",
+      "Target demo viewport is 1280x720 with local GeoJSON offline fallback so remote map tile outages do not break the presentation."
+    ]
+  },
+  "mumbai_intake_scope": {
+    "city": "Mumbai",
+    "corridor": "Dadar–Parel–Matunga corridor",
+    "primary_route_lead": "BEST 212 direction 1 (Bhave Chowk -> Tata Hospital)",
+    "timezone": "Asia/Kolkata",
+    "service_window": "2026-12-29T08:00/2026-12-29T10:00",
+    "service_window_day": "Tuesday",
+    "weight_basis": "equal_locations",
+    "default_walk_speed_m_per_min": 80.0,
+    "provisional_attachment_radius_m": 150.0,
+    "metric_projection_epsg": "EPSG:32643",
+    "sources": [
+      {
+        "id": "mumbai-gtfs-mdb-3138",
+        "layer": "transit",
+        "source_status": "public",
+        "geometry_status": "derived_schematic",
+        "provider": "Mobility Database / BLRTransit (mumbai-gtfs)",
+        "snapshot_id": "mdb-3138-202612250028",
+        "file": "mdb-3138-202612250028.zip",
+        "local_raw_path_gitignored": "data/raw/mdb-3138-202612250028/mdb-3138-202612250028.zip",
+        "catalogue_url": "https://mobilitydatabase.org/feeds/gtfs/mdb-3138",
+        "producer_url": "https://github.com/croyla/mumbai-gtfs",
+        "validation_report_url": "https://files.mobilitydatabase.org/mdb-3138/mdb-3138-202612250028/report_9.0.1.html",
+        "expected_size_mb_zip": 17.69,
+        "expected_size_mb_unzipped": 157.67,
+        "scheduled_date_range": "2026-12-20/2027-06-18",
+        "shapes_txt_present": false,
+        "canonical_validator_version": "9.0.1",
+        "canonical_validator_summary": "0 errors, 2849 warnings (1524 duplicate-trip, 285 fast consecutive-stop), 19392 info notices (11384 same-time sequence)",
+        "retrieval_status": "retrieved_and_verified",
+        "retrieved_at_utc": "2026-12-29T12:48:02.882787+00:00",
+        "checksum_sha256": "4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5",
+        "licence_and_terms": "MIT-0 license verified from croyla/mumbai-gtfs repository; raw zip stays in gitignored data/raw/.",
+        "intake_rules": [
+          "Filter by BEST agency first (feed mixes 5 agencies).",
+          "Filter active service_id strictly for Tuesday 2026-12-29 using calendar.txt + calendar_dates.txt.",
+          "Sort stop_times.txt by integer stop_sequence and inspect duplicate departures + fast consecutive stops before computing half-headway waits.",
+          "Because shapes.txt is omitted (0 shapes), tag transit geometry as derived_schematic and do NOT bind bus edges to closed streets via straight-line proximity."
+        ],
+        "checksum_md5": "c533cdabad14445f01ef161a122c6b3c",
+        "actual_size_bytes": 18548845,
+        "url": "https://files.mobilitydatabase.org/mdb-3138/mdb-3138-202612250028/mdb-3138-202612250028.zip"
+      },
+      {
+        "id": "osm-western-zone-261228",
+        "layer": "streets_and_facilities",
+        "source_status": "public",
+        "geometry_status": "public",
+        "provider": "OpenStreetMap via Geofabrik",
+        "snapshot_id": "western-zone-261228",
+        "file": "western-zone-261228.osm.pbf",
+        "local_raw_path_gitignored": "data/raw/geofabrik/western-zone-261228.osm.pbf",
+        "download_index_url": "https://download.geofabrik.de/asia/india/western-zone/",
+        "polygon_url": "https://download.geofabrik.de/asia/india/western-zone/western-zone.poly",
+        "expected_size_mb": 216.0,
+        "extract_date": "2026-12-28",
+        "retrieval_status": "retrieved_and_verified",
+        "retrieved_at_utc": "2026-12-29T12:49:13.818793+00:00",
+        "checksum_sha256": "f3106d6a0d4857bd3b7b8b740a0b4287630713a770abd7eb11f1a8487d9d289d",
+        "licence": "ODbL 1.0",
+        "attribution_required": "© OpenStreetMap contributors (ODbL) — https://www.openstreetmap.org/copyright",
+        "licence_and_terms": "ODbL 1.0 verified (© OpenStreetMap contributors); MD5 matches Geofabrik official .md5. Derived outputs stay in gitignored data/derived/.",
+        "candidate_spot_checks": [
+          {
+            "category": "hospital",
+            "name": "Tata Memorial Hospital",
+            "osm_ref": "node/7052388277",
+            "check": "Verify entrance node access separately from namesake bus stop; inspect nearby hospitals in wider corridor."
+          },
+          {
+            "category": "school",
+            "name": "IES Orion",
+            "osm_ref": "way/685548846",
+            "check": "Verify public access and school category mapping; never infer emergency-shelter status."
+          },
+          {
+            "category": "market",
+            "name": "Mahatma Gandhi Market",
+            "osm_ref": "way/357082983",
+            "check": "Verify entrance node and market category mapping."
+          },
+          {
+            "category": "transit_stop",
+            "name": "Khodadad Circle platforms (separated)",
+            "osm_ref": "node/9788462283 and node/9739425785",
+            "check": "Keep both platforms as distinct nodes (~515 m straight-line apart) with independent legal walking attachments; never merge by stop name."
+          }
+        ],
+        "checksum_md5": "f5f8311b6d5d9dac47154944e20a6179",
+        "actual_size_bytes": 226027011,
+        "url": "https://download.geofabrik.de/asia/india/western-zone/western-zone-261228.osm.pbf"
+      }
+    ],
+    "team_authored_layers": [
+      {
+        "layer": "origins",
+        "source_status": "derived",
+        "policy": "At least 3 reviewed origin anchors across 2+ named areas with legal street attachment (<=150 m reviewed against barriers/railways) and population: null (equal_locations)."
+      },
+      {
+        "layer": "failures",
+        "source_status": "synthetic",
+        "policy": "Predeclare STREET, TRANSIT and BOTH cases before scoring; label every closure synthetic with stable ID, target, direction/mode and reversibility flag."
+      },
+      {
+        "layer": "actions",
+        "source_status": "synthetic",
+        "policy": "Shortlist up to 6 reviewed 1-slot actions clearing active non-persistent causes; document full asset-to-edge crosswalk and exclusions in P3-T2."
+      }
+    ]
+  },
+  "p2_t1_status": "complete_draft_for_p2_t2_review",
+  "p2_t1_updated_at_utc": "2026-12-29T13:05:11.912806+00:00"
+}
