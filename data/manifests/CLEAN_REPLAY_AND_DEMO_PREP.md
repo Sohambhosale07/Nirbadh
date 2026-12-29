@@ -1,7 +1,9 @@
 # Clean-Install Reproducibility Guide & Sachin's Demo Narration (`P5-T1` / `P5-T3` Prep)
 
-**Owner:** Sachin | **Replay branch:** `sachin/final-validation` (merged PR #17 at `8c58750`) | **Tested code base:** `08bdde2` (PR #16)
+**Owner:** Sachin | **Historical replay branch:** `sachin/final-validation` (merged PR #17 at `8c58750`) | **Tested code base:** `08bdde2` (PR #16)
 **Study:** `mumbai-dadar-best212`, `v1`, canonical JSON SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972` (locked under Decision **D2** with Srushti)
+
+**Dashboard update, 30 December 2026.** Use the [current checks and known issues](DASHBOARD_VALIDATION.md) for the redesign in PR #19. The PR #16 build result below only applies to the earlier dashboard.
 
 ## PR 16 replay
 
@@ -39,8 +41,12 @@ Verified local environment on Windows 11 AMD64:
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
+npm.cmd --prefix frontend ci
+if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Stop before launching an older build." }
+npm.cmd --prefix frontend run typecheck
+if ($LASTEXITCODE -ne 0) { throw "Frontend type check failed." }
+npm.cmd --prefix frontend run build
+if ($LASTEXITCODE -ne 0) { throw "Frontend build failed." }
 # Maintainer source rebuild only (not required for a standalone supplied study bundle):
 .\.venv\Scripts\python.exe -m pip install -r scripts/requirements-intake.txt
 ```
@@ -98,13 +104,12 @@ Verifies canonical JSON SHA-256 against `data/manifests/mumbai_action_register.j
 .\.venv\Scripts\python.exe scripts/check_clean_replay.py
 .\.venv\Scripts\python.exe scripts/check_clean_replay.py --full-repo
 
-# Live HTTP GET /study reconciliation (after saving UTF-8 response from http://127.0.0.1:8000/study)
-.\.venv\Scripts\python.exe scripts/check_v1_reconciliation.py --study-response data/derived/mumbai/study-response.json
+# For live reconciliation, use a fresh response from the current server in section 8.
 ```
 
 ### 6. Offline Launch Considerations
 
-- Once dependencies are installed, `frontend/` is built (`npm --prefix frontend run build`), and the frozen study is present locally, the single-process server (`python -m backend --study <path> --frontend-dist frontend/dist --host 127.0.0.1 --port 8000`) serves both the API and built UI locally with remote tiles defaulting to `Off (Local)`.
+- Once dependencies are installed, `frontend/` is built (`npm --prefix frontend run build`), and the frozen study is present locally, the single-process server (`python -m backend --study <path> --frontend-dist frontend/dist --host 127.0.0.1 --port 8000`) serves both the API and built UI locally with online map tiles off by default.
 - Soham records V6 and V8 in SOHAM.md at PR #14. Om owns the V7 walkthrough.
 
 ### 7. Common Windows Troubleshooting
@@ -122,28 +127,45 @@ Verifies canonical JSON SHA-256 against `data/manifests/mumbai_action_register.j
 
 ### 8. Compare the supplied file with the server
 
-The `--study-response` option for `check_clean_replay.py` requires this validation branch or a later revision containing it. After launch, run these commands from the repository root in a second PowerShell window. Save the response outside Git. This comparison needs neither public archives nor the generated OSM cache. It validates the response against the frozen file, including map features, case identifiers, compatibility fields and service directions. The independent source audit still requires the archives.
+Run from the repository root in a second PowerShell window while the **newly built** frontend and Mumbai API share port 8000. Check the exit code at each step. A saved response can predate a contract change even when the study digest is unchanged. Capture a new file outside Git.
 
 ```powershell
-$response = Join-Path $env:TEMP "nirbadh-study-response.json"
+$response = Join-Path $env:TEMP ("nirbadh-study-" + [guid]::NewGuid().ToString() + ".json")
 Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/study -OutFile $response -ErrorAction Stop
 .\.venv\Scripts\python.exe -S scripts/check_clean_replay.py --full-repo --mumbai-study data/derived/mumbai/study.json --study-response $response
-.\.venv\Scripts\python.exe -m tests.demo_evidence
+if ($LASTEXITCODE -ne 0) { throw "Study or replay check failed." }
+.\.venv\Scripts\python.exe -m scripts.check_dashboard
+if ($LASTEXITCODE -ne 0) { throw "Dashboard checks failed. Hold recording." }
 ```
+
+The dashboard command includes the live recording test from `tests.demo_evidence`. On a maintainer rebuild with both source archives, also run `python scripts/check_v1_reconciliation.py --study-response $response` in the activated environment. When diagnosing only the API, `--api-only` skips both frontend checks. It cannot clear the recording hold.
 
 ## Part 2 — Sachin's Round 2 Demo Narration (`VALIDATION_AND_DEMO.md` §4)
 
-> **Timing note:** Target ~140–150 words per minute. Each cue below is ~70–75 words (~28–30 seconds spoken) and uses only verified `v1` facts. If the frozen revision changes before recording (`P5-T3`), update spoken numbers from Srushti's signed `P5-T2` evidence sheet.
+**Rehearsal plan for the redesigned dashboard.** These are target times. Rehearse twice with the final build and capture the actual timings. Before recording, replace the revision cue with the tested Git SHA and confirm the V1 run ID `run-28741f46665a6afb`. Keep online tiles off and both map credits visible.
 
-### Opening (`0:00–0:30` · ~78 words · ~30 s)
+### Opening (0:00–0:30, Sachin)
 
-> "When a street closure and a bus suspension hit Mumbai together, planners rarely have resources to reopen everything at once. In the Dadar–Parel–Matunga corridor (`[72.833, 18.995, 72.861, 19.033]`), Nirbadh tests which single reopening slot goes first. It uses public OpenStreetMap streets (ODbL) and BEST schedules from Mumbai GTFS `mdb-3138` (MIT-0) for Tuesday, 29 December 2026, 8 to 10 AM IST — covering eight equal-weight locations and six reviewed hospitals, five markets, and eight schools (all routing proxies). Every closure is synthetic."
+> “If Mumbai can reopen just one link, which one should it choose? We’ll test a synthetic disruption in the Dadar–Parel–Matunga corridor. Nirbadh combines OpenStreetMap walking routes with BEST schedules for Tuesday, 29 December, from eight to ten in the morning. We compare eight equally weighted starting points and nineteen destinations, including six hospitals, five markets and eight schools. Each destination is a routing proxy.”
 
-### Closing (`3:30–4:00` · ~76 words · ~30 s)
+Show the study extent and credit BLRTransit Mumbai GTFS `mdb-3138`. The study bounds are `[72.833, 18.995, 72.861, 19.033]`. The time window is in IST.
 
-> *[Click Reset.]* "Reopening the Sewree connector restored access to each service category for all eight locations. Tata Memorial was still unreachable. These locations have equal weight, so we cannot infer how many people were affected. The bus links are schematic and physical entrances have not been verified. We tested Mumbai v1 on revision 08bdde2. The README explains how to rebuild the study and run it locally after setup."
+### Operator cues (0:30–3:30)
 
-Use the actual tested revision if the recording candidate changes.
+| Target | Speaker | Action and point to make |
+|---|---|---|
+| 0:30–1:00 | Om | **Reset**. Keep **Street + bus disruption** and **Before disruption**. In **Trip Explorer**, show Dadar East / Khodadad Circle → Tata Memorial. Expand the 17.9 min trip. BEST 67 accounts for 5.0 min of riding, with 1.9 min walking and 11.0 min waiting. |
+| 1:00–1:45 | Om | Choose **1 reopening**, then **Run analysis**. Wait for the settings warning to clear. The dashboard opens **After recovery**. Switch to **During disruption**. Name the Sewree connector, Tata approach, Tilak walking links and BEST 212 direction 1. Tata shows **No path**, with Wadia available in 18.3 min. One origin is isolated. |
+| 1:45–2:35 | Srushti | Compare **No action**, **Usage-first** and **Recommended**. Each selection shows the resulting recovery. Tata wins by four baseline uses and restores this named trip, leaving Sewree isolated. Use **Why?** to show the 0% versus 100% critical gain retained. Sewree earns 5 critical and 3 essential-service points. Tata falls below the automatic safeguard. |
+| 2:35–3:30 | Soham | Keep **Recommended**. Tata still shows **No path**. Pin Sewree Naka / Parel Village → Nowrosjee Wadia Maternity Hospital. Show 13.0 min, no path, 13.0 min. In **Detailed comparison**, read 7/8 → 8/8 connected (+12.5 percentage points), one isolated → zero, 21/24 → 24/24 pairs and 75% → 100% directed connectivity (+25 points). The same 21 pairs average 13.2 minutes both during disruption and after recovery. Show the 3.26 m connector warning. |
+
+**Shortcut for a separate quick tour.** After **Reset**, **Try the one-slot demo** immediately pins Sewree → Wadia. Use the manual route above to keep Dadar East → Tata visible through the decision. Stop if the stale build or conflicting Tilak wording described in the [dashboard review](DASHBOARD_VALIDATION.md) appears in the recording.
+
+### Closing (3:30–4:00, Sachin)
+
+Close the comparison and click **Reset**.
+
+> “Restoring one short connector brought all three service categories back within reach of Sewree. Tata Memorial was still unreachable from every starting point. The disruption affected one model anchor, so it tells us nothing about how many residents lost access. Bus links are schematic and entrances are unverified. We tested Mumbai v1 at [verified revision]. The README shows how to run it offline after setup.”
 
 ### Verified `v1` Demo Anchor Numbers (`SRUSHTI.md`, PR #10/#12)
 
