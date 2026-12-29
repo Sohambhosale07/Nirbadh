@@ -15,10 +15,9 @@
 
 ## Parallel Readiness Summary
 
-- **Already DONE on `origin/main` (`c0a7658`):** `P0-T2`, `P1-T2`, `P3-T1` — 24 passing unit tests + replay script!
-- **Can Prepare RIGHT NOW (Independent):** Review Mumbai `BEST 212` validation checklist in [TRANSPORT_NETWORK.md](TRANSPORT_NETWORK.md) and draft test assertions for separated platforms, shape-free independent transit cancellation and zero-effect cases.
-- **Blocked Until Upstream Task Completes:**
-  - `P2-T2` waits on `P2-T1` (Sachin's Mumbai study bundle)
+- **Merged:** `P0-T2`, `P1-T2`, `P3-T1` at `c0a7658`. Sachin’s `P2-T1` intake merged at `cdd20ba`.
+- **Validated locally:** `P2-T2` on the regenerated Mumbai v1 corridor. See the handoff below for Sachin’s `P3-T2` review.
+- **Pending dependencies:**
   - `P3-T3` waits on `P3-T2` (Sachin's frozen Mumbai action shortlist)
   - `P4-T2` waits on `P3-T3`
   - `P5-T2` waits on `P4-T2`, `P4-T3` (Soham's frozen candidate revision & timings)
@@ -31,11 +30,47 @@
 |---|---|---|---|---|---|---|---|
 | Phase 0 · Kickoff | `P0-T2` | Independently derive hand-case travel table, V1.0 scores, Experiment 19 exceptions & null/gap rules. | Independent | — | `P1-T2` | **Done** | Matches `VALIDATION_AND_DEMO.md` §1 (`R=7`, `G=0.075`, `R+U=10`, Exp 19 rows 2/3/7). |
 | Phase 1 · Hand Case | `P1-T2` | Implement `nirbadh/routing.py`, `nirbadh/impact.py`, `tests/hand_case.py` and unit tests. | Dependent | `P0-T2` | `P1-T3`, `P2-T2`, `P3-T1` | **Done** | Merged on `origin/main` (`c0a7658`); routing & impact tests pass. |
-| Phase 2 · Mumbai | `P2-T2` | Validate and run Mumbai graph in `nirbadh/`: walking, boarding waits, transfers, mask union, dependency rules, baseline gaps, isolation flags & surviving detour. | Dependent | `P1-T2`, `P2-T1` | `P3-T2` | Pending | No illegal shortcut or duplicate wait; lost destination vs category survival distinguished; zero-effect cases kept. |
+| Phase 2 · Mumbai | `P2-T2` | Validate and run Mumbai graph in `nirbadh/`: walking, boarding waits, transfers, mask union, dependency rules, baseline gaps, isolation flags & surviving detour. | Dependent | `P1-T2`, `P2-T1` | `P3-T2` | **Done locally** | No illegal shortcut or duplicate wait; lost destination vs category survival distinguished; zero-effect cases kept. |
 | Phase 3 · Recovery | `P3-T1` | Implement Standard V1.0 recovery, 70%/60% safeguard, usage-first, single-asset criticality, `for_budget`, `effects` & Exp 19 tests (`nirbadh/recovery.py`, `tests/test_recovery.py`, `tests/replay.py`). | Dependent | `P1-T2` | `P3-T3` | **Done** | Merged on `origin/main` (`c0a7658`); 24 unit tests + 80 replay comparisons pass. |
 | Phase 3 · Recovery | `P3-T3` | Run Mumbai single-asset criticality, V1.0 comparison (`0/1` slot core; `2` slots if supported), safeguard statuses, usage-first & residual losses. | Dependent | `P3-T1`, `P3-T2` | `P3-T4`, `P4-T2` | Pending | Deterministic ranking matches independent hand check; ties and zero-gain results reported honestly. |
 | Phase 4 · Verify | `P4-T2` | Complete `V2–V5`: verify Mumbai trace independently, thresholds, zero CAS, Exp 19, complementary pair, overlapping causes, ties & evaluation counts. | Dependent | `P3-T3` | `P5-T2` | Pending | Unrounded times match within `0.01 min`; no worsening on pure reopening; discrepancies documented. |
 | Phase 5 · Package | `P5-T2` | Sign off final run evidence sheet (raw numerators/denominators, matched means, retention, residuals, limitations & optional sensitivity check). | Dependent | `P4-T2`, `P4-T3` | `P5-T3` | Pending | Revision-matched cue numbers delivered to Om; zero unsupported claims remain. |
+
+---
+
+## P2-T2 · Mumbai routing handoff
+
+**Done locally on `srushti/mumbai-routing-checks` from `origin/main` `cdd20ba`.** Sachin can use these checks for the P3-T2 review. The shortlist remains draft. This work covers routing and disruption only.
+
+**Inputs and reproduction.** The [intake report](data/manifests/MUMBAI_INTAKE_REPORT.md), [draft cases](data/manifests/mumbai_cases_draft.json) and [directed crosswalk](data/manifests/mumbai_asset_crosswalk_draft.json) describe `mumbai-dadar-best212` v1, 29 December 2026, 08:00–10:00 IST. The public sources are © OpenStreetMap contributors via Geofabrik (ODbL) and BLRTransit Mumbai GTFS (mdb-3138, MIT-0). Locations and routing geometry are derived. All disruptions are synthetic. Counts represent equal-weight anchors, never population.
+
+- Both archives passed the intake script’s size, MD5 and SHA-256 checks. Rebuilt the ignored study with Python 3.14.7 and osmium 4.4.0 from the intake requirements. The builder’s tracked register outputs went to temporary copies. Local study SHA-256 was `7620d370f40320c6bf9ba5ffd9b33dec679ef3a84a8280c87faa8c7d2eaa813c`.
+- From the repository root, run `python -m unittest discover -v`. The full run passed 34 tests including 10 Mumbai checks. The [Mumbai tests](tests/test_mumbai.py) load the study with Sachin’s Contract A validator, then use [the corridor checks](nirbadh/mumbai.py) and the existing routing engine. Without the ignored study, only the Mumbai class skips. Invalid or mismatched studies fail. For this Windows checkout, the physical package directory is capitalized, so the test shell used `$env:PYTHONCASEOK = '1'`. Git tracks the lowercase package.
+- Observed 2,592 nodes, 6,775 directed edges, 57 distinct stops, eight origins and 19 facilities. All 6,502 walks matched geometry at 80 m/min within 0.0001 min, including the builder’s minimums of 0.01 min for streets and 0.05 min for attachments. Each attachment uses a single street node within 150 m. The source excludes 332 disconnected street nodes. The gap check applies to the included inventory.
+- A separate read of active GTFS stop times reproduced all six pattern medians. Direction 1 / 0 boarding waits in minutes are 13.5 / 13.5 for 212, 11 / 11 for 67 and 11.25 / 10.5 for C-40. All 93 boardings, 93 exits and 87 rides follow ordered occurrences. The repeated `BEST_IutxRJSc` on 212 remains two occurrences. A controlled transfer using actual 67 and 212 edges required walking between distinct platforms and both waits. This test does not assert a passenger would choose that transfer.
+- The feed lacks shapes. All 273 transit edges are schematic with empty dependencies. Direction 1 suspension masks 47 edges. The street case masks six Tilak edges and two edges each at Tata and Sewree. The combined mask is the union of all 57, unchanged by repeated or reordered causes. No inferred road-to-bus closure was added.
+
+### Observed access against the intact graph
+
+Each row uses the same eight origins, 19 named sites and three essential categories. Delays compare nearest-category minutes. The separate named-site column preserves substitutes and detours.
+
+| Case | Connected | Directed connections | Reachable categories | Reachable named trips | Category losses / delays | Slower named trips |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 8/8 | 56/56 | 24/24 | 152/152 | 0 / 0 | 0 |
+| Tilak alone | 8/8 | 56/56 | 24/24 | 152/152 | 0 / 2 | 11 |
+| TRANSIT (212 direction 1) | 8/8 | 56/56 | 24/24 | 152/152 | 0 / 0 | 4 |
+| STREET | 7/8 | 42/56 | 21/24 | 126/152 | 3 / 6 | 11 |
+| BOTH | 7/8 | 42/56 | 21/24 | 126/152 | 3 / 6 | 14 |
+
+No baseline site or category gaps were observed. In STREET and BOTH, only `Z_SEWREE` meets complete, critical and medical isolation. Its anchor loses all 19 sites. The other seven each lose Tata, the only globally unreachable site. All reconstructed trips were checked for continuity, closure masks, boarding order and elapsed time.
+
+### Evidence and adjustments for Sachin before P3-T2
+
+1. **Keep the two access cuts explicit.** Dadar East → Tata takes 17.9038 min in baseline, including 1.9038 walking, one 11-minute wait on `BEST_67_DIR1` and six rides totaling 5 minutes. In BOTH the approach is blocked. Wadia remains reachable in 18.2918 min and becomes the nearest hospital. Dadar West → IES Orion remains 11.3500 min. Describe Tata as an approach loss and Sewree as an anchor-access loss, not evidence of hospital shutdown or neighbourhood-wide real isolation.
+2. **Retain the bridge detour.** Tilak alone removes no category. Dadar East → `F_M_CSM` reroutes from 20.3114 to 20.6852 min, avoiding `w_01599` and `w_02112`. The nearest market switches to `F_M_SEWRI`, so the category delay is only 0.0960 min. Parsi Colony → Purandare increases from 25.2403 to 25.5346 min.
+3. **Label the 212 result precisely.** There is zero loss or delay on nearest categories, yet four named trips slow down. Dadar West → Tata switches from 212 to C-40 (25.0862 → 25.6169 min). Dadar West → TB Hospital becomes a walk (29.7552 → 34.9278). Naigaon / Spring Mill → Sewri market (20.2554 → 20.7608) and → Baradevi school (26.5970 → 26.7057) also slow down. Keep this case and the independent suspension. No failure remapping was required.
+
+The counts agree with the intake observations at their stated scope. Sachin owns the P3-T2 freeze. Mumbai recovery decisions and integrated acceptance remain pending.
 
 ---
 
