@@ -1,6 +1,6 @@
 # Clean-Install Reproducibility Guide & Sachin's Demo Narration (`P5-T1` / `P5-T3` Prep)
 
-**Owner:** Sachin | **Replay branch:** `sachin/final-validation` | **Base:** `08bdde2` (PR #16)
+**Owner:** Sachin | **Replay branch:** `sachin/final-validation` (merged PR #17 at `8c58750`) | **Tested code base:** `08bdde2` (PR #16)
 **Study:** `mumbai-dadar-best212`, `v1`, canonical JSON SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972` (locked under Decision **D2** with Srushti)
 
 ## PR 16 replay
@@ -10,7 +10,7 @@
 | Check | Evidence |
 |---|---|
 | Starting point | Independent checkout from a local Git bundle of fetched `origin/main`. No copied environment, node_modules, dist, raw archives, study or OSM cache. This checks source reproducibility separately from signed-out GitHub access. |
-| Installation | Sachin ran the README setup in Windows PowerShell using a fresh Python 3.12 environment, the backend and intake requirements and npm ci. Package caches were allowed. pip check passed. Vite 5.4.21 built 40 modules in 2.44 seconds. npm reported two advisories (one moderate, one critical). Review with Om before release. |
+| Installation | Sachin ran the README setup in Windows PowerShell using a fresh Python 3.12 environment, the backend and intake requirements and npm ci. Package caches were allowed. pip check passed. Vite 5.4.21 built 40 modules in 2.44 seconds. npm reported two advisories (one moderate, one critical — both dev-only; `npm audit --omit=dev` reports zero runtime vulnerabilities). Review with Om before release. |
 | Data inputs | Downloaded GTFS (18,548,845 bytes) and the western OSM extract (226,027,011 bytes). Both passed the pinned size, MD5 and SHA-256 checks. Use the README source build. Avoid relying on the dated URLs permanently. Direct redistribution remains subject to D3 review. |
 | Mumbai rebuild | The rebuilt study, display GeoJSON and OSM corridor cache matched the previous files byte for byte. No tracked files changed in the clean copy. All 26 live reconciliation checks passed. The expanded validator in the working checkout also verified the saved response and scanned 88 files. |
 | Production dashboard | At 1280 x 720 with local layers, BOTH and one slot produced `run-28741f46665a6afb` in both the browser and the live demo test. The dashboard showed 24, 21 and 24 reachable category pairs out of 24, four closure badges, both credits and the Sewree scope warning. Reset returned to BOTH, zero slots and Baseline. |

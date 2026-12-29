@@ -147,7 +147,7 @@ def main() -> None:
     parser.add_argument(
         "--full-repo",
         action="store_true",
-        help="Expand email and local-path leak scan to backend/, frontend/src/, nirbadh/, tests/, README.md, data/studies/, and root Markdown docs (excludes .venv/, node_modules/, dist/, data/raw/, data/derived/, and AGENTS.md).",
+        help="Expand email and local-path leak scan to backend/, frontend/src/, frontend/index.html, frontend/package.json, frontend/package-lock.json, frontend/tsconfig.json, frontend/vite.config.ts, nirbadh/, tests/, README.md, data/studies/, and root Markdown docs (excludes .venv/, node_modules/, dist/, data/raw/, data/derived/, and AGENTS.md).",
     )
     args = parser.parse_args()
     if args.study_response and not args.mumbai_study:

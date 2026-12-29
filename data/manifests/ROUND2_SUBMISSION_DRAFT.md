@@ -33,7 +33,20 @@ NIRBADH helps a transport planner decide what to reopen first after a disruption
 - The live recording test from PR #15 passed on PR #16. For BOTH with one slot, the recommended action restored the single Sewree connector (8 points, CAS 5/5). The usage-first action restored the Tata approach (0.049 points, CAS 0/5). With Sewree restored, 24/24 category pairs were reachable but all eight locations still lacked a path to the named Tata site. Do not present this as restoration of all trips.
 - Displayed credits, proxy warnings, direction labels and scope notes are documented in the [V1 map review](MUMBAI_INTAKE_REPORT.md#final-map-check). The nearest-hospital results cover only six reviewed hospitals.
 - Scripts and engine checks passed in the validation workspace. Windows required a temporary-directory workaround for unit tests. The 55 project tests and 29 script tests exclude the separately executed live recording check.
-- The clean frontend installation reported one critical and one moderate npm advisory. Om should review the affected dependencies before public release. No dependency versions or frontend files were changed in this audit.
+- The clean frontend installation reported one critical (`vite`) and one moderate (`esbuild`, transitive via `vite`) npm advisory, both fixed by a major upgrade (`vite@8.4.6`). `npm --prefix frontend audit --omit=dev` reported **0 production runtime vulnerabilities**; the README serves the built `frontend/dist` through FastAPI rather than the Vite dev server. Om should still decide whether to upgrade or document the dev-only scope before public release. No dependency versions or frontend files were changed in this audit.
+
+### Pre-audit checks run on `main` (`8c58750`, PR #17 merged)
+
+- **Standard Windows rerun (no temp-dir workaround needed):** `55/55` root tests, `29/29` script tests, `tests.mumbai_replay`, hand & Mumbai `validate_study.py --self-test`, `25/25` local and `26/26` live `check_v1_reconciliation.py`, `88`-file `check_clean_replay.py --full-repo --mumbai-study --study-response`, `verify_mumbai_journeys.py` (`0.0000` / `0.0001 min`), `tests.demo_evidence` (`run-28741f46665a6afb`), and `pip check` all passed.
+- **Unauthenticated GitHub access check:** `https://github.com/Sohambhosale07/Nirbadh` returned **HTTP `404`** signed out — repository is **not** currently public or accessible without authentication.
+- **D4 Git-history & tracked-file pre-audit (read-only; no raw emails stored):**
+  - `44` fetched commits contain `4` unique author emails (`0` GitHub no-reply, `4` non-noreply personal emails).
+  - Initial commit `d987779` contains `18` files, including historical/reference files no longer on `main`: `Incursion2027_Track5_Survival_City.pdf`, `Nirbadh.pptx`, `Nirbadh_Submission_Answers.docx`, `RESEARCH_AND_MASTER_PLAN.md`, `SKYDIVE_HANDOFF.md`, `NIRBADH — Mumbai 3D Resilient Urban Mobility Digital Twin.html`, and `mumbai_mobility_ops_greater_mumbai_sc_1_resilience_simulator.html`.
+  - Current `HEAD` (`8c58750`) has **`0`** tracked sensitive/raw/generated files (`AGENTS.md`, `.env`, `.pbf`, `.zip`, `.tsbuildinfo`, `data/raw/`, `data/derived/`, `.local/`, `.venv/`) and **`0`** tracked text files matching email patterns.
+
+### Claims explicitly excluded until verified
+
+Do **not** claim in Unstop answers or narration: public/signed-out GitHub access, completed `V7` keyboard/grayscale sign-off, a final uploaded demo video, verified physical hospital/school/market entrances, real-world neighbourhood-wide isolation at Sewree, resident/population counts, real-time dispatch, or completed Unstop submission.
 
 ## 3. Package handoff
 
@@ -43,10 +56,24 @@ NIRBADH helps a transport planner decide what to reopen first after a disruption
 | Mumbai v1 and provenance | Passed | [Action register](mumbai_action_register.json), 26 HTTP checks, network and access reviews and [two journey traces](mumbai_journey_traces.json). |
 | P5-T1 | Passed on `08bdde2` | The [independent source rebuild](CLEAN_REPLAY_AND_DEMO_PREP.md#pr-16-replay) matched the frozen study. Recheck if the release candidate changes. |
 | D3 distribution | Source rebuild selected | Use the public inputs pinned in the README workflow. Do not distribute an additional bundle without team clearance. [Draft notice](NOTICE_PROPOSED.txt) remains a proposal. |
-| V2-V5 | Recording check repeated | [Srushti's evidence](../../SRUSHTI.md) references PR #14. The live assertions also passed at `08bdde2`. |
+| V2-V5 | Recording check repeated | [Srushti's evidence](../../SRUSHTI.md) references PR #14. The live assertions also passed at `08bdde2`. Re-confirm final commit ID once recording candidate locks. |
 | V6 and V8 | Prior measurements | [Soham's timing log](../../SOHAM.md) is from the earlier application. Do not attribute those numbers to a fresh PR #16 benchmark. |
-| V7 and V9 | Awaiting Om | Confirm the independent reading and accessibility checks. Supply the exact 3-5 minute final recording link matching the candidate. |
-| P5-T4 / D4 | Awaiting Soham and contributors | Confirm history and consent review, judge access, signed-out setup, second-device access and full playback. A local privacy scan cannot replace these checks. |
+| V7 and V9 | Awaiting Om | Confirm the independent reading and accessibility checks, review the dev-only `vite`/`esbuild` advisories, and supply the exact 3-5 minute final recording link matching the candidate. |
+| P5-T4 / D4 | Awaiting Soham and contributors | Repo currently returns HTTP `404` signed out; review `4` personal author emails + `18` files in `d987779` (or publish a clean authorized public snapshot), then verify signed-out setup, second-device access and full playback. |
 | P5-T5 | Awaiting final assets | Sachin must play the entire shared video, check legibility, audio, privacy, source credits and agreement with the live figures. Record the tested revision and links, then hand off to the authorized leader. |
+
+## 4. `P5-T5` Sign-Off Sheet (`VALIDATION_AND_DEMO.md` §5)
+
+Fill every `[PENDING]` cell **only** after independent confirmation on the final release commit.
+
+| Check Item | Required Evidence | Recorded Value / Status |
+|---|---|---|
+| Release Git commit | Frozen SHA matching demo video & README | `[PENDING — current main is 8c58750]` |
+| Working prototype | Live offline Mumbai run matching `V1–V9` | `V1` passed (`08bdde2`), `tests.demo_evidence` passed (`run-28741f46665a6afb`); `V7` & `V9` `[PENDING — Om]` |
+| Demo video (`P5-T3`) | 3:00–5:00 URL, audible, no personal data, played end-to-end by Sachin | `[PENDING — Om video URL]` |
+| GitHub source & `README.md` (`P4-T3` / `P5-T1`) | Clean-clone rebuild & launch without `data/raw/` or `data/derived/` | Passed on `08bdde2` (re-check if final release SHA differs) |
+| Privacy & repo access (`P5-T4` / D4) | History/consent review of `d987779` + 4 author emails, signed-out & second-device test | `[PENDING — repo HTTP 404 signed out; Soham + all contributors]` |
+| Frontend dependency review | `npm audit --omit=dev` = 0; dev-only `vite` critical / `esbuild` moderate | `[PENDING — Om decision: upgrade or document dev-only]` |
+| Unstop submission receipt | Authorized leader submits (target **9:00 PM IST**, cutoff **31 Dec 2026, 11:59 PM IST**) | `[PENDING — receipt ID & IST timestamp after submission]` |
 
 The leader submits through Unstop. Record the actual receipt and timestamp after confirmation. No submission or public access is claimed here.
