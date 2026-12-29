@@ -1,0 +1,108 @@
+"""Offline checks for replay safeguards and the data portion of GET /study."""
+import json
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import build_mumbai_study as build
+from scripts.build_hand_fixture import build_hand_study
+from scripts.check_clean_replay import check_mumbai_study
+from scripts.check_v1_reconciliation import digest, verify_study_response
+
+
+class ReplayTests(unittest.TestCase):
+    def test_reject_unfrozen_bundle_before_engine(self):
+        hand = build.REPO_ROOT / "data" / "fixtures" / "hand" / "study.json"
+        with self.assertRaisesRegex(ValueError, "canonical SHA-256"):
+            check_mumbai_study(hand)
+
+    def test_only_timings_may_differ(self):
+        draft = json.loads(build.CASES_DRAFT.read_bytes())
+        row = draft["smoke_results"]["BOTH"]
+        with patch.object(Path, "write_text", side_effect=AssertionError("wrote a register")):
+            row["compare_1slot_ms"] += 1
+            row["compare_2slot_ms"] += 1
+            build.check_register(build.CASES_DRAFT, draft)
+            row["lost_pairs"] += 1
+            with self.assertRaisesRegex(ValueError, "Rebuild differs"):
+                build.check_register(build.CASES_DRAFT, draft)
+
+    def test_invalid_cache_stops_before_output(self):
+        sources = {"transit": {}, "streets_and_facilities": {}}
+        with (patch.object(build, "verified_sources", return_value=sources),
+              patch.object(build, "OSM_CACHE") as cache,
+              patch.object(Path, "write_text", side_effect=AssertionError("wrote output"))):
+            cache.exists.return_value = True
+            cache.read_text.return_value = "{}"
+            with self.assertRaisesRegex(ValueError, "OSM cache differs"):
+                build.main()
+
+
+class StudyResponseTests(unittest.TestCase):
+    def setUp(self):
+        self.study = build_hand_study()
+        fields = ("manifest", "origins", "facilities", "cases", "actions", "failures", "absent", "features")
+        self.response = deepcopy({k: self.study[k] for k in fields})
+        for key in ("study_id", "revision"):
+            self.response[key] = self.study["manifest"][key]
+        self.response["gaps"] = []
+        self.response["study_sha256"] = digest(self.study)
+        self.response["proof_trips"] = []
+        self.response["criticality"] = [{"target": t, "label": t} for t in self.study["criticality_targets"]]
+        self.response["edge_feature_map"] = {e["id"]: e["feature_id"] for e in self.study["edges"]}
+
+    def test_reordered_rows_and_features_match(self):
+        self.response["origins"].reverse()
+        self.response["criticality"].reverse()
+        self.response["features"]["features"].reverse()
+        verify_study_response(self.study, self.response)
+
+    def test_wrong_study_or_incomplete_coverage(self):
+        for key in ("study_id", "revision", "study_sha256", "gaps", "absent", "proof_trips", "edge_feature_map"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                verify_study_response(self.study, {**self.response, key: None})
+        del self.response["manifest"]["attribution"]
+        with self.assertRaisesRegex(ValueError, "manifest.attribution"):
+            verify_study_response(self.study, self.response)
+
+    def test_changed_fields_or_duplicate_ids(self):
+        for table, field, changed in (
+            ("origins", "coords", [0, 0]), ("facilities", "available", 1),
+            ("cases", "failure_ids", []), ("actions", "clears", []),
+            ("failures", "target", "wrong-asset"),
+        ):
+            response = deepcopy(self.response)
+            response[table][0][field] = changed
+            with self.subTest(table=table), self.assertRaisesRegex(ValueError, field):
+                verify_study_response(self.study, response)
+        self.response["facilities"][1]["id"] = self.response["facilities"][0]["id"]
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            verify_study_response(self.study, self.response)
+
+    def test_missing_or_altered_map_features(self):
+        features = self.response["features"]["features"]
+        features[0]["geometry"] = None
+        with self.assertRaisesRegex(ValueError, "geometry"):
+            verify_study_response(self.study, self.response)
+        features.pop(0)
+        with self.assertRaisesRegex(ValueError, "number of features"):
+            verify_study_response(self.study, self.response)
+
+    def test_wrong_feature_link_even_when_all_features_are_present(self):
+        first, second = self.study["edges"][:2]
+        self.response["edge_feature_map"][first["id"]] = second["feature_id"]
+        with self.assertRaisesRegex(ValueError, "edge_feature_map"):
+            verify_study_response(self.study, self.response)
+
+    def test_labelled_targets_and_proof_trips_must_match(self):
+        rows = self.response["criticality"]
+        for invalid in (rows[:-1], [rows[0]] * len(rows), [{**rows[0], "label": " "}, *rows[1:]]):
+            with self.subTest(rows=invalid), self.assertRaisesRegex(ValueError, "criticality"):
+                verify_study_response(self.study, {**self.response, "criticality": invalid})
+        with self.assertRaisesRegex(ValueError, "proof_trips"):
+            verify_study_response(self.study, {**self.response, "proof_trips": [{"case_id": "BOTH"}]})
+
+
+if __name__ == "__main__":
+    unittest.main()
