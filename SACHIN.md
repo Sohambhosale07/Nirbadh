@@ -1,41 +1,57 @@
-# Sachin | Study data and team readiness
+# Sachin | Mumbai Study Data, Provenance & Round 2 Package
 
-**Proposed role for a future 24-hour sprint. All tasks pending.** Your decision is whether the study can support the story we tell about a neighbourhood. Protect the path from each map feature back to its source. Keep time for an independent review of the scenario.
+**Role:** Accountable for inputs, Mumbai geography, source permissions, study revision, public-data coverage, clean-copy reproduction and final Round 2 package audit.
 
-[Scope](RESEARCH_AND_MASTER_PLAN.md) · [Recovery V1.0](RECOVERY_V1.md) · [Transport choices](TRANSPORT_NETWORK.md) · [Contract A](ARCHITECTURE.md) · [Dependencies](MASTER_TASK_BOARD.md) · [V1–V3 and V9](VALIDATION_AND_DEMO.md) · [Team agreements](TEAM_RULES.md)
+> **Exclusive Ownership Lock:** Other members must **not** implement Sachin's tasks or edit Sachin's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
+> - **Assigned Task IDs (7):** `P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`, `P5-T5`
+> - **Owned Directories / Files:** `data/fixtures/hand/`, `data/manifests/`, `scripts/`, `SACHIN.md`
+> - **Feature Branch Pattern:** `sachin/<topic>`
+> - **Second Reviewer & Backup:** Soham (study loading & coordination backup); Srushti (asset mapping review)
+> - **Agent Git Rule:** Never commit or push automatically. Run `git commit` and `git push` **only** when Sachin explicitly says **`"commit and push"`** (only on Sachin's feature branch, never directly to `main`).
 
-## Deliverables and handoffs
+[Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture & Contract A](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Team Rules](TEAM_RULES.md) · [Mumbai Data](TRANSPORT_NETWORK.md) · [Validation](VALIDATION_AND_DEMO.md)
 
-| Task | Inputs needed | Work and deliverable | Who accepts it and how |
-|---|---|---|---|
-| **SA0 · H0–2** | SC-1 §04, actual files and event information if supplied | Inventory city, extent, layer sources, licenses or usage limits, units, dates, formats, identifiers, eligibility, scenario semantics and missing inputs. Identify evidence for hospital, market, school, represented population and any loss times. Confirm the machine and event constraints. Mark unknowns. | All review the source register with SO0. Srushti can distinguish a physical asset, an edge and a service. Om knows the coverage label. |
-| **SA1 · H2–6** | Agreed Contract A and the hand example | Supply the small labelled study first, with A/B/C origins, H/M/S facilities, G/R/U failures, surviving T, all directed links, equal location weights, vulnerability 1 and map references. In parallel, document how actual source columns map to the study. | SR1 checks the independent expected paths, SO1 reads all IDs, OM1 displays the same places. A conceptual diagram stays labelled synthetic. |
-| **SA2 · H6–10** | SA0, SA1 and the available network | Prepare one versioned study, local geometry, active service window, lawful walking attachments, supplied destination categories and failure crosswalk. Include omissions, pre-existing islands, an origin allocation table and coverage status for each service type. | SR2 traces a transfer and an outage, SO2 loads the revision, OM2 aligns the selected site and street. If data are unavailable, state exactly which city checks remain blocked. |
-| **SA3 · H10–14** | SA2 plus SR2's preliminary reachability | Hand off the first eligible action list early. Verify each target's full edge group, directions, affected modes, bus dependencies, removable causes and persistent restrictions. Freeze up to six actions before scoring. Select an impact trip and an independent surviving detour. | SR3 can explain why each reopening is permissible in the simulation. OM3 can highlight every target. Soham sees identical IDs in the comparison. |
-| **SA4 · H14–18** | Integrated study and SO4 case register | Complete V1. Compare supplied versus included counts and case IDs. Inspect one boundary bypass, disconnected baseline origin, facility entrance, stop transfer and level-separated crossing where present. Reconcile origin weights and verify the category status of each proof site. Record attribution and unresolved exclusions. | Srushti independently validates the proof trip. Soham records the accepted revision or marks it blocked. |
-| **SA5 · H18–21** | SA4 plus SR4 observed outcomes | Give Om exact names, map bounds, source-status wording, service period, assumptions and a truthful account of remaining losses. Verify the intended case after any revision change. | OM5 and SO5 can match the cues and replay record to the same inputs. |
-| **SA6 · H21–24** | Checked run, evidence sheet and agreed slot | Open the walkthrough, close with a limitation, coordinate two resets and collect the V9 verdict. Record any missing demonstrations. | All can distinguish a fixture, a rehearsal city and a common-data run. No publication follows automatically. |
+---
 
-## Evidence to hand over for Standard V1.0
+## Parallel Readiness Summary
 
-| Deliverable | Check with the recipient |
-|---|---|
-| SA2 origin register | Give SR2 and SO2 stable origin and zone IDs, accepted walk links, source, coverage and weight basis. Keep organizer origins fixed. For proxies on opposite sides of a barrier, check both routes. Reconcile any split populations to the original total. |
-| SA2 service register | Map each actual facility ID to a category and approved entrances. Show a second entrance separately from a second hospital. Never infer shelter status for a school. Mark missing evidence, site closure and a valid unreachable trip distinctly. |
-| SA3 action register | Provide SR3 and OM3 the action ID, label, effort, failure causes cleared, persistent constraints and all affected asset IDs. Keep a separate list of exclusions with reasons. |
-| SA4 evidence review | Confirm Om’s wording and Soham’s manifest match. If population is unreliable across origins, set P = 1 everywhere and use “equal locations”. Default V = 1. If hospital or market evidence is unresolved, mark full ranking unavailable. |
+- **Can Start RIGHT NOW (Independent):**
+  - `P0-T1` — Confirm leader's Unstop selection status + inventory Mumbai source terms/constraints.
+  - `P1-T1` — Publish Contract A hand-case `study.json` + GeoJSON in `data/fixtures/hand/` (unblocks Soham's JSON load and Mumbai column mapping).
+- **Blocked Until Upstream Task Completes:**
+  - `P2-T1` waits on `P0-T1`, `P1-T1`
+  - `P3-T2` waits on `P2-T2` (Srushti's Mumbai graph reachability check)
+  - `P4-T1` waits on `P3-T2`
+  - `P5-T1` waits on `P4-T1`, `P4-T3` (Soham's frozen revision & draft `README.md`)
+  - `P5-T5` waits on `P5-T4` (Soham's non-owner link verification)
 
-Standard needs no elapsed-time data. For a later sensitivity study, give Srushti separate timestamps or declared assumptions for critical, hospital and market loss. A timestamp on one failed bridge does not establish when access was lost if a detour still worked.
+---
 
-## Decisions you own
+## Phase-Wise Assigned Tasks
 
-- **Prefer organizer geography.** The city is unknown. If inputs are absent, identify a permitted local rehearsal extract with a supported transit service and real destinations if available. A Mumbai corridor is one option. No commitment to 24 wards, a particular projection, a feed or a historical flood.
-- **Keep access legal in the graph.** Distinguish walking access from vehicle access. Review every proof-trip connector against barriers and grade. Use metric distances for matching and longitude first for interchange. Record rejected attachments instead of silently choosing a faraway road.
-- **Keep the evidence separate.** A travel estimate derived from a headway, an assumed one-slot restoration, a manually mapped bus dependency and a supplied closure each need their own provenance. Do not infer a structural reopening from a flood intersection.
-- **Choose a stable study.** Send source counts, included counts, unresolved IDs and the revision together. Any correction to joins, origin sets, timing, geometry used by the analysis or outages reopens the affected V1–V6 checks. Do not swap data under the same identifier.
+| Phase | Task ID | Deliverable | Mode | Depends On | Blocks | Status | Acceptance Check |
+|---|---|---|---|---|---|---|---|
+| Phase 0 · Kickoff | `P0-T1` | Confirm leader's Round 2 selection email & Unstop team status; document machine constraints and Mumbai source/terms inventory. | Independent | — | `P2-T1` | Pending | Eligibility logged separately from build; `mdb-3138` & `western-zone-261228` intake scope recorded. |
+| Phase 1 · Hand Case | `P1-T1` | Publish Contract A hand-case fixture (`data/fixtures/hand/study.json` + GeoJSON) and column-mapping notes for Mumbai. | Independent | — | `P1-T3`, `P2-T1` | Pending | Contains `A/B/C`, `H/M/S`, `G/R/U`, `T`, WGS84 `[lon, lat]`, equal weights and `synthetic` labels; loads without ignored files. |
+| Phase 2 · Mumbai | `P2-T1` | Prepare versioned Mumbai corridor bundle (`scripts/`, `data/manifests/`): `BEST 212` dir 1 (`mdb-3138`), `western-zone-261228.osm.pbf`, Tue `08:00–10:00 IST`, separated Khodadad Circle / Tata / Pritam stops, `H/M/S` entrances, origins, barriers & wider bypass. | Dependent | `P0-T1`, `P1-T1` | `P2-T2`, `P2-T3` | Pending | Checksums, retrieval notes, source-vs-included counts, rejected attachments and `STREET`/`TRANSIT`/`BOTH` draft IDs delivered. |
+| Phase 3 · Recovery | `P3-T2` | Freeze Mumbai eligible action shortlist (up to 6 actions, 1 slot each), full asset-to-edge crosswalk, persistent causes, exclusions and proof/detour pair. | Dependent | `P2-T2` | `P3-T3`, `P4-T1` | Pending | Every target's edges, directions, modes and reversible causes documented before scoring; zero hidden exclusions. |
+| Phase 4 · Verify | `P4-T1` | Complete `V1`: reconcile source vs included counts, inspect boundary bypass, baseline island, facility entrance, Khodadad Circle transfer, attribution & exclusions. | Dependent | `P3-T2` | `P5-T1` | Pending | Every case ID has a mapped status or explicit blocker; credits match displayed layers. |
+| Phase 5 · Package | `P5-T1` | Clean-copy replay solely from Soham's `README.md`, verify provenance wording & draft project description/actual stack/features from checked evidence. | Dependent | `P4-T1`, `P4-T3` | `P5-T3` | Pending | Fresh clone reproduces case without ignored files; missing instructions logged and retested. |
+| Phase 5 · Package | `P5-T5` | Final Round 2 package audit (`VALIDATION_AND_DEMO.md` §6), confirm eligibility/access/limitations and hand off to team leader before 9:00 PM IST target. | Dependent | `P5-T4` | — | Pending | Submission receipt & timestamp recorded **only** after actual Unstop confirmation. |
 
-## If blocked
+---
 
-If the organizer format is late, continue the small study and crosswalk, then review Srushti's path arithmetic. If a supported real transit service is missing, say which segment is synthetic or absent. If one required case cannot be mapped, preserve it in the coverage register with the reason. Ask Soham to cover coordination while you resolve the data issue.
+## Domain Decisions & Evidence Checklists (Mumbai Only)
 
-**Finish line.** A reviewer can point to an affected site, identify the original asset closure, distinguish supplied and assumed inputs and explain exactly which locations the displayed denominator covers. Equal location counts do not establish resident counts.
+- **Source & corridor rules:** Pin exact URL, snapshot ID (`mdb-3138-202612250028` / `western-zone-261228.osm.pbf`), SHA-256 checksum, retrieval date, licence/terms and redistribution status in `data/manifests/`. Keep unmodified archives inside gitignored `data/raw/`.
+- **Platform & entrance separation:** Keep Tata Memorial Hospital entrance (`node 7052388277` check), Pritam Hotel stop and **both** Khodadad Circle platforms (`node 9788462283` and `node 9739425785`, ~515 m apart straight-line) as distinct nodes with independent legal walking attachments (provisional `150 m` search radius). Never merge stops by name.
+- **Shape-free GTFS discipline:** Because `mdb-3138` omits `shapes.txt`, do **not** attach a bus segment to a closed street via proximity. Keep transit geometry tagged `derived_schematic` and author a direct service suspension separately unless street alignment is independently verified.
+- **Weight & category honesty:** Default to `P = 1`, `V = 1` (`equal locations`). Never infer shelter status from a school or residents from building footprint area. If `hospital` or `market` inventory is unresolved, explicitly flag full V1.0 ranking unavailable.
+- **Evidence register handoffs:**
+  - `P2-T1` origin register: stable `origin_id`/`zone_id`, legal walk link, coverage status, `population: null` (`equal locations`).
+  - `P2-T1` service register: deduplicated entrances per facility ID, `available` status (`true`/`false`/`null`).
+  - `P3-T2` action register: `action_id`, label, effort (`1` slot), exact `clears`, persistent constraints, affected edges & explicit exclusion list.
+  - `P4-T1` wording check: confirm `Om`'s UI labels and `Soham`'s manifest match before `P5-T3` recording.
+- **If blocked:** Log the failed source/reason in `MASTER_TASK_BOARD.md`, never swap data under the same `revision`, and continue `P1-T1` / manifest documentation while coordinating with Soham.
+
+**Finish line:** Any reviewer can trace an affected Mumbai site back to its public source record, identify synthetic closures, verify credits and reproduce the exact revision without any ignored local file.

@@ -1,8 +1,8 @@
 # Nirbadh recovery strategy V1.0
 
-**Decision record · Adopted for the hackathon design on 25 December 2026.** Standard recovery is the default. The time-aware mode is an optional sensitivity exercise. This is a specification for scenario comparisons. No city result or operational authority is implied.
+**Decision record · Adopted for the hackathon design on 25 December 2026.** Standard recovery is the default and is **implemented and verified on synthetic fixtures** in [nirbadh/recovery.py](nirbadh/recovery.py) (`origin/main` `c0a7658`). The time-aware mode is an optional deferred sensitivity exercise. No Mumbai city result or operational authority is implied yet.
 
-[Project scope](RESEARCH_AND_MASTER_PLAN.md) · [Routing and interfaces](ARCHITECTURE.md) · [Worked checks](VALIDATION_AND_DEMO.md) · [Experiment record](Nirbadh_Recovery_Experiments_V1.docx) · [Network choices](TRANSPORT_NETWORK.md)
+[Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Worked Checks](VALIDATION_AND_DEMO.md) · [Experiment Record](Nirbadh_Recovery_Experiments_V1.docx) · [Mumbai Data](TRANSPORT_NETWORK.md)
 
 ## 1. What the planner sees
 

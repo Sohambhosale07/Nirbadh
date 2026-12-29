@@ -1,40 +1,57 @@
-# Soham | Local service, integration and reproducibility
+# Soham | Local Service, Integration & Reproducibility
 
-**Proposed role for a future 24-hour sprint. All tasks pending.** Your job is to get a calculated trip from a known study onto Om's map early and keep every subsequent number traceable to the selected case. You coordinate integration, timing and restart.
+**Role:** Accountable for Contract C (`backend/` FastAPI), run/request identity, end-to-end integration, memoization, timing/offline benchmarks (`V8`), clean-copy `README.md` and non-owner link verification.
 
-[Scope](RESEARCH_AND_MASTER_PLAN.md) · [Recovery V1.0](RECOVERY_V1.md) · [Transport choices](TRANSPORT_NETWORK.md) · [Contracts A/B/C](ARCHITECTURE.md) · [Dependencies](MASTER_TASK_BOARD.md) · [V4, V6 and V8](VALIDATION_AND_DEMO.md) · [Team agreements](TEAM_RULES.md)
+> **Exclusive Ownership Lock:** Other members must **not** implement Soham's tasks or edit Soham's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
+> - **Assigned Task IDs (6):** `P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`, `P4-T3`, `P5-T4`
+> - **Owned Directories / Files:** `backend/`, `README.md`, `SOHAM.md`
+> - **Feature Branch Pattern:** `soham/<topic>`
+> - **Second Reviewer & Backup:** Om (response usability); Sachin (clean-copy `README.md` replay)
+> - **Agent Git Rule:** Never commit or push automatically. Run `git commit` and `git push` **only** when Soham explicitly says **`"commit and push"`** (only on Soham's feature branch, never directly to `main`).
 
-## Deliverables and handoffs
+[Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture & Contract C](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Team Rules](TEAM_RULES.md) · [Validation (`V6`, `V8`)](VALIDATION_AND_DEMO.md)
 
-| Task | Inputs needed | Work and deliverable | Who accepts it and how |
-|---|---|---|---|
-| **SO0 · H0–2** | SA0 source inventory, SR0 hand expectations, OM0 interaction needs | Facilitate one short review. Record the study, comparison and trip operations, run and set IDs, mode, origin weight units, score statuses, nullable fields and errors. Agree the laptop and local stack. | Om can request a trip with ID names agreed by Sachin and Srushti. Everyone can distinguish a valid unreachable trip from a missing record. |
-| **SO1 · H2–6** | SO0 plus SA1 and SR1 for acceptance | Connect the actual small-study evaluator to the display. Return the map once, then B/D counts, failed assets and a trip. Capture a first end-to-end timing. | OM1 changes selection and reproduces the hand calculation. No mock can close the milestone. Pair with Om if the map and service disagree. |
-| **SO2 · H6–10** | SA2 study revision and SR2 results | Serve the accepted study and its provenance, static layers, warnings and case choices. Check target IDs, action bounds, category evidence, origin weights and study revision. Return informative errors and per-state reachability. | OM2 joins the exact origin, facility and closed asset. Sachin sees one issue row per blocked case. |
-| **SO3 · H10–14** | SO2, SR3 comparison and reviewed SA3 action definitions | Relay SR3’s score rows and roles unchanged. Scope every route to its run and selected set. Include action effects, exact metric inputs and coverage limitations. Keep separate requests independent, including a zero-slot comparison. | OM3 can change slots twice and inspect the same trip. Srushti can reconcile all raw counts and selected asset IDs. |
-| **SO4 · H14–18** | Integrated study and Om's full workflow | Maintain the common-case register. Check stale requests, budget changes, replay, no-path values, missing evidence and independent selections. Measure cold start, comparison and route display with Om following V8. | Share actual sample counts, misses, machine details, execution mode and bottleneck with all four. SA4 checks coverage and SR4 checks arithmetic. |
-| **SO5 · H18–21** | Accepted revision and SR5 evidence | Prepare local restart instructions, run record, offline repeat and optionally saved results from an actual run. Mark fixed playback separately. Hand Om the reset sequence and tested inputs. | OM5 starts without the network. Sachin can restart and identify the study version. Any performance misses remain visible. |
-| **SO6 · H21–24** | Final rehearsal case and checklist | Time two runs, verify identity and narrate the raw counts and restored connectivity. Exercise one planned failure response outside the timed pitch. | Sachin gets the timings and readiness status. Be ready to operate if Om is unavailable. |
+---
 
-## Recovery data that must survive the handoff
+## Parallel Readiness Summary
 
-1. **SO0 → SR0 and OM0.** Agree the V1.0 Standard default. A comparison binds a revision, scenario, failure level, budget, action inventory, weight profile and policy version. Only an explicit optional run can include clock assumptions. Keep policy mode distinct from live, cached or recorded execution.
-2. **SO2 → OM2.** Expose location versus population units, supported categories, source status and missing evidence. No full ranking for an unresolved hospital or market inventory. A valid impact view may still be possible.
-3. **SO3 → OM3.** Pass through every set’s ID, spend, CAS, ESC, Lifeline minutes, benefit, maximum CAS, retention, status, ties, beneficiary IDs and gaps. Identify raw winner, automatic recommendation, review option, usage-first and no action, even when roles coincide. Relay Srushti’s decision without a second calculation.
-4. **SO4 with SR4 and OM4.** Change 0 → 1 → 2 → 0 slots. Recheck no action, R, R + U, no action on the fixture. At zero maximum CAS send null retention with a reason. Reproduce [Experiment 19](Nirbadh_Recovery_Experiments_V1.docx) row 7 as a raw tie with A for review and B automatic. Reject stale alternatives and mismatched trip IDs.
+- **Can Start RIGHT NOW (Independent):**
+  - `P0-T3` — Finalize Contract C JSON schemas in [ARCHITECTURE.md](ARCHITECTURE.md) and scaffold `backend/` (FastAPI + Pydantic).
+  - Because Srushti's `nirbadh/` + `tests/hand_case.py` are **already merged on `origin/main` (`c0a7658`)**, Soham can immediately prototype the FastAPI wrapper against `tests/hand_case.py` while Sachin prepares `P1-T1`'s JSON fixture!
+- **Blocked Until Upstream Task Completes:**
+  - `P1-T3` (acceptance) waits on `P0-T3`, `P1-T1` (hand JSON), `P1-T2` *(already Done)*
+  - `P2-T3` waits on `P1-T3`, `P2-T1` (Mumbai bundle)
+  - `P3-T4` waits on `P2-T3`, `P3-T3` (can prototype relay against `P3-T1` hand case early)
+  - `P4-T3` waits on `P3-T5` (integrated UI for end-to-end `V6` & `V8` timings)
+  - `P5-T4` waits on `P5-T3` (final video link & frozen repo revision ready)
 
-## Interfaces you should challenge
+---
 
-| Question | Acceptance rule |
-|---|---|
-| Could a user see a previous route under a new case? | Every trip is scoped to its run, action set and request. Reject stale revisions. Om clears old itineraries and ignores out-of-order results. Never use a global “latest simulation”. |
-| Could missing data look like zero? | Preserve distinct statuses for valid no-path, field absent, no eligible cohort and invalid ID. Use null minutes with reasons, show missing counts and retain counts before rounding. |
-| Could an optimization alter the answer? | Compare B/D/recovered raw measures and ordered action IDs before and after any reuse. A result key includes the study revision, complete normalized scenario and policy inputs, plus set, origin and destination for trips. |
-| Could a repeated result be mistaken for a new calculation? | Expose computation, cache reuse or recorded playback. Separate evaluator time, transport and display time. Identify the actual source of each layer. |
-| Is a bigger backend useful now? | One local process and the three proposed operations are enough. No upload path, account service, hosted database, cloud deployment or report generator in the core. |
+## Phase-Wise Assigned Tasks
 
-## If blocked
+| Phase | Task ID | Deliverable | Mode | Depends On | Blocks | Status | Acceptance Check |
+|---|---|---|---|---|---|---|---|
+| Phase 0 · Kickoff | `P0-T3` | Freeze Contract C API spec (`GET /study`, `POST /compare`, `POST /route`), error codes, `run_id`/`request_id` isolation & `backend/` scaffold. | Independent | — | `P1-T3` | Pending | Exact JSON schemas published in `ARCHITECTURE.md`; Om & Srushti confirm field names. |
+| Phase 1 · Hand Case | `P1-T3` | Build local FastAPI service (`backend/`) wrapping `nirbadh/` for `GET /study`, `POST /compare` (B/D + 0/1 slot) and `POST /route` on the hand fixture *(can prototype early on `tests/hand_case.py`)*. | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | Pending | Returns real `A → M` (`7 → 13`), `C → H` (`11 → null`), `404`/`409`/`422` errors and first timing log. |
+| Phase 2 · Mumbai | `P2-T3` | Load versioned Mumbai study in `backend/`, enforce target/revision validation, expose provenance/warnings/gaps & structured errors. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | Pending | UI joins exact Mumbai IDs; missing `hospital`/`market` blocks ranking cleanly; stale revision returns `409`. |
+| Phase 3 · Recovery | `P3-T4` | Relay full Contract C comparison rows, roles, `steps`, `joint_restorations`, `unaddressed`, `excluded`, set-scoped `/route` & memoization *(can prototype early on `P3-T1` hand case)*. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | Pending | `0 → 1 → 2 → 0` swaps never leak stale routes; `execution_mode` exposed; zero duplicate scoring in `backend/`. |
+| Phase 4 · Verify | `P4-T3` | Complete `V6` & `V8`: stale/invalid/replay checks, cold start (`≤10 s`), Apply (`p95 ≤3 s`), route (`p95 ≤1 s`), offline start & draft setup `README.md`. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | Pending | 20-sample timings (median/p95/max + laptop specs) logged; `README.md` needs no ignored local files. |
+| Phase 5 · Package | `P5-T4` | Verify every external link (GitHub source, `README.md`, video URL, data instructions, optional live URL) in a non-owner session & finalize offline restart note. | Dependent | `P5-T3` | `P5-T5` | Pending | Non-owner session opens repo & plays full video cleanly; broken links fixed or omitted. |
 
-Coordinate the first failing boundary using a single input and the expected record. If the study is late, finish invalid-input checks and the real small-case integration. If latency misses, profile before choosing a cache. If the laptop cannot run the full comparison, pair with Srushti on a smaller candidate set and recheck. Use labelled playback only when a real result exists.
+---
 
-**Finish line.** A second person can restart locally, identify the exact study and run, reproduce its totals, see what failed on missing data and distinguish a live calculation from saved evidence.
+## Interface & Integration Rules to Enforce
+
+1. **Zero second scoring engine:** Relay `nirbadh/recovery.py` results directly. Serialize `(origin_id, category)` tuples into explicit `{ "origin_id", "category", ... }` JSON objects and keep `retention` as fraction `0.0–1.0` or `null` with `retention_null_reason`.
+2. **Strict scoping & stale protection:** Every `/route` pins `run_id`, `set_id`, `origin_id`, `facility_id` and echoes `request_id`. Never fall back to a global "last run". Return:
+   - `404` unknown ID / missing `run_id`
+   - `409` stale `revision` / mismatched `run_id`
+   - `422` invalid `slots` / mode / payload
+   - `503` unavailable or invalid study bundle
+3. **Never turn missing data into zero:** Preserve distinct statuses (`"reachable"`, `"no path"`, `"site closed"`, `"unknown"`), `null` minutes with `null_reason`, and unrounded values.
+4. **Honest caching & timing:** Key memoization on full normalized inputs (`study_id`, `revision`, `case_id`, `level`, `slots`, `policy_version`, `mode`, `weight_profile`, `clock_ref`, plus `set_id`/`origin_id`/`facility_id` for `/route`). Label `execution_mode` (`"live"` / `"cached"` / `"recorded_playback"`) and report `compute_ms` separately from browser render time.
+5. **Test `0 → 1 → 2 → 0` & Experiment 19:** Confirm `no action`, `R`, `R + U`, `no action` on the hand fixture, zero-max-CAS `null` retention, and Experiment 19 row 7 (`A` = `review`, `B` = `automatic`).
+6. **Keep backend lean:** Single local process, three routes, no database, login, uploader or cloud deployment required for Round 2.
+7. **If blocked:** Finish validation/error tests against `tests/hand_case.py` while Mumbai data is pending. If `p95` misses `V8` targets, profile first, reuse `Baseline` & static geometry, or fall back to single-slot / labelled verified playback.
+
+**Finish line:** A teammate starting from a fresh clone follows `README.md`, runs offline after setup, identifies the exact `study_id`/`revision`/`run_id`, reproduces the totals and sees clean errors on bad input.
