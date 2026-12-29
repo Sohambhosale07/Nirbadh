@@ -1,106 +1,95 @@
 # Nirbadh | Mumbai Transport Network & Data Intake
 
-**Round 2 city decision: Mumbai only (Dadar–Parel–Matunga corridor).** This replaces all earlier multi-city proposals. [Recovery V1.0](RECOVERY_V1.md) stays fixed. Community GTFS counts and OSM object links below are intake evidence — no Mumbai city routing run, field audit, licence clearance or benchmark is complete yet.
+**Round 2 city decision: Mumbai only (Dadar–Parel–Matunga corridor, `mumbai-dadar-best212`).** [Recovery V1.0](RECOVERY_V1.md) stays fixed.
+
+**Status at `origin/main` (`44142e6`, 29 Dec 2026):** Mumbai `v1` public intake (`P2-T1`), corridor routing validation (`P2-T2`, PR #5 `ae90cc7`), and the four-action `v1` freeze (`P3-T2`, PR #6 `44142e6`, `data/manifests/mumbai_action_register.json`, canonical study SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`) are complete. Optional `v2` evaluation (Decision **D2**) and tracked bundle redistribution clearance (Decision **D3**) remain open; physical street/gate field verification and final displayed credits remain open in `P4-T1`.
 
 [Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture & Contract A](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Sachin's Tasks](SACHIN.md) · [Validation](VALIDATION_AND_DEMO.md)
 
 ---
 
-## 1. Selected Public Sources (Mumbai)
+## 1. Pinned Public Sources (Mumbai)
 
 ### Transit — Mobility Database Mumbai GTFS (`mdb-3138`)
 
-| Field | Value |
+| Field | Verified Value (`44142e6`) |
 |---|---|
-| Snapshot | [Mumbai GTFS, 25 Dec 2026](https://files.mobilitydatabase.org/mdb-3138/mdb-3138-202612250028/report_9.0.1.html) · `mdb-3138-202612250028` |
-| Catalogue & producer | [Mobility Database `mdb-3138`](https://mobilitydatabase.org/feeds/gtfs/mdb-3138) · [mumbai-gtfs producer](https://github.com/croyla/mumbai-gtfs) · `gtfs_compat.zip` |
-| Scheduled date range | 20 Dec 2026 to 18 Jun 2027 |
-| Agencies & volume (whole feed) | 5 agencies (including **BEST** — filter by agency first); 1,402 routes / 9,482 stops / 93,072 trips; 17.69 MB zip / 157.67 MB unzipped |
-| Shapes (`shapes.txt`) | **0 shapes omitted.** Treat transit geometry as `derived_schematic` unless street alignment is separately verified. |
-| Canonical GTFS validator 9.0.1 | 0 errors, 2,849 warnings (1,524 duplicate-trip, 285 fast consecutive-stop), 19,392 info notices (11,384 same-time sequence) |
-| Target candidate window | **Tuesday, 29 December 2026, 08:00–10:00 IST** (`Asia/Kolkata`) |
-| Primary corridor lead | **`BEST 212` direction 1** — Bhave Chowk → Tata Hospital (verify exact active trip IDs, stop sequence, duplicate departures and alternative routes serving the same stops in `P2-T1`) |
+| Snapshot & archive | `mdb-3138-202612250028` · `mdb-3138-202612250028.zip` (`18,548,845` bytes) |
+| Integrity | MD5 `c533cdabad14445f01ef161a122c6b3c` · SHA-256 `4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5` |
+| Catalogue & producer | [Mobility Database `mdb-3138`](https://mobilitydatabase.org/feeds/gtfs/mdb-3138) · [mumbai-gtfs producer](https://github.com/croyla/mumbai-gtfs) · MIT-0 |
+| Service window | **Tuesday, 29 December 2026, 08:00–10:00 IST** (`Asia/Kolkata`) |
+| Shapes (`shapes.txt`) | **Absent (`0` shapes).** All 273 transit edges are tagged `derived_schematic` with `depends_on: []`. |
+| Included BEST services (both directions) | **`BEST 212`** (`dir 1`/`0`, 13.5 / 13.5 min half-headway wait), **`BEST 67`** (`dir 1`/`0`, 11.0 / 11.0 min), and **`BEST C-40`** (`dir 1`/`0`, 11.25 / 10.5 min) — 57 distinct stops attached; non-BEST `NMMT_4265` excluded by agency filter. |
 
-**Key Mumbai GTFS risks to check in `P2-T1`:**
-- **Shape-free feed:** Ordered stops support valid transit routing and an **independent service suspension** (`TRANSIT`). Do **not** bind a bus segment to a closed street solely from straight-line proximity; require separate street-alignment, direction and grade-separation evidence.
-- **Agency mixing & duplicate departures:** Filter to the active BEST calendar/service ID first. Deduplicate only after inspecting raw rows so repeated departures never artificially halve the estimated wait.
-- **Fast consecutive stops:** Inspect segment durations strictly within the selected corridor trips before accepting them.
+- **GTFS anomaly preserved:** Consecutive identical `stop_id` `BEST_IutxRJSc` (Ram Ganesh Gadkari Chowk) on `212-2` `dir=1` remains two ordered pattern occurrences (`pat_BEST_212_DIR1_01` and `pat_BEST_212_DIR1_02`).
+- **Shape-free rule:** Never infer road-to-bus dependency from straight-line proximity. Keep direction-specific `BEST_212_DIR1` suspension independent of street closures (OSM relation sensitivity checks in `MUMBAI_INTAKE_REPORT.md` §7 remain outside `v1` recovery).
 
 ### Street & Facility Layer — OpenStreetMap (Western Zone)
 
-- **Extract:** [Geofabrik Western Zone](https://download.geofabrik.de/asia/india/western-zone/) — `western-zone-261228.osm.pbf` (216 MB, dated 28 December 2026), covering the [Western Zone polygon](https://download.geofabrik.de/asia/india/western-zone/western-zone.poly).
-- **Attribution & terms:** Credit **© OpenStreetMap contributors** and link [ODbL copyright info](https://www.openstreetmap.org/copyright). Record exact redistribution status per derived layer in `data/manifests/` before making any repo/archive public.
-
-### Candidate OSM Spot Checks (Dadar, Matunga & Parel)
-
-Re-check current tags, pedestrian access, grade separation and real entrances against the pinned PBF extract during `P2-T1`:
-
-| Feature Type | Candidate OSM Object (via Mapcarta) | Check Required |
-|---|---|---|
-| Hospital | [Tata Memorial Hospital, node 7052388277](https://mapcarta.com/N7052388277) | Confirm category suitability, entrance access & alternative hospitals in wider corridor. |
-| School | [IES Orion, way 685548846](https://mapcarta.com/W685548846) | Confirm public access & category mapping. Never infer emergency-shelter status. |
-| Market | [Mahatma Gandhi Market, way 357082983](https://mapcarta.com/W357082983) | Confirm entrance node & category mapping. |
-| Transit stops | Two Khodadad Circle platforms: [node 9788462283](https://mapcarta.com/N9788462283) and [node 9739425785](https://mapcarta.com/N9739425785) *(plus Pritam Hotel & Bhave Chowk stops from GTFS)* | **Keep separated:** the two Khodadad Circle platforms are ~515 m apart straight-line. Attach each stop independently to legal walking paths — never merge by label. |
+- **Extract:** [Geofabrik Western Zone](https://download.geofabrik.de/asia/india/western-zone/) — `western-zone-261228.osm.pbf` (`226,027,011` bytes, dated 28 December 2026).
+- **Integrity:** MD5 `f5f8311b6d5d9dac47154944e20a6179` (matches official `.md5`) · SHA-256 `f3106d6a0d4857bd3b7b8b740a0b4287630713a770abd7eb11f1a8487d9d289d`.
+- **Attribution & licence:** **© OpenStreetMap contributors** ([ODbL 1.0](https://www.openstreetmap.org/copyright)).
+- **Extraction box & `v1` dimensions:** `[72.833, 18.995, 72.861, 19.033]` (render actual manifest bounds). Recorded `v1` graph: **2,592 nodes** (`2,415` contracted streets + `57` stops + `8` origins + `19` facilities + `93` bus-pattern nodes), **6,775 directed edges** (`6,502` walk edges + `273` transit edges), **6,673 GeoJSON features**, `332` disconnected street nodes excluded. Recount if `v2` is built.
 
 ---
 
-## 2. Six-Step Mumbai Intake Checklist (`P2-T1` / `V1`)
+## 2. Facility Selection, Proxy Disclosure & Verified Spot Checks
 
-1. **Pin inputs:** Record provider, exact URL, snapshot ID, SHA-256 checksum, retrieval timestamp, terms, attribution and redistribution status in `data/manifests/`. Keep raw archives outside Git (`data/raw/`).
-2. **Check service:** Follow the [GTFS Schedule reference](https://gtfs.org/documentation/schedule/reference/) on **29 Dec 2026, 08:00–10:00 IST** (`calendar.txt` + `calendar_dates.txt`). Sort `stop_times.txt` by `stop_sequence`. Verify `BEST 212` direction 1, pickup/drop-off rules, observed headways and alternative routes on the same stops.
-3. **Check map evidence:** Review at least three origin anchors across two or more named areas. Attach origins, facilities and separate platforms legally (provisional `150 m` search radius, checked against rail/road barriers and grade separation). Default `population: null` (`equal locations`, `V = 1`).
-4. **Author synthetic failures:** Predeclare `STREET`, `TRANSIT` and `BOTH` before scoring. Give each cause a stable ID, affected directions/modes, active period, reason and reversibility flag.
-5. **Reject false losses:** Trace a Baseline trip, a genuine lost destination and a surviving detour across the **wider** routing context. Never crop away a legal bypass. Keep zero-effect cases honestly.
-6. **Hand off (`Contract A`):** Deliver `study.json`, GeoJSON, manifest and crosswalk to Srushti (`P2-T2`) and Soham (`P2-T3`), plus bounds/labels/credits/limitations for Om (`P2-T4`).
+- **Reviewed `v1` inventory:** **6 hospitals**, **5 markets**, and **8 schools** (19 total). Always state **"nearest among N reviewed hospitals"** using the final study count (6 on `v1`).
+- **Selection-rule & omission honesty:** Document the facility selection rule **before** inspecting any new scores. Where selection was manual, label it **"hand-picked reviewed facilities."** Explain omissions (such as KEM Hospital `F_H_KEM`, BPT, and Hinduja) against actual OSM/attachment evidence.
+- **Facility proxies (`P4-T1` check):** Across 104 examined source vertices and a wider 150 m scan of 73 gate/entrance nodes (`data/manifests/mumbai_access_review.json`), no verified public entrance-to-street connector was confirmed automatically (all five candidates near Tata Memorial were excluded). Retain all 19 facility points as **routing proxies** and describe Tata's failure as loss of one modelled approach, never a physical hospital shutdown.
+- **Platform & stop separation:**
+  - Khodadad Circle OSM platforms `node/9739425785` and `node/9788462283` remain distinct (`516.0 m` straight-line apart).
+  - Tata Memorial Hospital proxy (`node/7052388277`, deduplicated with `way/113570522` into `F_H_TATA`) remains distinct from namesake bus stops `BEST_kqHHVcSp` (`74.96 m`) and `BEST_uGjCFcvm` (`97.3 m`).
+- **Known pedestrian-crossing limits (from `mumbai_access_review.json`):** Three nearby stop pairs within `150 m` straight-line have long modelled walking detours (Hindmata Cinema `55.74 m` → `25.38 min`; Bhave Chowk `88.55 m` → `20.44 min`; Maheshwari Udyan `147.39 m` → `11.50 min`). None of the `v1` shortest paths to facilities require two boardings, but continuous pedestrian access at these three crossings remains unverified in `P4-T1`.
 
 ---
 
-## 3. Multimodal Journey & Coupling Model
+## 3. Freezing Mumbai Once (`v1` Fallback vs. Optional `v2` Candidate)
 
-**Core question:** *"From this origin, can someone reach this named facility on foot or by available public transport, and what changes when these two synthetic failures occur?"* Keep the **named facility** fixed and report any reachable substitute separately.
+Sachin and Srushti decide by **30 December 2026, 12:00 PM IST** (Decision **D2**) whether to promote a single reviewed `v2` or stay on unchanged verified `v1`:
 
-| Stage | Required Link | Common Pitfall to Prevent |
+1. **Sewree Naka (`v1` vs `v2`):**
+   - On `v1`, `O_SEWREE_NAKA` connects to OSM node `13664066136` via a `3.26 m` derived access link (`ACCESS_O_SEWREE_NAKA`); closing either adjacent road (`way/1490911433` or `way/1490911438`) alone leaves all 19 sites reachable. If `v1` is used, disclose **"Synthetic closure of the Sewree Naka access link"** — never neighbourhood-wide real isolation.
+   - For a `v2` candidate, inspect the street segments incident to OSM node `13664066136`; if geographically justified, group the relevant mapped street segments under one synthetic target (e.g. `STREET_SEWREE_JUNCTION`), preserve original segment IDs in the crosswalk, and document remaining bypasses and the southern boundary limitation.
+2. **Hospital coverage (`F_H_KEM`):** For `v2`, evaluate `F_H_KEM` strictly from a verified entrance or mapped gate; reject unsupported attachments and log the reason. Never choose a closure, facility, or boundary to force a preferred V1.0 ranking.
+3. **Builder hygiene & metadata:** Add `--study-only` *(proposed)* to `scripts/build_mumbai_study.py` so development rebuilds do not overwrite tracked manifests. Include `asset_labels`, `proof_trips`, explicit exclusions, and the bumped revision (`v2`) in any `v2` build, validate all references, and update the revision allowlist/counts in `nirbadh/mumbai.py` and `tests/test_mumbai.py`.
+4. **Fallback rule:** If `v2` cannot pass full validation and Srushti's review by **30 Dec noon**, ship **unchanged verified `v1`** (`study_canonical_sha256` `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`). Keep any extra display labels outside unchanged `v1` study bytes; never relabel edited data as `v1`.
+5. **No circular proof-trip selection:** Use a candidate run to identify named proof trips, freeze their IDs in the study/register, then rerun and check the exact frozen file. Record the final study SHA-256 in a separate manifest and invalidate downstream evidence after any change.
+
+---
+
+## 4. Multimodal Journey & Coupling Model
+
+| Stage | Required Link | Common Pitfall Prevented |
 |---|---|---|
-| Origin → street | Legal walking path + approach minutes | Nearest snap across a railway/barrier invents a bridge. |
+| Origin → street | Legal walking path + approach minutes (`<= 150 m`, rail-checked) | Nearest snap across a railway/barrier invents a bridge. |
 | Street → stop | Legal walk to the exact platform | Same name does not mean free transfer between Khodadad Circle platforms. |
-| Stop → service | Active pattern, direction, boarding allowed, half-headway wait | Merging routes or duplicate departures silently lowers wait time. |
-| On board → next stop | Ordered `stop_sequence`, segment minutes, verified dependencies | Nearest-road overlap must **not** disable a bus on a shape-free feed. |
-| Change service | Allowed alighting, walk transfer + new wait | Continuing on the same trip pattern incurs no second wait. |
-| Street → destination | Legal approach to available entrance | Two entrances are one facility; closed entrance ≠ closed road. |
+| Stop → service | Active pattern, direction, boarding allowed, half-headway wait | Duplicate departures or merged routes silently shrink wait time. |
+| On board → next stop | Ordered `stop_sequence`, segment minutes, verified dependencies | Shape-free proximity must never disable a bus on a road closure. |
+| Change service | Allowed alighting, walk transfer + new boarding wait | Continuing on the same trip pattern incurs zero second wait. |
+| Street → destination | Legal approach to available facility proxy/entrance | Closed modelled approach ≠ physical hospital shutdown. |
 
-**Assumptions:** Walking speed `80 m/min` where unset; `150 m` candidate search radius reviewed manually; static representative service window (no departure guarantee, no vehicle capacity/crowding).
-
-### Combined Failure Logic Check
-
-When testing a crossing closure alongside a transit cancellation:
-
-| State | Crossing | Dependent Bus (if verified) / Independent Suspension | Expected Explanation |
-|---|---|---|---|
-| Baseline | Open | Available | Normal access; record existing gaps. |
-| `BOTH` | Closed | Unavailable | Name both independent causes. |
-| Reopen crossing only | Open | Unavailable | Independent transit suspension remains active. |
-| Lift suspension only | Closed | Unavailable (if dependent) / Available (if independent) | Reflect actual verified dependency only. |
-| Clear both | Open | Available | Re-evaluate full action set; keep persistent hazards active. |
+**Assumptions:** Walking speed `80 m/min` where unset (floors `0.01 min` street / `0.05 min` attachment); `150 m` provisional search radius; static representative window (`Tue 08:00–10:00 IST`, half-headway waits, no departure guarantee, no crowding); `equal_locations` (`w = 1`, `population: null`).
 
 ---
 
-## 4. Key Architecture Decisions Locked for Round 2
+## 5. Reproduction & Redistribution Plan (Decision D3)
 
-| Question | Locked Round 2 Default |
-|---|---|
-| Neighbourhood representation | Fixed reviewed origin anchors with `equal locations` (`P = 1, V = 1`). |
-| Travel modes | Walking + public transit (`BEST` in active window); no car/ambulance routing implied. |
-| Transit timing | Static representative window (Tue `08:00–10:00 IST`) with half-headway waits. |
-| Road-to-bus coupling | Verified dependencies only; independent cancellation when GTFS has no shapes. |
-| Geography extent | Bounded Dadar–Parel–Matunga corridor with wider surrounding routing context for bypass checks. |
+- **Preferred judge launch:** Track the frozen Mumbai study at `data/studies/mumbai/study.json` (with embedded GeoJSON features) alongside `data/studies/mumbai/NOTICE.txt` **only after** Sachin confirms ownership and redistribution terms.
+- **Required `NOTICE.txt` & manifest credits:**
+  - **© OpenStreetMap contributors**, **ODbL 1.0**, `https://www.openstreetmap.org/copyright`, noting the modified corridor extract (`western-zone-261228.osm.pbf`).
+  - **BLRTransit Mumbai GTFS** (`mdb-3138-202612250028`, `croyla/mumbai-gtfs`) and its recorded **MIT-0** terms.
+  - Team Psychopan's derived location selection and synthetic disruption scenarios.
+- **Raw archive preservation:** Keep unmodified `western-zone-261228.osm.pbf` and `mdb-3138-202612250028.zip` in approved team storage outside Git (dated URLs may expire). A judge's normal offline launch must work without downloading raw archives. If redistribution clearance is unresolved, flag the release risk and document a permitted, tested way to obtain the exact inputs.
 
 ---
 
 ## Appendix · Deferred Post-Round-2 Population Sensitivity Notes
 
-> **Deferred (`FEATURES.md` `F22`).** Do **not** implement for Round 2 unless equal-location Mumbai runs are fully complete and verified. Preserved here purely so earlier design reasoning and experiment answers are not lost.
+> **Deferred (`FEATURES.md` `F22`).** Do **not** implement for Round 2. Preserved so earlier design reasoning and experiment answers are not lost.
 
-- **Why equal locations vs population splits matter:** When a railway/barrier divides a neighbourhood (e.g., 6,000 west / 4,000 east), a single centroid hides partial loss and can flip the V1.0 winner or 60%/70% safeguard band. A barrier-aware combined split requires **credible, non-overlapping small-area counts** summing to the parent total — never allocate residents from polygon or building-footprint area alone.
-- **Option E (footprint share `f`, density ratio `r`):** `East residents = total × f × r / (1 − f + f × r)`. Equal roof area alone cannot establish `r = 1` without occupancy/floor evidence. If a supported range flips the winner, withhold automatic ranking and show the switching point.
-- **Experiment 25 (recorded 26 Dec 2026 — A midpoint 6,000 vs known B 5,000, hospital-only, 1 slot):** Answers across rows 1–8 were **`A, A, W, W, R, R, R, R`** (`A` = recommend, `W` = recommend with warning, `R` = planner review). A possible tie (`5,000–7,000` vs `5,000`, row 5) moved the answer from `W` to `R`. These answers do **not** alter Standard V1.0 thresholds.
-- **Experiment 26 (pending):** Tests both plans uncertain across 8 rows (independent vs paired correlation and 5× scale). Remains open for post-Round-2 research alongside `Nirbadh_Recovery_Experiments_V1.docx`.
+- Barrier-aware population splits require credible, non-overlapping small-area counts summing to the parent total — never allocate residents from polygon or building-footprint area alone.
+- **Option E (footprint share `f`, density ratio `r`):** `East residents = total × f × r / (1 − f + f × r)`.
+- **Experiment 25 (26 Dec 2026):** Answers across rows 1–8 were **`A, A, W, W, R, R, R, R`** (`A` = recommend, `W` = recommend with warning, `R` = planner review); these do **not** alter Standard V1.0 thresholds.
+- **Experiment 26:** Remains open for post-Round-2 research alongside `Nirbadh_Recovery_Experiments_V1.docx`.

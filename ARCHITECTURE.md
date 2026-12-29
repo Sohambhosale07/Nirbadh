@@ -1,10 +1,13 @@
 # Nirbadh | System Architecture & Parallel Contracts
 
-**One local SC-1 study, one evaluator, three frozen boundaries.** Every number shown in the browser must come from the same Python evaluator and study revision. This file defines the complete system architecture and exact data contracts (**A, B and C**) so all four team members can work simultaneously without guessing field names or breaking merges.
+**One local SC-1 study, one evaluator, three frozen boundaries.** Every number shown in the browser must come from the same Python evaluator (`nirbadh/`) and study revision. This file defines the system architecture and exact data contracts (**A, B, and C**) so all four team members work in parallel without guessing field names or breaking merges.
 
 [Main File & Phases](MASTER_TASK_BOARD.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Team Rules](TEAM_RULES.md) · [Recovery V1.0](RECOVERY_V1.md) · [Mumbai Data](TRANSPORT_NETWORK.md) · [Validation](VALIDATION_AND_DEMO.md)
 
-**Implementation status:** **Contract B** (`nirbadh/` + `tests/`) is **implemented and verified on synthetic fixtures** (`origin/main` `c0a7658`). **Contract A** (Mumbai bundle + hand JSON), **Contract C** (`backend/` FastAPI), and the React UI (`frontend/`) remain **Pending**.
+**Implementation status (`origin/main` `44142e6`):**
+- **Contract A** (`data/fixtures/hand/`, `data/manifests/`, `scripts/`): **Implemented for hand fixture + Mumbai `v1`** (PR #4 `cdd20ba` & PR #6 `44142e6`); tracked `data/studies/mumbai/study.json` and optional `v2` await Decisions D2/D3.
+- **Contract B** (`nirbadh/` + `tests/`): **Implemented and verified** (`P1-T2`, `P3-T1` on `c0a7658`; `P2-T2` Mumbai routing checks on PR #5 `ae90cc7` — 34 tests discovered: 24 passed, 10 Mumbai tests skipped without local `data/derived/mumbai/study.json`, 0 failed, 0 errors; 34/34 passed with local `v1`).
+- **Contract C** (`backend/` FastAPI) & **Frontend** (`frontend/` React/TS + Leaflet): **Pending** (`P0-T3` / `P0-T4` — Contract C additions below are **Proposed** until confirmed by Om and Srushti).
 
 ---
 
@@ -12,39 +15,40 @@
 
 ```mermaid
 flowchart TD
-    RAW["Public Mumbai OSM + GTFS\n(western-zone-261228.osm.pbf + mdb-3138)\n+ Team Synthetic Cases"] --> PREP["scripts/ · Offline Prep\n(Sachin)"]
-    PREP --> A["Contract A · Immutable Study Bundle\nstudy.json + local GeoJSON + manifest"]
-    A --> B["Contract B · nirbadh/ Python Engine\nrouting.py · impact.py · recovery.py\n(Srushti — IMPLEMENTED)"]
-    A --> C["Contract C · backend/ FastAPI Service\nGET /study · POST /compare · POST /route\n(Soham — local in-memory)"]
+    RAW["Public Mumbai OSM + GTFS\nwestern-zone-261228.osm.pbf + mdb-3138-202612250028.zip\n+ Team Synthetic Cases"] --> PREP["scripts/ · Offline Prep\n(Sachin — DONE for v1)"]
+    PREP --> A["Contract A · Immutable Study Bundle\nstudy.json + local GeoJSON + manifests"]
+    A --> B["Contract B · nirbadh/ Python Engine\nrouting.py · impact.py · recovery.py · mumbai.py\n(Srushti — IMPLEMENTED)"]
+    A --> C["Contract C · backend/ Single-Process FastAPI\nGET /study · POST /compare · POST /route + Static Built UI\n(Soham — http://127.0.0.1:8000)"]
     B --> C
-    C <-->|"JSON over localhost\nrequest_id + run_id + set_id"| UI["frontend/ · React/TS + Leaflet 2D Map\nSingle-screen 1280x720 + offline GeoJSON\n(Om — see DESIGN.md)"]
+    C <-->|"JSON over localhost\nrequest_id + run_id + set_id"| UI["frontend/ · Built React/TS + Vite + Leaflet 2D Map\n1280x720 + local GeoJSON/fonts/assets\n(Om — see DESIGN.md)"]
 ```
 
 ### Technology Stack & Repository Ownership Tree
 
 | Path | Tech / Role | Exclusive Owner | Parallel Rule |
 |---|---|---|---|
-| `data/fixtures/hand/` | Hand-case `study.json` + GeoJSON (tracked) | Sachin | Srushti/Soham/Om read-only |
-| `data/manifests/` | Mumbai source register, checksums, attribution, exclusions (tracked) | Sachin | Never commit `data/raw/` or `data/derived/` |
-| `scripts/` | Offline Python OSM/GTFS extraction & Contract A builder | Sachin | Outputs local-only `data/derived/` |
-| `nirbadh/` | Python 3.10+ stdlib graph, impact & V1.0 recovery engine | Srushti | Zero web/UI dependencies |
-| `tests/` | Unit tests & replay (`test_routing`, `test_impact`, `test_recovery`, `replay`) | Srushti *(fixture tests may live in `tests/test_study_schema.py` by Sachin)* | Shared CI gate |
-| `backend/` | FastAPI + Pydantic local single-process service (no DB/auth) | Soham | Calls `nirbadh/` directly in memory |
-| `frontend/` | React + TypeScript + Vite + Leaflet (local GeoJSON, no required CDN tiles) | Om | Zero scoring logic in browser |
-| `README.md` | Clean-copy setup, launch, Mumbai data acquisition & troubleshooting | Soham | Verified by Sachin (`P5-T1`) |
+| `data/fixtures/hand/` | Tracked hand-case `study.json` + `display.geojson` | Sachin | Srushti/Soham/Om read-only |
+| `data/manifests/` | Mumbai source register, checksums, action register, crosswalk, evidence, attribution | Sachin | Never commit `data/raw/` or `data/derived/` |
+| `data/studies/mumbai/` *(proposed)* | Tracked frozen Mumbai `study.json` (embedded features) + `NOTICE.txt` after D3 clearance | Sachin | Only after ODbL 1.0 + MIT-0 terms verified |
+| `scripts/` | Offline Python OSM/GTFS intake, build, validation & audit scripts | Sachin | Use `--study-only` *(proposed)* during dev to avoid rewriting tracked manifests |
+| `nirbadh/` | Python 3.10+ stdlib routing, impact, V1.0 recovery & Mumbai corridor checks | Srushti | Zero web/UI dependencies |
+| `tests/` | Unit tests & replay (`test_routing`, `test_impact`, `test_recovery`, `test_mumbai`, `replay`) | Srushti | Shared verification gate |
+| `backend/` | Single-process FastAPI + Pydantic service serving API + built UI on `127.0.0.1:8000`; `backend/examples/` | Soham | Calls `nirbadh/` directly in memory; zero duplicate scoring |
+| `frontend/` | React + TypeScript + Vite + Leaflet (local GeoJSON, fonts & assets; zero CDN required) | Om | Zero scoring logic in browser |
+| `README.md` | Clean-clone setup, launch (`python -m backend --study ...`), sample case, reset & limits | Soham | Started in `P1-T3`, finalized `P4-T3`, replayed by Sachin (`P5-T1`) |
 
-**Why this stays simple:** No database, background worker, login system, file uploader or cloud deployment is required for Round 2. One read-only study in memory + request-local state satisfies reproducible, offline single-user analysis.
+**Why this stays simple:** One local Python process holds one validated immutable study in memory and serves both the JSON API and the built static UI at `http://127.0.0.1:8000`. No database, auth, background worker, file uploader, or cloud deployment is required for Round 2.
 
 ---
 
 ## 2. UI & Interaction Architecture Summary
 
-Full wireframes, colour-blind-safe symbology, error copy and accessibility rules live in [DESIGN.md](DESIGN.md). At the architectural level:
+Full wireframes, colour-blind-safe symbology, 4-level loss hierarchy, rounding rules, and accessibility checks live in [DESIGN.md](DESIGN.md). At the architectural level:
 
-- **Single source of truth:** The browser never recalculates scores, retention ratios, critical isolation or travel-time means. It renders Contract C responses directly.
-- **One fixed viewport:** `Baseline`, `Disrupted` and `Recovered` tabs share the exact same map bounds and pinned `(origin_id, facility_id)`.
-- **Atomic request-scoped updates:** Every `POST /compare` or `POST /route` carries a client `request_id`. Any response returning an older `request_id`, mismatched `revision` or wrong `run_id` is discarded silently.
-- **Offline resilience:** Local GeoJSON streets, stops, schematic transit links, origins, facilities and labels are served from `GET /study`. If remote basemap tiles fail or internet is off, the map remains fully legible.
+- **Single source of truth:** The browser never recalculates scores, retention ratios, eligibility statuses, isolation flags, or travel-time means.
+- **Fixed viewport & pinned trip:** `Baseline`, `Disrupted`, and `Recovered` tabs share identical map bounds and keep `(origin_id, facility_id)` pinned across state and budget changes.
+- **Atomic request-scoped updates:** Every `POST /compare` and `POST /route` carries a unique `request_id`. Any out-of-order response, post-Reset response, or mismatched `study_id` / `revision` / `run_id` / `set_id` / trip pair is discarded.
+- **Offline resilience:** Local GeoJSON streets, stops, schematic transit links, origins, facilities, fonts, and assets work with internet disabled after setup.
 
 ---
 
@@ -53,11 +57,12 @@ Full wireframes, colour-blind-safe symbology, error copy and accessibility rules
 **Producer:** Sachin (`P1-T1`, `P2-T1`, `P3-T2`). **Consumers:** Srushti, Soham, Om.
 
 ### Coordinate, Unit & Validation Rules
-- Coordinates are WGS84 **`[longitude, latitude]`** everywhere in Contract A and C. Convert once inside Leaflet (`[lat, lon]`).
-- Lengths are **metres** (using an appropriate metric projection/geodesic method for Mumbai — UTM 43N / EPSG:32643 or geodesic); travel times are **minutes** (unrounded floats). Walking speed default: `80 m/min` where unset.
-- Provisional street-attachment search radius: **`150 m`**, reviewed manually against barriers, railways, grade separation and separate platforms (e.g. two Khodadad Circle platforms stay distinct nodes; Tata Memorial Hospital entrance stays distinct from its namesake bus stop).
-- **Mandatory layer provenance:** Every layer carries `source_status` in `{"public", "derived", "synthetic"}`.
-- **Rejection conditions (study invalid):** Duplicate IDs, non-finite or negative durations (zero disallowed on `walk`/`ride`), swapped coordinates, orphan node/asset/edge references, active failure pointing to unknown target, empty origins or facilities, unmapped demo asset, or invalid service window.
+- Coordinates are WGS84 **`[longitude, latitude]`** everywhere in Contracts A and C. Convert once inside Leaflet (`[lat, lon]`).
+- Lengths are **metres**; travel times are **minutes** (unrounded floats). Default walking speed: `80 m/min` where unset. Provisional attachment search radius: **`150 m`**, reviewed against railway barriers, grade separation, and distinct platforms (Khodadad Circle platforms kept distinct; Tata Memorial Hospital proxy distinct from namesake bus stops).
+- **Mandatory layer provenance:** Every layer carries `source_status` in `{"public", "derived", "synthetic"}` (and `geometry_status` may also be `"derived_schematic"` for shape-free transit).
+- **Shape-free GTFS rule:** Keep `depends_on: []` on Mumbai transit edges unless street alignment, direction, and diversion policy are independently verified.
+- **Rejection conditions (study invalid → `503` in API):** Duplicate IDs, non-finite or negative durations (`0` disallowed on `walk`/`ride`), swapped or out-of-bounds coordinates, orphan node/asset/edge/feature references, active failure pointing to unknown target, empty origins or facilities, `effort != 1`, invalid service window, or `manifest.counts` mismatch.
+- **Optional `v2` / metadata extensions *(proposed for frozen study)*:** `asset_labels` (human-readable labels per target asset ID) and `proof_trips` (list of `{ "origin_id", "facility_id", "case_id", "label" }`, validated against `origins`, `facilities`, and `cases`; defaults to `[]` if absent on unchanged `v1`).
 
 ### Canonical `study.json` Schema
 
@@ -68,7 +73,7 @@ Full wireframes, colour-blind-safe symbology, error copy and accessibility rules
     "revision": "v1",
     "city": "Mumbai",
     "area_label": "Dadar–Parel–Matunga corridor",
-    "bounds": [72.835, 18.995, 72.855, 19.025],
+    "bounds": [72.833, 18.995, 72.861, 19.033],
     "timezone": "Asia/Kolkata",
     "service_window": "2026-12-29T08:00/2026-12-29T10:00",
     "weight_basis": "equal_locations",
@@ -86,14 +91,14 @@ Full wireframes, colour-blind-safe symbology, error copy and accessibility rules
         "layer": "transit",
         "provider": "Mobility Database / BLRTransit",
         "snapshot_id": "mdb-3138-202612250028",
-        "file": "gtfs_compat.zip",
-        "url": "https://mobilitydatabase.org/feeds/gtfs/mdb-3138",
-        "checksum_sha256": "<verified-hex>",
-        "redistribution_note": "<verified-terms>"
+        "file": "mdb-3138-202612250028.zip",
+        "url": "https://files.mobilitydatabase.org/mdb-3138/mdb-3138-202612250028/mdb-3138-202612250028.zip",
+        "checksum_sha256": "4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5",
+        "redistribution_note": "MIT-0 (croyla/mumbai-gtfs)"
       }
     ],
-    "counts": { "origins": 0, "facilities": 0, "edges": 0, "rejected_attachments": 0 },
-    "attribution": "© OpenStreetMap contributors (ODbL); BLRTransit Mumbai GTFS",
+    "counts": { "nodes": 2592, "origins": 8, "facilities": 19, "edges": 6775, "failures": 4, "actions": 4, "features": 6673, "rejected_attachments": 0 },
+    "attribution": "© OpenStreetMap contributors (ODbL); BLRTransit Mumbai GTFS (mdb-3138, MIT-0)",
     "assumptions": ["Walk speed 80 m/min", "Half-headway wait estimate", "Equal locations P=1, V=1"],
     "warnings": ["GTFS snapshot omits shapes.txt; transit segments are schematic unless verified"],
     "exclusions": []
@@ -113,98 +118,111 @@ Full wireframes, colour-blind-safe symbology, error copy and accessibility rules
       "depends_on": [],
       "source_ref": "gtfs:route:212-2:dir:1",
       "service_name": "BEST 212",
-      "direction": "Bhave Chowk to Tata Hospital",
+      "direction": "Bandra Reclamation -> Sewree",
       "geometry_status": "derived_schematic",
       "feature_id": "feat_e_001"
     }
   ],
   "origins": [
-    { "id": "O1", "node": "n_001", "zone": "Z_DADAR_E", "label": "Dadar East (proxy)", "population": null, "coords": [72.845, 19.012] }
+    { "id": "O_DADAR_E", "node": "orig_O_DADAR_E", "zone": "Z_DADAR_E", "label": "Dadar East (proxy)", "population": null, "coords": [72.845, 19.017] }
   ],
   "facilities": [
-    { "id": "F_H1", "name": "Tata Memorial Hospital", "category": "hospital", "entrances": ["n_h1"], "available": true, "coords": [72.843, 19.005] }
+    { "id": "F_H_TATA", "name": "Tata Memorial Hospital", "category": "hospital", "entrances": ["fac_F_H_TATA"], "available": true, "coords": [72.8432125, 19.004984] }
   ],
   "failures": [
-    { "id": "closed-crossing", "target": "ASSET_CROSSING_1", "case_id": "STREET", "level": "default", "persistent": false, "label": "Synthetic crossing closure", "cause": "synthetic_closure" }
+    { "id": "closed-tilak-bridge", "target": "STREET_TILAK_BRIDGE", "case_id": "STREET", "level": "default", "persistent": false, "label": "Synthetic Tilak Bridge walking closure", "cause": "synthetic_street_closure" }
   ],
   "cases": [
-    { "case_id": "STREET", "label": "Street closure only", "level": "default", "failure_ids": ["closed-crossing"] },
-    { "case_id": "TRANSIT", "label": "BEST 212 suspension only", "level": "default", "failure_ids": ["closed-bus-212"] },
-    { "case_id": "BOTH", "label": "Crossing + BEST 212", "level": "default", "failure_ids": ["closed-crossing", "closed-bus-212"] }
+    { "case_id": "STREET", "label": "Synthetic street & access closures", "level": "default", "failure_ids": ["closed-tilak-bridge", "closed-tata-hosp-approach", "closed-sewree-access"] },
+    { "case_id": "TRANSIT", "label": "Synthetic BEST 212 dir 1 suspension only", "level": "default", "failure_ids": ["closed-best-212-dir1"] },
+    { "case_id": "BOTH", "label": "Street/access closures + BEST 212 dir 1", "level": "default", "failure_ids": ["closed-tilak-bridge", "closed-tata-hosp-approach", "closed-sewree-access", "closed-best-212-dir1"] }
   ],
   "actions": [
-    { "id": "ACT_CROSSING", "label": "Reopen crossing", "clears": ["closed-crossing"], "requires": [], "conflicts": [], "effort": 1, "justification": "Synthetic reversible closure" }
+    { "id": "ACT_SEWREE_ACCESS", "label": "Reconnect the Sewree Naka model origin", "clears": ["closed-sewree-access"], "requires": [], "conflicts": [], "effort": 1, "justification": "Synthetic reversible anchor connector closure" }
   ],
-  "criticality_targets": ["ASSET_CROSSING_1", "BEST_212_DIR1"],
-  "features": {
-    "type": "FeatureCollection",
-    "features": []
-  }
+  "criticality_targets": ["STREET_TILAK_BRIDGE", "STREET_PAREL_FOB", "APPROACH_F_H_TATA", "ACCESS_O_SEWREE_NAKA", "BEST_212_DIR1", "BEST_67_DIR1", "BEST_C40_DIR1"],
+  "asset_labels": {},
+  "proof_trips": [],
+  "features": { "type": "FeatureCollection", "features": [] }
 }
 ```
-
-*Note:* Keep `edges` free of unverified road-to-bus `depends_on` links on Mumbai's shape-free GTFS. Add a dependency **only** after verifying direction, grade separation, adjacent stops and street alignment.
 
 ---
 
 ## 4. Contract B · Routing, Impact & Recovery Engine (`nirbadh/`)
 
-**Producer:** Srushti (`P1-T2`, `P3-T1` — **IMPLEMENTED**). **Consumer:** Soham (`backend/`).
-Run `python -m unittest discover -v` and `python -m tests.replay` (Python 3.10+, stdlib only).
-
-### Exact Implemented Python Signatures (`origin/main` `c0a7658`)
+**Producer:** Srushti (`P1-T2`, `P2-T2`, `P3-T1` — **IMPLEMENTED**). **Consumer:** Soham (`backend/`).
 
 | Module | Public Symbols & Behaviour |
 |---|---|
-| `nirbadh/routing.py` | `CATEGORIES = ("hospital", "market", "school")`<br>`Edge(id, start, end, minutes, asset, kind="walk", depends_on=())` — `kind ∈ {"walk", "board", "ride", "alight"}`; zero forbidden on `walk`/`ride`.<br>`Origin(id, node, zone, population=None)` · `Facility(id, category, entrances, available=True)` · `Failure(id, target, persistent=False)`<br>`Study(edges, origins, facilities, failures=(), absent=())` — exposes `.gaps` (unknown categories or `available is None`). Distinct `asset` and `facility` target IDs enforced.<br>`evaluate(study, active=()) -> State` — deterministic Dijkstra (`minutes`, then `boardings`, then ordered `edge.id` tuple). `State` exposes `.blocked: dict[str, tuple[str, ...]]`, `.trips`, `.anchors`, `.route(origin_id, facility_id) -> Trip(status, minutes, edges)`. Statuses: `"reachable"`, `"no path"`, `"site closed"`, `"unknown"`. |
-| `nirbadh/impact.py` | `snapshot(state) -> Snapshot` — exposes `nearest`, `minutes` (keyed by `(origin_id, category)`), `by_category`, `isolation` (`complete`/`critical`/`medical` bool or `None`), `isolated_zones`, `partial_zones`, `global_gaps`, `connected`, `total_origins`, `total_pairs`, `connections`, `possible_connections`, `.missing_pairs`, `.mean_minutes`, `.connected_pct`, `.connectivity_pct`.<br>`difference(before, after) -> dict` — signed `after - before` (`lost_sites`, `lost_pairs`, `delays`, `restored`, `affected_origins`, `affected_zones`, `newly_isolated`, `isolated_zone_change`, `connected`, `connected_pp`, `reachable_pairs`, `missing_pairs`, `mean_minutes`, `connections`, `connectivity_pp`).<br>`matched_means(baseline, disrupted, recovered) -> (common_pairs, (mean_b, mean_d, mean_r))` — `None` when empty. |
-| `nirbadh/recovery.py` | `LIFELINE = {"hospital": 0.50, "market": 0.25, "school": 0.25}` · `Plan = tuple[str, ...]`<br>`Action(id, clears, requires=(), conflicts=())` · `Score(cas, esc, ls, beneficiaries)` (`.rb`)<br>`score(d, r, weights) -> Score` · `eligibility(cas, maximum) -> (retention_fraction_or_None, status)`<br>`compare(study, active, candidates, slots) -> Comparison` — `slots ∈ {0, 1, 2}`, `len(candidates) <= 6`. Returns `baseline`, `disrupted`, `rows` (keyed by sorted action IDs tuple; `()` = no action), `excluded`, `maximum_cas`, `raw`, `recommended`, `review`, `usage_first`, `evaluations`, `unaddressed`, `blocked_reason`, `.decision_reason`.<br>`run.for_budget(slots)` — reuses snapshots, recomputes safeguard.<br>`run.effects(plan)` — returns `steps`, `joint_restorations`, `change` (D→R), `residual` (B→R), `matched`.<br>`criticality(study, targets) -> list[Removal]` — `Removal(target, harm=(new_isolated, lost_pairs, lost_connections, extra_minutes), affected_origins)`. |
+| `nirbadh/routing.py` | `CATEGORIES = ("hospital", "market", "school")`<br>`Edge(id, start, end, minutes, asset, kind="walk", depends_on=())` — `kind ∈ {"walk", "board", "ride", "alight"}`; zero forbidden on `walk`/`ride`.<br>`Origin(id, node, zone, population=None)` · `Facility(id, category, entrances, available=True)` · `Failure(id, target, persistent=False)`<br>`Study(edges, origins, facilities, failures=(), absent=())` — exposes `.gaps`. Distinct `asset` and `facility` target IDs enforced.<br>`evaluate(study, active=()) -> State` — deterministic Dijkstra (`minutes`, `boardings`, ordered `edge.id` tuple). `State.route(origin_id, facility_id) -> Trip(status, minutes, edges)`. Statuses: `"reachable"`, `"no path"`, `"site closed"`, `"unknown"`. |
+| `nirbadh/impact.py` | `snapshot(state) -> Snapshot` — `nearest`, `minutes` (`dict[(origin_id, category), float]`), `by_category`, `isolation`, `isolated_zones`, `partial_zones`, `global_gaps`, `connected`, `total_origins`, `total_pairs`, `connections`, `possible_connections`, `.missing_pairs`, `.mean_minutes`, `.connected_pct`, `.connectivity_pct`.<br>`difference(before, after) -> dict` — signed `after - before` across all 15 keys (`lost_sites`, `lost_pairs`, `delays`, `restored`, `affected_origins`, `affected_zones`, `newly_isolated`, `isolated_zone_change`, `connected`, `connected_pp`, `reachable_pairs`, `missing_pairs`, `mean_minutes`, `connections`, `connectivity_pp`).<br>`matched_means(baseline, disrupted, recovered) -> (common_pairs, (mean_b, mean_d, mean_r))`. |
+| `nirbadh/recovery.py` | `LIFELINE = {"hospital": 0.50, "market": 0.25, "school": 0.25}` · `Plan = tuple[str, ...]`<br>`Action(id, clears, requires=(), conflicts=())` · `Score(cas, esc, ls, beneficiaries)` (`.rb`)<br>`score(d, r, weights) -> Score` · `eligibility(cas, maximum) -> (retention_or_None, status)`<br>`compare(study, active, candidates, slots) -> Comparison` — `slots ∈ {0, 1, 2}`, `len(candidates) <= 6`. **Precondition:** every candidate action must satisfy `set(a.clears) <= set(active)`.<br>`run.for_budget(slots)` · `run.effects(plan)` · `criticality(study, targets) -> list[Removal]`. |
+| `nirbadh/mumbai.py` | `validate_corridor(data, draft, crosswalk)` and `check_trip(state, origin, site)` — corridor walk-time, half-headway, platform-separation, shape-free, and crosswalk checks for Mumbai `v1`. |
 
-### Key Analytical Rules (Summary)
-- **Measurement contract (fixed sets `O`, `Z`, `F`, `C`):**
-  - Connected locations = `100 × connected / |O|`.
-  - Isolation (`complete`, `critical`, `medical`): a zone counts as isolated only if **all** its anchors meet the condition; partial loss is reported separately. Groups overlap — never sum them.
-  - Average travel time = arithmetic mean of finite nearest-category minutes, always shown alongside sample size, missing count and **matched mean** (common pairs reachable in all `B`, `D`, `R`). Unreachable = `null`, never `0` or a cap.
-  - Directed connectivity = `100 × reachable ordered distinct origin pairs / (|O| × (|O| - 1))` (`null`/`N/A` if `|O| < 2`).
-- **Usage-first comparator:** Counts Baseline nearest-category paths depending on each action's target (once per pair) over the same feasible sets and budget.
-- **Policy details:** Full formulas, safeguard bands (`≥70%` automatic, `60% to <70%` review, `<60%` restricted) and optional time-aware sensitivity live in [RECOVERY_V1.md](RECOVERY_V1.md).
-- **Synthetic `tests/replay.py` timings (recorded on `origin/main` `SRUSHTI.md`, Python 3.14.7, 24 edges, 3 origins, 3 sites, 20 runs/row, 0 failures):**
-  - 3 actions, 0 slots (1 plan, 2 evals, 6 searches): median `0.962 ms`, p95 `1.547 ms`, max `2.454 ms`
-  - 3 actions, 1 slot (4 plans, 5 evals, 15 searches): median `2.194 ms`, p95 `3.610 ms`, max `4.548 ms`
-  - 3 actions, 2 slots (7 plans, 8 evals, 24 searches): median `3.337 ms`, p95 `4.048 ms`, max `4.136 ms`
-  - 6 actions, 2 slots (22 plans, 23 evals, 69 searches): median `9.027 ms`, p95 `11.857 ms`, max `14.505 ms`
-  - *Excludes graph preparation, criticality, FastAPI and rendering.*
+### Local Engine Verification Commands (`44142e6`)
+```powershell
+python -m unittest discover -v
+python -m tests.replay
+python scripts/validate_study.py data/fixtures/hand/study.json --geojson data/fixtures/hand/display.geojson --check-hand-parity --self-test
+python scripts/check_clean_replay.py
+```
+*(Run `python scripts/check_v1_reconciliation.py` only when raw archives and `data/derived/mumbai/study.json` + matching GeoJSON are present. Engine timings from `tests/replay.py` exclude graph load, criticality, FastAPI, and browser render and are **not** a `V8` pass.)*
 
 ---
 
 ## 5. Contract C · Local Analyst HTTP API (`backend/`)
 
-**Producer:** Soham (`P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`). **Consumer:** Om (`frontend/`).
-All JSON keys use `snake_case`. Tuple keys from `nirbadh/impact.py` (`(origin_id, category)`) MUST be serialized as explicit lists of objects (`{"origin_id": "...", "category": "...", ...}`). `retention` is a fraction `0.0–1.0` (display `× 100` for `%`) or `null` when `maximum_cas == 0`.
+**Producer:** Soham (`P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`). **Reviewers / Consumers:** Om (`frontend/`), Srushti (`nirbadh/`).
 
-### `GET /study`
-Loads once per study revision. Returns:
+> **Review status:** Compatible baseline fields from earlier `ARCHITECTURE.md` are retained. **The 12 Contract C resolutions and serialization tables below are *Proposed* by Soham (`P0-T3`) and await explicit confirmation from Om and Srushti before marking frozen.**
+
+### The 12 Proposed Contract C Resolutions
+
+1. **`GET /study` payload:** Returns `study_id`, `revision`, `study_sha256`, `manifest`, `origins`, `facilities`, `cases`, `actions`, `failures` (ID, label, target, cause, persistent), labelled `criticality` rows (`target`, `label`, `new_isolated_zones`, `lost_pairs`, `lost_connections`, `extra_minutes`, `affected_origins`), `proof_trips` (list of `{origin_id, facility_id, case_id, label}`, or `[]` if absent), `edge_feature_map` (mapping `edge_id -> feature_id` for map highlights including shared stop features), `features` (local GeoJSON, HTTP gzip-compressed), `gaps`, and `absent`.
+2. **`POST /compare` input, defaults & action filtering:** Accepts `study_id`, `revision`, `case_id`, `level` (default `"default"`), `slots` (strict integer `0 | 1 | 2`), `policy_version` (default `"V1.0"`), `mode` (default `"standard"`), `weight_profile` (default `"equal_locations"`), `clock_ref` (default `null`), and `request_id`. Map wire `"equal_locations"` to engine/display `"equal locations"`. Filter validated study actions to `tuple(a for a in actions if set(a.clears) <= set(active))` before calling `compare()`, verifying any remaining `requires`/`conflicts` references explicitly so `compare()` never crashes on single-case runs (`STREET`/`TRANSIT`).
+3. **Plan identity & ordering:** Join sorted `action_ids` with `"+"`. Empty no-action plan uses `action_ids: []` and **`set_id: "none"`** everywhere across `/compare` and `/route`. Keep `roles` (`raw`, `recommended`, `review`, `usage_first`) as ordered lists of `action_ids` lists (`list[list[str]]`) to preserve ties. Preserve the engine's execution order in `steps`.
+4. **First-load flow:** After `GET /study`, the UI calls `POST /compare` once for the first valid case with `slots: 0` while staying on the `Baseline` tab (no failure overlay). This supplies a valid `run_id` so the user can inspect normal trips before clicking `Apply` (`slots = 0` yields `recovered == disrupted`).
+5. **`POST /compare` output:** Echoes request & study context plus `run_id`, `execution_mode`, `compute_ms`, `evaluations`, `warnings` (including study manifest warnings), `decision_reason`, `blocked_reason`, `maximum_cas`, `roles`, `excluded` (array of `{set_id, action_ids, reason}`), `unaddressed`, `baseline`, `disrupted`, `impact_from_baseline` (`B → D`), and `rows`. Each row carries `set_id`, `action_ids`, `spend`, `cas`, `esc`, `ls`, `rb`, `status`, `retention`, `retention_null_reason`, `uses`, `beneficiaries`, `steps`, `joint_restorations`, `recovered`, `change_from_disrupted` (`D → R`), `residual_from_baseline` (`B → R`), and `matched_means`.
+6. **Differences & steps:** Use `DifferenceJSON` below for `impact_from_baseline`, `change_from_disrupted`, `residual_from_baseline`, and per-step `change`. Convert `nirbadh` step key `"action"` to `"action_id"`, preserving `"benefit"` and `"cleared"`. Convert `joint_restorations` to array of `{origin_id, category}` while preserving `null` vs `[]`. `matched_means` exposes `{common_count, baseline, disrupted, recovered}`.
+7. **Zero max CAS & blocked coverage *(confirm nullable `recovered`)*:** `retention` is a fraction (`0.0–1.0`) or `null`. When `maximum_cas == 0`, return `retention: null` and `retention_null_reason: "no critical gain possible"`. When `hospital`/`market` coverage is unknown, return **HTTP 200** with `baseline`, `disrupted`, `impact_from_baseline`, `blocked_reason`, `maximum_cas: null`, empty `roles` lists, and `rows: []` — never calling `run.effects()`. *Proposed for Om/Srushti confirmation:* in this blocked-ranking case, allow `POST /route` with `set_id: "none"` to read `baseline` and `disrupted` directly, return `recovered: null`, and hide the `Recovered` tab.
+8. **`POST /route` identity & alternative facility:** Accepts `study_id`, `revision`, `run_id`, `set_id`, `origin_id`, `facility_id`, `request_id`. Returns matching IDs, `execution_mode`, `baseline`, `disrupted`, `recovered` (`TripJSON`, or `null` only in the blocked-ranking case above), and `alternative_reachable_facility`. A valid missing path is **HTTP 200**. Populate `alternative_reachable_facility: {facility_id, name, minutes_in_disrupted}` **only** when the requested site is confirmed `"no path"` or `"site closed"` in `disrupted` and a *different* site of the same category is reachable in `disrupted` (from `disrupted.nearest[(origin_id, category)]`); otherwise `null`. Never replace the pinned destination.
+9. **Trip details & leg aggregation:** Derive `status`, `minutes`, `null_reason`, `walk_minutes`, `wait_minutes`, `ride_minutes`, `boardings`, `edges`, and `legs`. Join raw Contract A edge metadata by `edge_id` for `service_name` and geometry. Merge adjacent `walk`/`alight` segments into one `"walk"` leg, each `"board"` as one `"wait"` leg, and consecutive `"ride"` segments on the same service and direction as one `"ride"` leg (`{kind, service_name, minutes, edge_ids}`). Verify summed durations and boarding count match `trip.minutes` and `board` edges. Reachable trips have `null_reason: null`; non-reachable trips set `null_reason = status`, `null` for minute fields, and empty `edges` and `legs`.
+10. **Run identity & cache isolation:** Compute `run_id` as a deterministic digest of normalized calculation inputs: `(study_id, revision, study_sha256, case_id, level, slots, policy_version, mode, weight_profile, clock_ref)` — excluding `request_id` and timings. Key route cache on `(run_id, set_id, origin_id, facility_id)`. Always echo the current `request_id` even on cache hits. Keep runs in memory; never fall back to a global "last run".
+11. **Error envelope, status precedence & restart recovery:** Every non-200 response returns `{ "error": "<readable>", "field": "<field_or_null>", "request_id": "<echo>" }`. Precedence:
+    - **`503`** — study bundle unavailable or failed Contract A validation on disk.
+    - **`422`** — malformed payload, non-int/out-of-range `slots`, or unsupported `level` / `policy_version` / `mode` / `weight_profile`.
+    - **`404`** — unknown `study_id`.
+    - **`409`** — stale `revision`, or a known `run_id` belonging to a different `study_id` / `revision`.
+    - **`404`** — unknown `case_id`, `run_id` (e.g. after server restart), `set_id`, `origin_id`, or `facility_id`.
+    - On missing `run_id` after restart, the UI repeats the same `POST /compare` and retries that `POST /route` once if still current; all other errors show an explicit `Retry` path.
+12. **Execution mode:** Expose `execution_mode ∈ {"live", "cached", "recorded_playback"}` on every `/compare` and `/route` response. Optional playback uses only verified saved responses from the exact same `study_id`/`revision`/`study_sha256`, displays a prominent `PLAYBACK` badge, and is never reported as live evidence.
+
+### Field-Level Serialization Tables *(Proposed — Verify Against `nirbadh/impact.py`)*
+
+All JSON keys use `snake_case`, deterministic ordering, and JSON-safe arrays — never stringified Python tuple keys.
+
+| `DifferenceJSON` Field | Proposed Wire Value |
+|---|---|
+| `lost_sites` | Object `{ "<origin_id>": ["<facility_id>", ...] }` |
+| `lost_pairs` | Array of `{ "origin_id": str, "category": str }` |
+| `delays` | Array of `{ "origin_id": str, "category": str, "delay_minutes": float }` *(positive increase only)* |
+| `restored` | Array of `{ "origin_id": str, "category": str, "minutes": float }` *(newly reachable time)* |
+| `affected_origins`, `affected_zones` | Arrays of IDs (`list[str]`) |
+| `newly_isolated` | Object `{ "complete": [...], "critical": [...], "medical": [...] }` *(newly isolated zone IDs)* |
+| `isolated_zone_change` | Object `{ "complete": int, "critical": int, "medical": int }` *(signed count change)* |
+| `connected`, `reachable_pairs`, `missing_pairs`, `connections` | Signed integer changes (`after - before`) |
+| `connected_pp`, `connectivity_pp`, `mean_minutes` | Signed floats (`pp` or `minutes`); preserve `null` where undefined |
+
+**`SnapshotJSON` required fields:**
+`connected`, `total_origins`, `connected_pct`, `total_pairs`, `reachable_pairs` *(derived from `len(snapshot.minutes)`)*, `missing_pairs`, `mean_minutes`, `connections`, `possible_connections`, `connectivity_pct`, `by_category`, `isolated_zones`, `partial_zones`, `isolation`, `global_gaps`, `nearest` (array of `{origin_id, category, facility_id, minutes}`), and `blocked_edges` (array of `{edge_id, reasons}`). Keep baseline gaps separate from newly lost destinations.
+
+### Expected Hand-Case API Example *(Proposed — Not Yet Captured from Running Service)*
+
+Request (`POST /compare`):
 ```json
 {
-  "study_id": "mumbai-dadar-best212",
-  "revision": "v1",
-  "manifest": { "...": "Contract A manifest" },
-  "origins": [{ "id": "O1", "zone": "Z_DADAR_E", "label": "Dadar East (proxy)", "coords": [72.845, 19.012] }],
-  "facilities": [{ "id": "F_H1", "name": "Tata Memorial Hospital", "category": "hospital", "available": true, "coords": [72.843, 19.005] }],
-  "cases": [{ "case_id": "BOTH", "label": "Crossing + BEST 212", "level": "default", "failure_ids": ["closed-crossing", "closed-bus-212"] }],
-  "actions": [{ "id": "ACT_CROSSING", "label": "Reopen crossing", "effort": 1, "clears": ["closed-crossing"], "requires": [], "conflicts": [] }],
-  "criticality": [{ "target": "ASSET_CROSSING_1", "new_isolated_zones": 0, "lost_pairs": 0, "lost_connections": 0, "extra_minutes": 0.0, "affected_origins": [] }],
-  "features": { "type": "FeatureCollection", "features": [] },
-  "gaps": [],
-  "absent": []
-}
-```
-
-### `POST /compare`
-Request:
-```json
-{
-  "study_id": "mumbai-dadar-best212",
+  "study_id": "hand-case-synthetic",
   "revision": "v1",
   "case_id": "BOTH",
   "level": "default",
@@ -213,109 +231,13 @@ Request:
   "mode": "standard",
   "weight_profile": "equal_locations",
   "clock_ref": null,
-  "request_id": "req-001"
+  "request_id": "hand-001"
 }
 ```
-Response (`200 OK`):
-```json
-{
-  "run_id": "run-abc123",
-  "request_id": "req-001",
-  "study_id": "mumbai-dadar-best212",
-  "revision": "v1",
-  "case_id": "BOTH",
-  "level": "default",
-  "slots": 1,
-  "policy_version": "V1.0",
-  "mode": "standard",
-  "execution_mode": "live",
-  "weight_profile": "equal_locations",
-  "compute_ms": 4.2,
-  "evaluations": 4,
-  "warnings": [],
-  "blocked_reason": null,
-  "decision_reason": "Highest eligible benefit",
-  "maximum_cas": 5.0,
-  "roles": {
-    "raw": [["ACT_CROSSING"]],
-    "recommended": [["ACT_CROSSING"]],
-    "review": [],
-    "usage_first": [["ACT_BUS"]]
-  },
-  "unaddressed": {},
-  "excluded": [],
-  "baseline": { "$ref": "SnapshotJSON" },
-  "disrupted": { "$ref": "SnapshotJSON" },
-  "rows": [
-    {
-      "set_id": "ACT_CROSSING",
-      "action_ids": ["ACT_CROSSING"],
-      "spend": 1,
-      "cas": 5.0,
-      "esc": 2.0,
-      "ls": 0.0,
-      "rb": 7.0,
-      "retention": 1.0,
-      "retention_null_reason": null,
-      "status": "automatic",
-      "uses": 3,
-      "beneficiaries": ["O3"],
-      "steps": [{ "action_id": "ACT_CROSSING", "benefit": 7.0, "cleared": ["closed-crossing"] }],
-      "joint_restorations": null,
-      "recovered": { "$ref": "SnapshotJSON" },
-      "change_from_disrupted": { "$ref": "DifferenceJSON" },
-      "residual_from_baseline": { "$ref": "DifferenceJSON" },
-      "matched_means": { "common_count": 4, "baseline": 4.5, "disrupted": 7.5, "recovered": 7.5 }
-    }
-  ]
-}
-```
-*Note on `set_id`:* Join sorted `action_ids` with `+` (`""` or `"none"` for empty no-action set; define once and keep consistent across `/compare` and `/route`). `SnapshotJSON` carries `connected`, `total_origins`, `connected_pct`, `total_pairs`, `reachable_pairs`, `missing_pairs`, `mean_minutes`, `connections`, `possible_connections`, `connectivity_pct`, `by_category`, `isolated_zones`, `partial_zones`, `isolation`, `global_gaps`, `nearest` (list of `{origin_id, category, facility_id, minutes}`), and `blocked_edges` (list of `{edge_id, reasons}`).
-
-### `POST /route`
-Request:
-```json
-{
-  "study_id": "mumbai-dadar-best212",
-  "revision": "v1",
-  "run_id": "run-abc123",
-  "set_id": "ACT_CROSSING",
-  "origin_id": "O1",
-  "facility_id": "F_H1",
-  "request_id": "req-002"
-}
-```
-Response (`200 OK` — a valid `no path` is **200**, never an error):
-```json
-{
-  "run_id": "run-abc123",
-  "request_id": "req-002",
-  "set_id": "ACT_CROSSING",
-  "origin_id": "O1",
-  "facility_id": "F_H1",
-  "execution_mode": "live",
-  "baseline": { "$ref": "TripJSON" },
-  "disrupted": { "$ref": "TripJSON" },
-  "recovered": { "$ref": "TripJSON" },
-  "alternative_reachable_facility": { "facility_id": "F_H2", "name": "...", "minutes_in_disrupted": 14.0 }
-}
-```
-Where `TripJSON` is `{ "status": "reachable" | "no path" | "site closed" | "unknown", "minutes": 13.0 | null, "null_reason": null | "no path", "walk_minutes": 5.0, "wait_minutes": 2.0, "ride_minutes": 6.0, "boardings": 1, "edges": [{ "edge_id": "e_001", "asset": "...", "kind": "ride", "service_name": "BEST 212", "minutes": 6.0 }] }`.
-
-### Error Envelope & Status Codes
-Every non-200 response returns `{ "error": "<readable reason>", "field": "<offending_field_or_null>", "request_id": "<echo>" }`:
-- **`404`** — unknown `study_id`, `case_id`, `set_id`, `origin_id`, `facility_id` or missing `run_id`.
-- **`409`** — stale `revision` or `run_id` mismatch.
-- **`422`** — invalid `slots` (not 0/1/2), unsupported `level`/`mode`/`weight_profile`, or malformed payload.
-- **`503`** — study bundle failed validation or unavailable on disk.
-
-### Memoization & Execution Mode Rules
-- Key caches on full normalized inputs `(study_id, revision, case_id, level, slots, policy_version, mode, weight_profile, clock_ref)` — plus `(set_id, origin_id, facility_id)` for `/route`.
-- Always expose `execution_mode` ∈ `{"live", "cached", "recorded_playback"}` and `compute_ms` separately from browser render time.
-- Never silently serve the "last run" when `run_id` is missing or stale.
+Expected key outputs: `roles.recommended = [["R"]]`, `roles.usage_first = [["G"]]`, `maximum_cas = 5.0`, `rows` for `set_id ∈ {"none", "G", "R", "U"}`. Sending the returned `run_id` to `POST /route` with `set_id = "R"`, `origin_id = "C"`, `facility_id = "H"` expects `baseline.minutes = 11.0`, `disrupted.status = "no path"` (`minutes = null`), `recovered.minutes = 17.0`. Once `backend/` is running (`P1-T3`), save live captured responses in `backend/examples/`.
 
 ---
 
 ## 6. Performance Sizing Notes
 
-With at most 6 actions and 2 slots there are `1 + 6 + 15 = 22` candidate sets (+ `B` = **23 state evaluations** max). Reusing `B` and evaluated subsets across `0/1/2` slot swaps avoids redundant searches. Measure actual Mumbai graph size, origin count and p95 latency in `P4-T3` before optimizing or dropping origins.
+With at most 6 actions and 2 slots there are `1 + 6 + 15 = 22` candidate sets (+ Baseline = **23 state evaluations** max). On Mumbai `v1` (`2,592` nodes, `6,775` edges, 4 actions), engine smoke timings are `~218–738 ms` (1 slot) and `~488–1,631 ms` (2 slots). Compress `GET /study` (gzip), reuse evaluated states across budgets, and measure full end-to-end engine, API, transfer, and browser render latencies separately in `P4-T3` (`V8`).
