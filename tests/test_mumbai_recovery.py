@@ -1,16 +1,20 @@
 """Independent checks for the reviewed Mumbai v1 scenario, without API dependencies."""
 
+import json
 import unittest
 from collections import defaultdict
+from datetime import time
 from heapq import heappop, heappush
 from itertools import combinations
 from math import fsum
+from statistics import median
 from unittest.mock import patch
 
 from nirbadh.mumbai import check_trip
 from nirbadh.recovery import criticality
 from nirbadh.routing import evaluate
-from tests.mumbai_replay import STUDY_PATH, compare_case, frozen_inputs
+from scripts.check_v1_reconciliation import MANIFEST_DIR
+from tests.mumbai_replay import STUDY_PATH, V1_SHA256, compare_case, frozen_inputs
 
 SEWREE = "ACT_SEWREE_ACCESS"
 TATA = "ACT_TATA_HOSP_APPROACH"
@@ -202,6 +206,59 @@ class MumbaiRecoveryTests(unittest.TestCase):
             self.assertEqual((removal.target, removal.harm[:3]), (target, counts))
             self.assertAlmostEqual(removal.harm[3], delay)
         self.assertEqual(ranking[0].affected_origins, [ORIGIN])
+
+    def test_two_slot_residual_closures_and_surviving_detours(self):
+        run = self.runs["BOTH"]
+        plan = (SEWREE, TATA)
+        state = run.rows[plan].recovered.state
+        self.assertEqual(state.active, {"closed-tilak-bridge", "closed-best-212-dir1"})
+        residual = run.effects(plan)["residual"]
+        self.assertFalse(residual["lost_sites"] or residual["lost_pairs"])
+        delays = residual["delays"]
+        self.assertEqual(set(delays), {("O_DADAR_E", "market"), ("O_PARSI_COLONY", "hospital")})
+        self.assertAlmostEqual(delays["O_DADAR_E", "market"], 0.0960)
+        self.assertAlmostEqual(delays["O_PARSI_COLONY", "hospital"], 0.2943)
+        # Restoring every category still leaves the bridge and bus detours in place.
+        for origin, site, minutes in [("O_DADAR_E", "F_M_CSM", 20.6852),
+                                      ("O_DADAR_W", "F_H_TB", 34.9278)]:
+            trip = state.route(origin, site)
+            self.assertEqual(trip, run.disrupted.state.route(origin, site))
+            self.assertAlmostEqual(trip.minutes, minutes)
+            self.assertGreater(trip.minutes, run.baseline.state.route(origin, site).minutes)
+
+    def test_supporting_gtfs_observations_against_routed_edges(self):
+        path = MANIFEST_DIR / "mumbai_journey_traces.json"
+        report = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(report["study_canonical_sha256"], V1_SHA256)
+        self.assertEqual(report["gtfs_source"]["snapshot_id"], "mdb-3138-202612250028")
+        journeys = report["journeys"]
+        self.assertCountEqual([(j["origin_id"], j["facility_id"]) for j in journeys],
+                              [("O_DADAR_E", "F_H_TATA"), ("O_DADAR_W", "F_H_TB")])
+        for journey in journeys:
+            with self.subTest(journey=journey["journey_id"]):
+                trip = self.runs["BOTH"].baseline.state.route(
+                    journey["origin_id"], journey["facility_id"])
+                gtfs = journey["gtfs_independent_calculation"]
+                walks = journey["frozen_graph_components"]
+                # Recompute from observations, independently of the report's totals.
+                departures = [time.fromisoformat(t) for t in gtfs["first_stop_departures"]]
+                seconds = [t.hour * 3600 + t.minute * 60 + t.second for t in departures]
+                wait = median(b - a for a, b in zip(seconds, seconds[1:])) / 120
+                segments = gtfs["ride_segments"]
+                rides = [median(s["observed_seconds"]) / 60 for s in segments]
+                asset = journey["asset_id"]
+                board = gtfs["board_stop"]["pattern_index"]
+                alight = gtfs["alight_stop"]["pattern_index"]
+                expected = [(e["edge_id"], e["minutes"]) for e in walks["initial_walk_edges"]]
+                expected.append((f"{asset}_s{board:02d}_board", wait))
+                expected.extend((f"{asset}_s{s['pattern_index']:02d}_ride", duration)
+                                for s, duration in zip(segments, rides))
+                expected.append((f"{asset}_s{alight:02d}_exit", 0))
+                expected.extend((e["edge_id"], e["minutes"]) for e in walks["final_walk_edges"])
+                self.assertEqual([e.id for e in trip.edges], [key for key, _ in expected])
+                for edge, (_, duration) in zip(trip.edges, expected):
+                    self.assertAlmostEqual(edge.minutes, round(duration, 4), msg=edge.id)
+                self.assertAlmostEqual(trip.minutes, fsum(t for _, t in expected), delta=0.01)
 
     def test_two_best_traces_against_source_intervals(self):
         # Pinned v1 GTFS medians in seconds. Walking sums come from the
