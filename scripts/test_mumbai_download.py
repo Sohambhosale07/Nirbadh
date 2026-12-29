@@ -1,6 +1,7 @@
 """Offline download tests. Run python -m unittest scripts.test_mumbai_download."""
 import hashlib
 import io
+import shutil
 import tempfile
 import unittest
 import uuid
@@ -14,7 +15,7 @@ class ArchiveTests(unittest.TestCase):
     def setUp(self):
         tmp = Path(tempfile.gettempdir()) / f"nirbadh-test-{uuid.uuid4().hex}"
         tmp.mkdir()
-        self.addCleanup(tmp.rmdir)
+        self.addCleanup(shutil.rmtree, tmp, True)
         self.dest = tmp / "archive.zip"
         self.addCleanup(self.dest.unlink, missing_ok=True)
         self.data = b"verified"
@@ -59,3 +60,9 @@ class ArchiveTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "MD5"):
                 fetch_archive(dict(self.src, expected_md5="0" * 32))
         self.assertFalse(self.dest.exists())
+
+    def test_connect_error_leaves_no_partial_file(self):
+        with patch("urllib.request.urlopen", side_effect=OSError("network unreachable")):
+            with self.assertRaisesRegex(OSError, "network unreachable"):
+                fetch_archive(self.src)
+        self.assertEqual(list(self.dest.parent.iterdir()), [])

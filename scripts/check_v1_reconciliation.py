@@ -100,9 +100,13 @@ def verify_study_response(study: dict, response: dict) -> None:
     if response.get("study_sha256") != digest(study):
         raise ValueError("GET /study has the wrong canonical study_sha256")
     returned = response.get("manifest")
+    if not isinstance(returned, dict):
+        raise ValueError("GET /study manifest must be a JSON object")
     for field, value in manifest.items():
-        if not isinstance(returned, dict) or field not in returned or returned[field] != value:
+        if field not in returned or returned[field] != value:
             raise ValueError(f"GET /study differs at manifest.{field}")
+    if returned.keys() != manifest.keys():
+        raise ValueError("GET /study manifest keys differ from Contract A")
     if response.get("absent") != study["absent"] or response.get("gaps") != []:
         raise ValueError("GET /study coverage differs from the reviewed Mumbai inventory")
 
@@ -161,6 +165,19 @@ def run_checks(study_response: Path | None = None) -> dict:
             raise AssertionError(f"FAIL [{name}]: {detail}")
 
     intake = json.loads(INTAKE_PATH.read_text(encoding="utf-8"))
+    missing = [
+        p.relative_to(REPO_ROOT).as_posix()
+        for p in (STUDY_PATH, GEOJSON_PATH)
+        if not p.is_file()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            "Missing required local derived file(s): "
+            + ", ".join(missing)
+            + ". Run scripts/fetch_mumbai_data.py and scripts/build_mumbai_study.py first, "
+            "or run scripts/check_clean_replay.py --mumbai-study <PATH_TO_STUDY_JSON> "
+            "to validate a standalone frozen study without raw archives."
+        )
     study = json.loads(STUDY_PATH.read_text(encoding="utf-8"))
     geojson = json.loads(GEOJSON_PATH.read_text(encoding="utf-8"))
     origin_reg = json.loads(ORIGIN_REG_PATH.read_text(encoding="utf-8"))
@@ -173,7 +190,14 @@ def run_checks(study_response: Path | None = None) -> dict:
     archive_results = {}
     for src in intake["mumbai_intake_scope"]["sources"]:
         raw_path = REPO_ROOT / src["local_raw_path_gitignored"]
-        record(f"raw_exists:{src['snapshot_id']}", raw_path.exists(), str(src["local_raw_path_gitignored"]))
+        if not raw_path.is_file():
+            raise FileNotFoundError(
+                f"Missing required raw archive: {src['local_raw_path_gitignored']}. "
+                "Run scripts/fetch_mumbai_data.py to download and verify the pinned archives, "
+                "or run scripts/check_clean_replay.py --mumbai-study <PATH_TO_STUDY_JSON> "
+                "to validate a standalone frozen study without raw archives."
+            )
+        record(f"raw_exists:{src['snapshot_id']}", True, str(src["local_raw_path_gitignored"]))
         size, md5, sha = hash_file(raw_path)
         ss = study_sources.get(src["snapshot_id"], {})
         ok = (
@@ -316,9 +340,10 @@ def run_checks(study_response: Path | None = None) -> dict:
         "status": "v1_precheck_pass",
         "study_id": study["manifest"]["study_id"],
         "revision": study["manifest"]["revision"],
+        "study_canonical_sha256": digest(study),
         "ran_at_utc": datetime.now(tz=timezone.utc).isoformat(),
         "archives": archive_results,
-        "counts": actual,
+        "counts": {**actual, "rejected_attachments": counts.get("rejected_attachments", 0)},
         "facility_categories": fac_cats,
         "checks_passed": sum(1 for c in checks if c["status"] == "passed"),
         "checks_total": len(checks),

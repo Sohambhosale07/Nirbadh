@@ -4,7 +4,7 @@
 
 > **Exclusive Ownership Lock:** Other members must **not** implement Sachin's tasks or edit Sachin's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
 > - **Assigned Task IDs (7):** `P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`, `P5-T5`
-> - **Owned Directories / Files:** `data/fixtures/hand/`, `data/manifests/`, `scripts/`, `SACHIN.md`
+> - **Owned Directories / Files:** `data/fixtures/hand/`, `data/manifests/`, `data/studies/mumbai/` *(proposed after D3 clearance)*, `scripts/`, `SACHIN.md`
 > - **Feature Branch Pattern:** `sachin/<topic>`
 > - **Second Reviewer & Backup:** Soham (study loading & coordination backup); Srushti (asset mapping review)
 > - **Agent Git Rule:** Never commit or push automatically. Run `git commit` and `git push` **only** when Sachin explicitly says **`"commit and push"`** (only on Sachin's feature branch, never directly to `main`).
@@ -21,9 +21,9 @@
   - `P2-T1` (**Done**) — Downloaded and verified Mumbai GTFS (`mdb-3138-202612250028.zip`, MIT-0) & OSM (`western-zone-261228.osm.pbf`, ODbL 1.0) into gitignored `data/raw/`; built Contract A Mumbai bundle (`data/derived/mumbai/study.json` + `display.geojson`, `2,592` nodes / `6,775` edges / `8` origins / `19` facilities / `57` distinct GTFS stops / `0` rejected attachments) and tracked registers + `data/manifests/MUMBAI_INTAKE_REPORT.md`. Unblocks Srushti (`P2-T2`) and Soham (`P2-T3`).
   - `P3-T2` (**Done**) - Four synthetic actions frozen against the reviewed v1 study. Published in c99e271 with validation evidence in 722d81f.
 - **Remaining checks**
-  - `P4-T1` has data and service evidence. Confirm the study choice with Srushti, then inspect the integrated HTTP response, visible credits, proxy labels and schematic transit with Soham and Om.
-  - `P5-T1` has passed a supplied-bundle rehearsal. Final replay waits on `P4-T1`, the approved distribution package and Soham's frozen revision and `README.md` (`P4-T3`).
-  - `P5-T5` waits on Srushti's verified analytical evidence, Om's video and Soham's non-owner checks (`P5-T4`). See the [submission audit](data/manifests/ROUND2_SUBMISSION_DRAFT.md).
+  - `P4-T1` has data (`25/25` local precheck + `1/1` live `GET /study` = `26/26`), network/access/journey evidence, and static `frontend/` source audit evidence. **Open blockers:** critical `C1` (`GET /study` `cases[].case_id` vs `frontend/` `CaseInfo.id`), display/wording items `B1–B5`, and live rendered `1280×720` Chrome check (`DevToolsActivePort` unavailable here).
+  - `P5-T1` has offline & isolated clean-clone rehearsals plus `check_clean_replay.py --full-repo` ready. Final replay waits on `P4-T1`, Decision **D3**, and Soham's frozen revision and `README.md` (`P4-T3`).
+  - `P5-T5` waits on `P4-T1`, `P5-T1`, Srushti's `P5-T2` evidence sheet, Om's `P5-T3` video, and Soham's `P5-T4` / D4 non-owner checks. See the [submission audit](data/manifests/ROUND2_SUBMISSION_DRAFT.md).
 
 ---
 
@@ -44,12 +44,12 @@
 ## Domain Decisions & Evidence Checklists (Mumbai Only)
 
 - **Source & corridor rules:** Pin exact URL, snapshot ID (`mdb-3138-202612250028` / `western-zone-261228.osm.pbf`), SHA-256 checksum, retrieval date, licence/terms and redistribution status in `data/manifests/`. Keep unmodified archives inside gitignored `data/raw/`.
-- **Platform & entrance separation:** Keep Tata Memorial Hospital entrance (`node 7052388277` check), Pritam Hotel stop and **both** Khodadad Circle platforms (`node 9788462283` and `node 9739425785`, ~515 m apart straight-line) as distinct nodes with independent legal walking attachments (provisional `150 m` search radius). Never merge stops by name.
+- **Platform & proxy separation:** Keep Tata Memorial Hospital routing proxy (`node 7052388277`; physical entrances unverified), Pritam Hotel stop and **both** Khodadad Circle platforms (`node 9788462283` and `node 9739425785`, ~515 m apart straight-line) as distinct nodes with independent legal walking attachments (provisional `150 m` search radius). Never merge stops by name.
 - **Shape-free GTFS discipline:** Because `mdb-3138` omits `shapes.txt`, do **not** attach a bus segment to a closed street via proximity. Keep transit geometry tagged `derived_schematic` and author a direct service suspension separately unless street alignment is independently verified.
 - **Weight & category honesty:** Default to `P = 1`, `V = 1` (`equal locations`). Never infer shelter status from a school or residents from building footprint area. If `hospital` or `market` inventory is unresolved, explicitly flag full V1.0 ranking unavailable.
 - **Evidence register handoffs:**
   - `P2-T1` origin register: stable `origin_id`/`zone_id`, legal walk link, coverage status, `population: null` (`equal locations`).
-  - `P2-T1` service register: deduplicated entrances per facility ID, `available` status (`true`/`false`/`null`).
+  - `P2-T1` service register: deduplicated facility routing proxies per facility ID (physical entrances unverified), `available` status (`true`/`false`/`null`).
   - `P3-T2` action register: `action_id`, label, effort (`1` slot), exact `clears`, persistent constraints, affected edges & explicit exclusion list.
   - `P4-T1` wording check: confirm `Om`'s UI labels and `Soham`'s manifest match before `P5-T3` recording.
 - **If blocked:** Log the failed source/reason in `MASTER_TASK_BOARD.md`, never swap data under the same `revision`, and continue `P1-T1` / manifest documentation while coordinating with Soham.
@@ -111,27 +111,45 @@ The updated fetcher checked both cached archives in that copy. Run `python -m un
 
 This rehearsal reused local archives and dependencies. Final sign-off still requires a fresh clone using only the frozen README, including dependency setup, source retrieval and displayed credits. Record any missing instructions and repeat after corrections.
 
-### Handoff on `sachin/mumbai-validation-reproducibility` (29 December 2026)
+### Handoff on `sachin/mumbai-validation-reproducibility` (Historical PR #9 snapshot, `9415564` → merged `42da1f8`)
 
 **Base:** `9415564` (PRs #6, #7, #8 merged on `origin/main`). Preserved all 11 prior uncommitted improvements (atomic download checks, `--study-only` build mode, Contract C `GET /study` validator, replay tests, access/crossing/KEM/Sewree-junction evidence) and added independent V2 journey traces, D3 notice draft, clean-install guide, demo narration, and live HTTP backend verification. Frozen study remains `mumbai-dadar-best212` `v1`, canonical JSON SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`.
 
-- **Live HTTP verification (`backend/` unmodified):** Installed `backend/requirements.txt` into `.venv` (`osmium 4.4.0`, `fastapi 0.115.0`, `starlette 0.38.6`, `pydantic 2.14.4`, `uvicorn 0.32.0`, `httpx 0.28.1`; `pip check` clean). Launched `python -m backend --study data/derived/mumbai/study.json --host 127.0.0.1 --port 18000` and verified HTTP `200` on `GET /study` (`2,853,460` bytes), `POST /compare` (`BOTH`, `slots=1`, `recommended=[["ACT_SEWREE_ACCESS"]]`, `usage_first=[["ACT_TATA_HOSP_APPROACH"]]`, `execution_mode=live`, `compute_ms=699.538`), and `POST /route` (`O_DADAR_E -> F_H_TATA`: `17.9038` → `no path` → `no path`; `O_DADAR_W -> F_H_TB`: `29.7552` → `34.9278` → `34.9278`). `scripts/check_v1_reconciliation.py --study-response data/derived/mumbai/study-response.json` passed **26/26** against the live HTTP payload (distinct from the earlier isolated `StudyService` check).
-- **Task A — Independent V2 journey traces (supporting evidence for Srushti):** Added `scripts/verify_mumbai_journeys.py`, `scripts/test_mumbai_journeys.py` and [mumbai_journey_traces.json](data/manifests/mumbai_journey_traces.json). Independently verified from `mdb-3138-202612250028.zip` plus frozen-graph walking edges: `O_DADAR_E -> F_H_TATA` (`BEST 67` dir 1) `17.9038` vs `17.9038 min` (`diff 0.0000`); `O_DADAR_W -> F_H_TB` (`BEST 212` dir 1) `29.7551` vs `29.7552 min` (`diff 0.0001`, explained by 4-decimal per-edge ride rounding). Does not close Srushti's `P4-T2`.
-- **Task B — D3 licensing & redistribution preparation:** Prepared [NOTICE_PROPOSED.txt](data/manifests/NOTICE_PROPOSED.txt) and expanded [MUMBAI_INTAKE_REPORT.md §9](data/manifests/MUMBAI_INTAKE_REPORT.md#9-d3-redistribution-review) with actual archive header/file inspection, ODbL 1.0 §§4.2–4.6 obligations, map/video/offline attribution rules, and remaining team confirmations. Frozen `v1` bytes untouched; nothing placed in `data/studies/mumbai/`.
-- **Tasks C & D — Clean-install guide, rehearsal & demo narration:** Created [CLEAN_REPLAY_AND_DEMO_PREP.md](data/manifests/CLEAN_REPLAY_AND_DEMO_PREP.md) with Windows setup/troubleshooting, missing `README.md` items for Soham (`P4-T3`), 30-second opening (`0:00–0:30`) and closing (`3:30–4:00`) narration, and concise judge Q&A backup. Fresh isolated clone rehearsal (`data/raw/` and `data/derived/` absent) passed `python -S scripts/check_clean_replay.py --mumbai-study <external_study>` (`51c72e19...`, `6,673` embedded features, 3 cases at `0/1/2` slots, 32 owned files clean).
-- **D2 & D3 status:** Sachin's data review recommends keeping unchanged verified `v1` for the 30 Dec noon IST checkpoint (awaiting Srushti's confirmation). No new revision or public release authorized.
+- **Live HTTP verification (`backend/` unmodified):** Installed `backend/requirements.txt` into `.venv` (`osmium 4.4.0`, `fastapi 0.115.0`, `starlette 0.38.6`, `pydantic 2.14.4`, `uvicorn 0.32.0`, `httpx 0.28.1`; `pip check` clean). Launched `python -m backend --study data/derived/mumbai/study.json --host 127.0.0.1 --port 18000` and verified HTTP `200` on `GET /study` (`2,853,460` bytes), `POST /compare` (`BOTH`, `slots=1`, `recommended=[["ACT_SEWREE_ACCESS"]]`, `usage_first=[["ACT_TATA_HOSP_APPROACH"]]`, `execution_mode=live`, `compute_ms=699.538`), and `POST /route` (`O_DADAR_E -> F_H_TATA`: `17.9038` → `no path` → `no path`; `O_DADAR_W -> F_H_TB`: `29.7552` → `34.9278` → `34.9278`). `scripts/check_v1_reconciliation.py --study-response data/derived/mumbai/study-response.json` passed **26/26** (`25/25` local + `1/1` live `GET /study`).
+- **Task A — Independent V2 journey traces:** Added `scripts/verify_mumbai_journeys.py`, `scripts/test_mumbai_journeys.py` and [mumbai_journey_traces.json](data/manifests/mumbai_journey_traces.json). Verified from `mdb-3138-202612250028.zip` plus frozen-graph walking edges: `O_DADAR_E -> F_H_TATA` (`BEST 67` dir 1) `17.9038` vs `17.9038 min` (`diff 0.0000`); `O_DADAR_W -> F_H_TB` (`BEST 212` dir 1) `29.7551` vs `29.7552 min` (`diff 0.0001`). *(Subsequently cross-checked by Srushti in PR #12 `2a7ba1c`.)*
+- **Task B — D3 licensing & redistribution preparation:** Prepared [NOTICE_PROPOSED.txt](data/manifests/NOTICE_PROPOSED.txt) and expanded [MUMBAI_INTAKE_REPORT.md §9](data/manifests/MUMBAI_INTAKE_REPORT.md#9-d3-redistribution-review). Frozen `v1` bytes untouched; nothing placed in `data/studies/mumbai/`.
+- **Tasks C & D — Clean-install guide, rehearsal & demo narration:** Created [CLEAN_REPLAY_AND_DEMO_PREP.md](data/manifests/CLEAN_REPLAY_AND_DEMO_PREP.md). Isolated clone rehearsal (`data/raw/` and `data/derived/` absent) passed `python -S scripts/check_clean_replay.py --mumbai-study <external_study>`.
 
-| Check on `sachin/mumbai-validation-reproducibility` | Discovered | Passed | Skipped | Failures | Errors |
+---
+
+### Handoff on `sachin/p4-t1-final-v1-validation` (Current, 29 December 2026)
+
+**Base:** `main` at `2a7ba1c` (includes Srushti's PR #10 & #12 and Om's PR #11). Decision **D2 is closed** (`v1` locked by both Sachin and Srushti: `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`). Decision **D1** has both Srushti's and Om's confirmations, ready for Soham to formally freeze Contract C.
+
+- **4-subagent loophole audit & Sachin-owned fixes applied:**
+  - `scripts/validate_study.py`: strict `int` checks (`effort == 1` rejects `bool`/`float`, `manifest.counts` dict & `int` guard), non-empty `str` checks for `asset`/`zone`/`target`, mixed-tz `service_window` rejection, fixed-point `requires`/`conflicts` pruning in `verify_engine_runs()`, and 8 new negative self-test cases.
+  - `scripts/check_clean_replay.py`: `--full-repo` scan flag, `_is_skipped()` checked on repo-relative path parts (prevents 0-file false PASS under paths containing `dist`/`.local`), forward-slash Windows + `/home/` leak patterns, and safe `UnicodeDecodeError` handling.
+  - `scripts/check_v1_reconciliation.py`: actionable missing-input errors, strict `manifest.keys()` parity in `verify_study_response()`, top-level `study_canonical_sha256` and `rejected_attachments` in regenerated [v1_precheck_evidence.json](data/manifests/v1_precheck_evidence.json).
+  - `scripts/verify_mumbai_journeys.py`: guarded `calendar.txt` lookup, single-boarding/phase validation, route/stop assertion in `build_report()`, and `parent.mkdir` before `--write-report` (also added to `check_mumbai_network.py` and `review_mumbai_access.py`).
+  - `scripts/inspect_mumbai_osm.py`: reject mismatched `--bbox` against cached corridor unless `--refresh`.
+  - Manifests & docs: updated `round2_intake_manifest.json` (`p2_t1_status`, `distance_calculation_v1`), `mumbai_action_register.json` (`frozen_v1_study_label`), `MUMBAI_COLUMN_MAPPING.md` (actual `v1` implementation notes), `NOTICE_PROPOSED.txt` (ODbL §§4.4–4.6 scope/offer), `CLEAN_REPLAY_AND_DEMO_PREP.md` (frontend build, `osmium>=4.0,<5.0` fix, verified `v1` demo anchor numbers & crossing Q&A), `MUMBAI_INTAKE_REPORT.md`, and `ROUND2_SUBMISSION_DRAFT.md`.
+- **Cross-boundary bugs handed off (`backend/` / `frontend/` unmodified — see [MUMBAI_INTAKE_REPORT.md](data/manifests/MUMBAI_INTAKE_REPORT.md#final-map-check)):**
+  - **`C1` (critical runtime blocker):** `GET /study` emits `cases[].case_id` / `failure_ids`, while `frontend/` reads `CaseInfo.id` (blocks initial bootstrap, case dropdown, Apply & Reset).
+  - **`B1–B5`:** walk edges tagged `"schematic"` on selected-trip tooltips (`NetworkMap.tsx:434`); `< 18` badge cap drops all 6 Tilak `×` markers in `BOTH` (`NetworkMap.tsx:355`); `_build_asset_labels` uses closure sentences/drops `dir 1` (`backend/service.py:409-422`); initial dimmed `BASELINE · PENDING` boot (`App.tsx:48, 238, 245`); inline Tilak/Sewree/Tata proxy caveats & unmatched `R − D` mean delta label; `*.tsbuildinfo` gitignore note.
+- **Live rendered `1280×720` browser blocker (`P4-T1` stays `Pending`):** Started `python -m backend --study data/derived/mumbai/study.json --frontend-dist frontend/dist --host 127.0.0.1 --port 18000` cleanly, but Chrome remote debugging (`DevToolsActivePort`) was unavailable here. Fix `C1` (+ `B1–B5`), enable Chrome debugging (or review Om's screenshots) to close `P4-T1`.
+
+| Check on `sachin/p4-t1-final-v1-validation` (`2a7ba1c`) | Discovered | Passed | Skipped | Failures | Errors |
 |---|---:|---:|---:|---:|---:|
-| `python -m unittest discover -s tests -t . -v` | 34 | 34 | 0 | 0 | 0 |
-| `python -m unittest discover -s scripts -v` | 17 | 17 | 0 | 0 | 0 |
-| `python -m unittest backend.tests.test_api -v` | 8 | 8 | 0 | 0 | 0 |
-| `python -m unittest discover -v` (root, includes `backend/` + `tests/`) | 42 | 42 | 0 | 0 | 0 |
+| `python -m unittest discover -v` (root: `tests/` + `backend/`) | 51 | 51 | 0 | 0 | 0 |
+| `python -m unittest discover -s scripts -v` | 26 | 26 | 0 | 0 | 0 |
+| `python -m tests.mumbai_replay` | — | PASS | 0 | 0 | 0 |
+| `check_v1_reconciliation.py` (local / `--study-response`) | 25 / 26 | 25 / 26 | 0 | 0 | 0 |
+| `check_clean_replay.py` (owned / `--full-repo`) | 32 / 78 | PASS | 0 | 0 | 0 |
 
 **Remaining dependencies by teammate:**
-- **Srushti:** Confirm Decision D2 (`v1` vs `v2`), sign off `P3-T3` Mumbai recovery & `P4-T2` / `P5-T2` (`V2–V5`) using supporting traces in `data/manifests/mumbai_journey_traces.json`.
-- **Soham:** Obtain Om/Srushti sign-off on Contract C (`P0-T3`), complete `P2-T3`/`P3-T4`/`P4-T3` (`README.md`, `V6`/`V8` timings), resolve D3 notice packaging & D4 repo visibility/privacy audit (`P5-T4`).
-- **Om:** Build and verify `frontend/` (`P0-T4`–`P4-T4`, `1280×720` rendered OSM/GTFS credits, proxy labels, schematic transit wording) and record 3–5 min video (`P5-T3`).
-- **Sachin:** Complete visual/credit sign-off in `P4-T1`, clean-clone replay solely from Soham's frozen `README.md` (`P5-T1`), and final Unstop audit (`P5-T5`).
+- **Soham:** Fix `C1` typing (`CaseInfoJSON` with `case_id`/`failure_ids`) and optional `B3` asset labels; freeze Contract C (`P0-T3`), complete `P1-T3`/`P2-T3`/`P3-T4`, Decision **D3** (`NOTICE_PROPOSED.txt` + optional tracked study), `P4-T3` (`README.md`, `V6`, `V8`), and Decision **D4** / `P5-T4` non-owner checks.
+- **Om:** Fix `C1` (`c.case_id`) + `B1–B2`/`B4–B5` in `frontend/`; confirm live `1280×720` Mumbai `v1` visuals for `P4-T1`, complete `P4-T4` (`V7`), and record 3–5 min video (`P5-T3`, `V9`).
+- **Srushti:** `P5-T2` final signed evidence sheet (after `P4-T3`).
+- **Sachin:** Close `P4-T1` after `C1` + visual check, run `P5-T1` clean-clone replay solely from Soham's frozen `README.md`, and complete final Unstop audit (`P5-T5`).
 
-**Key reproduction commands (from repo root, `.venv` Python 3.12.10):** `python -m unittest discover -v`, `python -m unittest discover -s scripts -v`, `python scripts/check_v1_reconciliation.py`, `python scripts/check_mumbai_network.py`, `python scripts/review_mumbai_access.py`, `python scripts/verify_mumbai_journeys.py`, `python scripts/check_clean_replay.py --mumbai-study data/derived/mumbai/study.json`.
+**Key reproduction commands (from repo root, `.venv` Python 3.12.10):** `python -m unittest discover -v`, `python -m unittest discover -s scripts -v`, `python -m tests.mumbai_replay`, `python scripts/check_v1_reconciliation.py`, `python scripts/check_mumbai_network.py`, `python scripts/review_mumbai_access.py`, `python scripts/verify_mumbai_journeys.py`, `python scripts/check_clean_replay.py --mumbai-study data/derived/mumbai/study.json`, `python scripts/check_clean_replay.py --full-repo`.

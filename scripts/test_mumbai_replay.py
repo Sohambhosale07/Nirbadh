@@ -6,8 +6,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import build_mumbai_study as build
+from scripts import check_clean_replay as replay
+from scripts import check_v1_reconciliation as recon
 from scripts.build_hand_fixture import build_hand_study
-from scripts.check_clean_replay import check_mumbai_study
+from scripts.check_clean_replay import check_mumbai_study, repo_scan_files
 from scripts.check_v1_reconciliation import digest, verify_study_response
 
 
@@ -102,6 +104,69 @@ class StudyResponseTests(unittest.TestCase):
                 verify_study_response(self.study, {**self.response, "criticality": invalid})
         with self.assertRaisesRegex(ValueError, "proof_trips"):
             verify_study_response(self.study, {**self.response, "proof_trips": [{"case_id": "BOTH"}]})
+
+
+class HelperGuardTests(unittest.TestCase):
+    def test_reconciliation_missing_derived_gives_actionable_error(self):
+        missing = build.REPO_ROOT / "data" / "derived" / "mumbai" / "__nonexistent__.json"
+        with patch.object(recon, "STUDY_PATH", missing):
+            with self.assertRaisesRegex(FileNotFoundError, "fetch_mumbai_data.py"):
+                recon.run_checks()
+
+    def test_full_repo_scan_excludes_ignored_dirs_and_agents_md(self):
+        rels = {p.relative_to(build.REPO_ROOT).as_posix() for p in repo_scan_files(full_repo=True)}
+        for rel in rels:
+            parts = set(rel.split("/"))
+            self.assertFalse(parts & {".venv", "venv", "node_modules", "dist", "__pycache__", ".local"})
+            self.assertFalse(rel.startswith(("data/raw/", "data/derived/")))
+            self.assertNotEqual(rel, "AGENTS" + ".md")
+        self.assertIn("SACHIN.md", rels)
+        self.assertIn("backend/app.py", rels)
+        self.assertIn("frontend/src/App.tsx", rels)
+
+    def test_is_skipped_ignores_ancestor_directory_names(self):
+        fake_root = Path("C:/work/dist/.local/Nirbadh")
+        with patch.object(replay, "REPO_ROOT", fake_root):
+            self.assertFalse(replay._is_skipped(fake_root / "scripts" / "check_clean_replay.py"))
+            self.assertTrue(replay._is_skipped(fake_root / "frontend" / "dist" / "index.js"))
+
+    def test_extra_manifest_key_rejected_in_study_response(self):
+        study = build_hand_study()
+        response = {
+            "study_id": study["manifest"]["study_id"],
+            "revision": study["manifest"]["revision"],
+            "study_sha256": digest(study),
+            "manifest": {**deepcopy(study["manifest"]), "extra_spoofed_key": True},
+            "origins": deepcopy(study["origins"]),
+            "facilities": deepcopy(study["facilities"]),
+            "cases": deepcopy(study["cases"]),
+            "actions": deepcopy(study["actions"]),
+            "failures": deepcopy(study["failures"]),
+            "absent": deepcopy(study["absent"]),
+            "gaps": [],
+            "proof_trips": [],
+            "criticality": [{"target": t, "label": t} for t in study["criticality_targets"]],
+            "edge_feature_map": {e["id"]: e["feature_id"] for e in study["edges"]},
+            "features": deepcopy(study["features"]),
+        }
+        with self.assertRaisesRegex(ValueError, "manifest keys"):
+            verify_study_response(study, response)
+
+    def test_bom_encoded_mumbai_bundle_rejected(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            bom_file = Path(tmp) / "study_bom.json"
+            bom_file.write_bytes(b"\xef\xbb\xbf{}")
+            with self.assertRaises(ValueError):
+                check_mumbai_study(bom_file)
+
+    def test_reconciliation_missing_raw_archive_gives_actionable_error(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_root = Path(tmp)
+            with patch.object(recon, "REPO_ROOT", fake_root):
+                with self.assertRaisesRegex(FileNotFoundError, "fetch_mumbai_data.py"):
+                    recon.run_checks()
 
 
 if __name__ == "__main__":

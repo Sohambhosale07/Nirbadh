@@ -318,6 +318,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     report = audit()
     if args.write_report:
+        args.write_report.parent.mkdir(parents=True, exist_ok=True)
         args.write_report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     else:
         expected = read(build.MANIFEST_DIR / read(REGISTER_PATH)["evidence"])

@@ -323,6 +323,12 @@ def main() -> None:
     bbox = tuple(args.bbox)
     if args.cache.exists() and not args.refresh:
         data = json.loads(args.cache.read_text(encoding="utf-8"))
+        cached_bbox = data.get("bbox")
+        if cached_bbox is not None and [float(x) for x in cached_bbox] != [float(x) for x in bbox]:
+            raise SystemExit(
+                f"Cached bbox {cached_bbox} does not match requested --bbox {list(bbox)}. "
+                "Re-run with --refresh to re-extract."
+            )
         print(f"Loaded cached corridor from {args.cache}")
     else:
         data = extract_corridor(args.pbf, bbox)

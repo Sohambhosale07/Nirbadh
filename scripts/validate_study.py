@@ -91,10 +91,12 @@ def _check_service_window(window: object) -> None:
     try:
         start = datetime.fromisoformat(parts[0])
         end = datetime.fromisoformat(parts[1])
-    except ValueError as exc:
+        if (start.tzinfo is None) != (end.tzinfo is None):
+            raise ContractAError(f"Mixed naive/aware ISO-8601 service_window: {window!r}")
+        if end <= start:
+            raise ContractAError(f"service_window end must be after start: {window!r}")
+    except (ValueError, TypeError) as exc:
         raise ContractAError(f"Invalid ISO-8601 service_window {window!r}: {exc}") from exc
-    if end <= start:
-        raise ContractAError(f"service_window end must be after start: {window!r}")
 
 
 def _unique_ids(records: list[dict], key: str, section: str) -> dict[str, dict]:
@@ -222,13 +224,16 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
         depends_on = edge.get("depends_on", [])
         if not isinstance(depends_on, list) or not all(isinstance(d, str) and d for d in depends_on):
             raise ContractAError(f"edges[{eid}]: invalid depends_on")
+        asset = edge.get("asset")
+        if not isinstance(asset, str) or not asset:
+            raise ContractAError(f"edges[{eid}]: missing or non-string asset {asset!r}")
         try:
             obj = Edge(
                 id=eid,
                 start=edge["start"],
                 end=edge["end"],
                 minutes=float(minutes),
-                asset=edge["asset"],
+                asset=asset,
                 kind=kind,
                 depends_on=tuple(depends_on),
             )
@@ -241,11 +246,14 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
     for oid, origin in origins.items():
         if origin.get("node") not in nodes:
             raise ContractAError(f"origins[{oid}]: orphan node {origin.get('node')!r}")
+        zone = origin.get("zone")
+        if not isinstance(zone, str) or not zone:
+            raise ContractAError(f"origins[{oid}]: missing or non-string zone {zone!r}")
         _check_coords(origin.get("coords"), bounds, city, f"origins[{oid}]")
         pop = origin.get("population")
         if pop is not None and not _is_number(pop):
             raise ContractAError(f"origins[{oid}]: invalid population {pop!r}")
-        origin_objs.append(Origin(id=oid, node=origin["node"], zone=origin["zone"], population=pop))
+        origin_objs.append(Origin(id=oid, node=origin["node"], zone=zone, population=pop))
 
     facility_objs: list[Facility] = []
     for fid, fac in facilities.items():
@@ -262,10 +270,13 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
 
     failure_objs: list[Failure] = []
     for cause_id, fail in failures.items():
+        target = fail.get("target")
+        if not isinstance(target, str) or not target:
+            raise ContractAError(f"failures[{cause_id}]: missing or non-string target {target!r}")
         persistent = fail.get("persistent", False)
         if not isinstance(persistent, bool):
             raise ContractAError(f"failures[{cause_id}]: persistent must be bool")
-        failure_objs.append(Failure(id=cause_id, target=fail["target"], persistent=persistent))
+        failure_objs.append(Failure(id=cause_id, target=target, persistent=persistent))
 
     absent = data["absent"]
     if not isinstance(absent, list) or not all(c in CATEGORIES for c in absent):
@@ -313,8 +324,8 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
             raise ContractAError(f"actions[{aid}]: requires/conflicts must be lists")
         if not set(requires + conflicts).issubset(actions.keys() - {aid}):
             raise ContractAError(f"actions[{aid}]: orphan requires/conflicts reference")
-        if act.get("effort") != 1:
-            raise ContractAError(f"actions[{aid}]: Round 2 actions must have effort == 1")
+        if type(act.get("effort")) is not int or act["effort"] != 1:
+            raise ContractAError(f"actions[{aid}]: Round 2 actions must have integer effort == 1")
         action_objs.append(Action(id=aid, clears=tuple(clears), requires=tuple(requires), conflicts=tuple(conflicts)))
 
     if len(action_objs) > 6:
@@ -326,10 +337,13 @@ def validate_contract_a(data: dict) -> tuple[Study, dict[str, tuple[str, ...]], 
         raise ContractAError(f"criticality_targets contains unknown targets: {crit_targets!r}")
 
     counts = manifest["counts"]
+    if not isinstance(counts, dict):
+        raise ContractAError(f"manifest.counts must be an object, got {type(counts).__name__}")
     expected_counts = {"origins": len(origins), "facilities": len(facilities), "edges": len(edges)}
     for k, expected in expected_counts.items():
-        if counts.get(k) != expected:
-            raise ContractAError(f"manifest.counts.{k}={counts.get(k)} != actual {expected}")
+        val = counts.get(k)
+        if type(val) is not int or val != expected:
+            raise ContractAError(f"manifest.counts.{k}={val!r} != actual {expected}")
 
     return study, case_map, tuple(action_objs)
 
@@ -340,10 +354,24 @@ def verify_engine_runs(
     actions: tuple[Action, ...],
     criticality_targets: list[str],
 ) -> None:
+    from dataclasses import replace
+
     base = snapshot(evaluate(study))
     for case_id, active in cases.items():
         active_set = set(active)
-        applicable = tuple(a for a in actions if set(a.clears) <= active_set)
+        candidate_map = {a.id: a for a in actions if set(a.clears) <= active_set}
+        changed = True
+        while changed:
+            changed = False
+            for aid in list(candidate_map):
+                if not set(candidate_map[aid].requires).issubset(candidate_map):
+                    del candidate_map[aid]
+                    changed = True
+        applicable = tuple(
+            replace(a, conflicts=tuple(c for c in a.conflicts if c in candidate_map))
+            for a in actions
+            if a.id in candidate_map
+        )
         for slots in (0, 1, 2):
             run = compare(study, active, applicable, slots)
             if run.blocked_reason:
@@ -431,7 +459,25 @@ def run_negative_self_tests(valid_data: dict) -> None:
     expect_fail("missing_source_status", lambda d: d["features"]["features"][0]["properties"].pop("source_status"))
     expect_fail("out_of_bounds_coord", lambda d: d["nodes"][0].__setitem__("coords", [19.01, 72.84]))
     expect_fail("invalid_service_window", lambda d: d["manifest"].__setitem__("service_window", "2026-12-29T10:00/2026-12-29T08:00"))
+    expect_fail("mixed_tz_service_window", lambda d: d["manifest"].__setitem__("service_window", "2026-12-29T08:00+05:30/2026-12-29T10:00"))
     expect_fail("count_mismatch", lambda d: d["manifest"]["counts"].__setitem__("edges", 999))
+    expect_fail("counts_null", lambda d: d["manifest"].__setitem__("counts", None))
+    expect_fail("bool_effort", lambda d: d["actions"][0].__setitem__("effort", True))
+    expect_fail("effort_two", lambda d: d["actions"][0].__setitem__("effort", 2))
+    expect_fail("non_string_zone", lambda d: d["origins"][0].__setitem__("zone", 123))
+    expect_fail("non_string_asset", lambda d: d["edges"][0].__setitem__("asset", 42))
+    expect_fail("clears_persistent_failure", lambda d: d["failures"][0].__setitem__("persistent", True))
+    expect_fail("more_than_six_actions", lambda d: d["actions"].extend(
+        {
+            "id": f"EXTRA_{i}",
+            "label": f"Extra {i}",
+            "clears": [f"extra_fail_{i}"],
+            "requires": [],
+            "conflicts": [],
+            "effort": 1,
+        }
+        for i in range(7)
+    ))
 
 
 def main() -> None:

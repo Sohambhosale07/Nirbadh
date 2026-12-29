@@ -74,16 +74,30 @@ It does NOT represent live traffic, real incidents, resident counts, emergency
 dispatch instructions, or verified safe/step-free physical routes.
 
 --------------------------------------------------------------------------------
-4. Machine-Readable Access & Attribution Notes (For Review Before Release)
+4. ODbL 1.0 Scope & Machine-Readable Access Offer (Draft — Remove Top Banner on Release)
 --------------------------------------------------------------------------------
-- Under ODbL 1.0 §§4.2–4.6, public conveyance or public use of a derivative
-  database (or a produced work derived from it) requires keeping notices intact,
-  linking/including the ODbL 1.0 URI, placing attribution on produced maps and
-  videos, and offering machine-readable access to the derivative database or
-  complete alterations.
-- This frozen v1 study JSON contains licence names and attribution text but lacks
-  the ODbL 1.0 URI; this adjacent notice supplies the URI without altering the
-  frozen v1 bytes.
-- For offline, print, or video use where clickable links are unavailable, show
-  the plain-text URL https://www.openstreetmap.org/copyright alongside
-  "© OpenStreetMap contributors" and "BLRTransit Mumbai GTFS (mdb-3138, MIT-0)".
+- Derivative Database vs Collective Database (ODbL 1.0 §§4.4–4.5):
+  - The adapted OpenStreetMap street network, railway-barrier screening and
+    selected facility locations constitute a Derivative Database proposed to be
+    released under ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/).
+  - Independent components bundled alongside it — the BLRTransit Mumbai GTFS
+    schedule (MIT-0, https://spdx.org/licenses/MIT-0.html) and Team Psychopan's
+    synthetic closures, actions and equal-location planning weights — remain
+    separate layers of a Collective Database under ODbL 1.0 §4.5 and are not
+    relicensed under ODbL by share-alike alone.
+- Machine-Readable Access (ODbL 1.0 §4.6):
+  - When this dataset or a Produced Work derived from it (map, screenshot, or
+    demo video) is publicly used, recipients may obtain a machine-readable copy
+    of the Derivative Database and/or the complete alteration method via:
+      (a) the exact frozen study JSON file (if approved and shipped at
+          data/studies/mumbai/study.json after Decision D3 clearance), and
+      (b) the repository scripts and manifests reproducing it from the pinned
+          public extracts: scripts/fetch_mumbai_data.py,
+          scripts/build_mumbai_study.py, and data/manifests/.
+- Notices & Produced-Work Attribution (ODbL 1.0 §§4.2–4.3):
+  - This frozen v1 study JSON contains licence names and attribution text but
+    lacks the ODbL 1.0 URI; this adjacent notice supplies the URI without
+    altering the frozen v1 bytes.
+  - For offline, print, or video use where clickable links are unavailable, show
+    the plain-text URL https://www.openstreetmap.org/copyright alongside
+    "© OpenStreetMap contributors" and "BLRTransit Mumbai GTFS (mdb-3138, MIT-0)".
