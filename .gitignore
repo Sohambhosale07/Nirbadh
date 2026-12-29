@@ -1,0 +1,46 @@
+# Local reference material. Keep other presentations, PDFs and HTML trackable.
+/Incursion2027_Track5_Survival_City.pdf
+/Nirbadh.pptx
+/Nirbadh_Submission_Answers.docx
+/mumbai_mobility_ops_greater_mumbai_sc_1_resilience_simulator.html
+/NIRBADH — Mumbai 3D Resilient Urban Mobility Digital Twin.html
+
+# Local notes and session handoffs
+/.local/
+/SKYDIVE_HANDOFF.md
+
+# Office lock files, editor backups and desktop metadata
+~$*
+.~lock.*#
+*.swp
+*.tmp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local settings. Keep sanitized examples available to the team.
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+
+# Study inputs and generated runs. Keep manifests and fixtures visible elsewhere.
+/data/raw/
+/data/derived/
+/runs/
+
+# Local dependencies, caches and outputs for the proposed Python and web tools
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+.vite/
+dist/
+coverage/
+*.log

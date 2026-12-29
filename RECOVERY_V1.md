@@ -91,6 +91,6 @@ Use a separate run with the same network, eligible origins and budget. Standard 
 
 ## 7. Evidence needed before any claim
 
-The [Word record](Nirbadh_Recovery_Experiments_V1.docx) explains the 175 recorded preference answers. Experiment 19 checked the unrestricted standard score. In its second and third rows A wins that score but retains only 37.5% and 50% of maximum CAS. Both are restricted. Row 7 ties on RB but A retains 62.5% and requires review. Retain this difference in tests and in the UI.
+The [experiment record](Nirbadh_Recovery_Experiments_V1.docx) explains the 175 preference answers recorded through Experiment 19. Later population exercises leave V1.0 unchanged. Experiment 19 checked the unrestricted standard score. In its second and third rows A wins that score but retains only 37.5% and 50% of maximum CAS. Both are restricted. Row 7 ties on RB but A retains 62.5% and requires review. Retain this difference in tests and in the UI.
 
 For the future build, record source coverage, parameters, version, clock provenance, action sets, raw scores, threshold decisions, affected IDs and any ranking change under sensitivity analysis. Repeat the [worked checks](VALIDATION_AND_DEMO.md) after any change. Revisit weights only with a specific counterexample, new evidence or incompatible organizer definition. No preference exercise establishes emergency-response effectiveness.

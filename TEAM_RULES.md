@@ -43,3 +43,14 @@ Use Standard V1.0 across the evaluator, service, map and demo. The [experiment r
 4. Unknown lighting, steps, transfer conditions and availability remain unknown. No route is certified safe. No map result is a live dispatch instruction. Keep estimated times distinct from preference scores.
 5. Report failures and counterexamples alongside successes. A more impressive chart cannot replace a traceable route. Only use measured values in any later presentation, and keep the study revision, sample size and comparator alongside them.
 6. End with a readiness verdict and limitations. Building, publishing, deploying and submitting are separate from planning. This board does not authorize any of those actions.
+
+## 5. What belongs in Git
+
+| Treatment | Files and purpose |
+|---|---|
+| Update in place | Keep planning and member Markdown files in Git. Record each new experiment in the [single Word record](Nirbadh_Recovery_Experiments_V1.docx). Keep earlier answers intact and mark unanswered questions as pending. |
+| Preserve as local references | Keep the Track PDF, idea deck, two HTML sketches and `Nirbadh_Submission_Answers.docx` unchanged on disk. The [ignore rules](.gitignore) list each filename. Anyone starting from a fresh clone will need separate access to these originals. The sketches illustrate ideas only. |
+| Keep local | Keep `SKYDIVE_HANDOFF.md` out of Git. Use `.local/` for personal notes, `data/raw/` for original study inputs, `data/derived/` for generated layers and `runs/` for local results. The ignore rules also cover Office locks, local environment files and tool caches. |
+| Share when ready | Keep cleared source notes, attribution and a reproducible study manifest outside the ignored folders. Small synthetic cases can go in `data/fixtures/`. Review any evidence for permissions and personal data before sharing. |
+
+Git still records changes to tracked files even if a later ignore rule matches them. Check the staged file list before committing. Confirm redistribution rights separately before making the repository public.

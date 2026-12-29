@@ -13,17 +13,17 @@ Give a transport planner one scarce resource, a reopening slot. After a street, 
 | Where to go | Purpose |
 |---|---|
 | [Recovery V1.0](RECOVERY_V1.md) | Adopted scoring, eligibility, ties, optional timing and data limitations |
-| [Experiment record](Nirbadh_Recovery_Experiments_V1.docx) | Opening scenarios and all 19 experiments with choices, calculations and caveats |
+| [Experiment record](Nirbadh_Recovery_Experiments_V1.docx) | Recovery decisions through Experiment 19, population examples 20–24, answers to 25 and open questions for 26 |
 | [Transport and data questions](TRANSPORT_NETWORK.md) | Proposed graph, barriers, sampling, source checks and decisions to make next |
 | [Architecture](ARCHITECTURE.md) | Data preparation, graph, failure logic, metrics, recovery, interfaces and screens |
 | [Task board](MASTER_TASK_BOARD.md) | 24-hour proposal, parallel work, handoffs, integration checks and cuts |
 | [Validation and demo](VALIDATION_AND_DEMO.md) | Worked example, acceptance tests, timing protocol, rehearsal and fallback |
-| [Team agreements](TEAM_RULES.md) | How to make changes, review evidence and handle a blocked task |
+| [Team agreements](TEAM_RULES.md) | Which files to update, preserve or keep local, how to review evidence and how to handle a blocked task |
 | [Sachin](SACHIN.md) · [Srushti](SRUSHTI.md) · [Soham](SOHAM.md) · [Om](OM.md) | Each person's deliverables, inputs, checks and recipients |
 
 ## 1. What actually governs the design
 
-**Source** means the SC-1 text on printed pages 6–7 of [the Track PDF](Incursion2027_Track5_Survival_City.pdf). **Proposal** means a suggested design choice, including everything below the source table unless explicitly adopted. **Adopted** means a team design decision. It carries no organizer endorsement. **Assumption** means a working input to revisit. **Unverified** means a claim we would need evidence to make. The check IDs refer to the [acceptance plan](VALIDATION_AND_DEMO.md). We propose these checks for internal review.
+**Source** means the SC-1 text on printed pages 6-7 of the local Track PDF, `Incursion2027_Track5_Survival_City.pdf`. **Proposal** means a suggested design choice, including everything below the source table unless explicitly adopted. **Adopted** means a team design decision. It carries no organizer endorsement. **Assumption** means a working input to revisit. **Unverified** means a claim we would need evidence to make. The check IDs refer to the [acceptance plan](VALIDATION_AND_DEMO.md). We propose these checks for internal review.
 
 | SC-1 reference and status | What it says in substance | Proposed evidence |
 |---|---|---|
@@ -38,7 +38,7 @@ Give a transport planner one scarce resource, a reopening slot. After a street, 
 
 ## 2. What we inherit and what we should challenge
 
-**Local evidence.** The [eight-slide idea deck](Nirbadh.pptx) gives us the Map → Break → Measure → Recover story. The earlier master plan, board, rules and member notes describe proposed work. Their pre-revision versions are in Git at `53d8163`. The two single-prompt HTMLs are visual sketches only. The submission draft is preserved separately. There is no organizer data bundle, implementation pipeline, test evidence or measured benchmark report in the inspected project folder.
+**Local evidence.** The eight-slide idea deck, `Nirbadh.pptx`, gives us the Map → Break → Measure → Recover story. The board, rules and member notes describe proposed work. The two single-prompt HTMLs are visual sketches only. The [team agreements](TEAM_RULES.md) list which references stay local. The submission draft is preserved separately. There is no organizer data bundle, implementation pipeline, test evidence or measured benchmark report in the inspected project folder.
 
 | Earlier idea or claim | Recommendation and reason | What would change the decision |
 |---|---|---|

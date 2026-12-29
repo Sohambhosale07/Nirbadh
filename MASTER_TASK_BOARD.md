@@ -4,7 +4,7 @@
 
 [Scope](RESEARCH_AND_MASTER_PLAN.md) · [Recovery V1.0](RECOVERY_V1.md) · [Transport questions](TRANSPORT_NETWORK.md) · [Architecture and interfaces](ARCHITECTURE.md) · [Checks V1–V10](VALIDATION_AND_DEMO.md) · [Working agreements](TEAM_RULES.md)
 
-**Planning decision already made.** Use Standard V1.0 for the core. The [19 experiments](Nirbadh_Recovery_Experiments_V1.docx) motivate the score. No build, benchmark or common-case check has passed yet. The next design review concerns the network and origin coverage.
+**Planning decision already made.** Use Standard V1.0 for the core. [Experiments 1–19](Nirbadh_Recovery_Experiments_V1.docx) motivate the score. Later experiments explore population uncertainty. No build, benchmark or common-case check has passed yet. The next design review concerns the network and origin coverage.
 
 ## 1. The shortest route to a credible demo
 
