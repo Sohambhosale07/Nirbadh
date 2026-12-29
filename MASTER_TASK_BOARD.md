@@ -4,222 +4,193 @@
 
 **Round 2 window:** 27–31 December 2026 (official Unstop cutoff: **31 December 2026, 11:59 PM IST**; internal team target: **9:00 PM IST**). Evaluation runs **1–5 January 2027** and Top 50 finalists are scheduled for **6 January 2027**. The separate 24-hour on-campus final runs **30–31 January 2027** at Dr. D. Y. Patil Institute of Technology, Pimpri, Pune, for confirmed finalists only.
 
-**City scope:** **Mumbai only** — Dadar–Parel–Matunga corridor (`BEST 212` direction 1, Bhave Chowk → Tata Hospital, from Mobility Database `mdb-3138-202612250028` / `gtfs_compat.zip`, plus Geofabrik `western-zone-261228.osm.pbf`; Tuesday **29 December 2026, 08:00–10:00 IST** service window). Synthetic closures and repair eligibility are team-authored and always labelled synthetic.
+**City scope:** **Mumbai only** — Dadar–Parel–Matunga corridor (`mumbai-dadar-best212`, Tuesday **29 December 2026, 08:00–10:00 IST** service window; pinned `western-zone-261228.osm.pbf` + `mdb-3138-202612250028.zip`; `BEST 212`, `BEST 67`, and `BEST C-40` in both directions). All closures and repair actions are synthetic and always labelled synthetic.
 
-**Current honest status:** Srushti's synthetic routing, impact, and Standard V1.0 recovery engine (`nirbadh/` and `tests/`, 24 passing unit tests + replay) is **Done** on `origin/main` (`c0a7658`). Mumbai OSM/GTFS intake, local FastAPI service, React/TypeScript map UI, Mumbai city verification, demo recording, clean-copy `README.md`, and Unstop submission remain **Pending**.
-
----
-
-## 1. Project Overview & Core Idea
-
-Give a municipal transport or disaster-planning analyst one scarce resource: a **reopening slot**. After a street/crossing closure and a transit service suspension strike a bounded Mumbai corridor simultaneously, Nirbadh shows:
-
-1. Which neighbourhood origins lose access and which named essential destinations become unreachable (versus merely delayed).
-2. What survives via walking and remaining transit.
-3. How each feasible reopening compares against **no action** and a **usage-first** baseline under **Standard V1.0** — including the critical-access safeguard that separates automatic recommendations from restricted or review-only plans.
-
-**Hand-checked anchor example:** In the synthetic [three-neighbourhood hand case](VALIDATION_AND_DEMO.md), reopening the busy bridge `G` saves 12 minutes on four journeys that still work (`0.075` benefit points) while leaving neighbourhood `C` isolated. Reopening side street `R` restores hospital and market access for `C` (`7` points, `100%` critical benefit retained). Nirbadh shows both outcomes side by side so the planner sees the minutes traded for restored access.
-
-**Primary users:** (1) A transport/preparedness analyst comparing reopening options in a planning exercise, and (2) an independent Round 2 reviewer reproducing the exact comparison from a clean clone. No live dispatch, crew routing, personal tracking, or safety certification is claimed.
+**Current honest status (`origin/main` `44142e6`, 29 Dec 2026):** **8 of 26 tasks Done** (`P0-T1`, `P0-T2`, `P1-T1`, `P1-T2`, `P2-T1`, `P2-T2`, `P3-T1`, and `P3-T2` for Mumbai `v1`).
+- **Tests at `44142e6`:** `python -m unittest discover -v` discovers **34 tests** — **24 passed, 10 skipped, 0 failed, 0 errors** on a clean clone without gitignored `data/derived/mumbai/study.json` (PR #5 / PR #6 recorded **34/34 passed** with local `v1` built). `python -m tests.replay` passes **80 synthetic comparisons (0 failures)**; `validate_study.py` passes hand parity + 8/8 negative self-tests; `check_clean_replay.py` passes across 26 owned files. Engine timings are **not** an end-to-end `V8` pass.
+- **Open work:** FastAPI backend (`backend/`), live React/TypeScript + Leaflet UI (`frontend/`), independent Mumbai recovery verification (`P3-T3`), final `V1–V9` checks, `README.md`, 3–5 minute video, non-owner access/privacy review, and Unstop submission remain **Pending**.
 
 ---
 
-## 2. Complete Documentation Map
+## 1. Project Overview & Core Decision
 
-This repository keeps **12 tracked Markdown files** — no duplicate planning docs. Every file has one clear job:
+Give a municipal transport or disaster-planning analyst one scarce resource: **one reopening slot** after simultaneous synthetic street/access closures and a transit service suspension strike Mumbai's Dadar–Parel–Matunga corridor. A judge or analyst must immediately see:
+
+1. **Who lost access** (origin/zone isolation and unreachable named facilities vs. delayed trips).
+2. **Which repair restores which services** (and what survives via walking and remaining transit).
+3. **How the choice compares with usage-first and no action** under **Standard V1.0** — including the `70%` automatic / `60% to <70%` review / `<60%` restricted critical-access safeguard.
+4. **What remains unreachable** after reopening.
+
+**Hand-checked anchor example:** In the synthetic [three-neighbourhood hand case](VALIDATION_AND_DEMO.md) (`hand-case-synthetic`, `v1`), reopening busy bridge `G` saves 12 minutes on four journeys that still work (`0.075` benefit points, Restricted) while leaving neighbourhood `C` isolated. Reopening side street `R` restores hospital and market access for `C` (`7` points, `100%` critical benefit retained, Automatic). Nirbadh shows both outcomes side by side so the planner sees the minutes traded for restored access.
+
+**Primary users:** (1) A transport/preparedness analyst comparing reopening options in a planning exercise, and (2) an independent Round 2 reviewer reproducing the exact comparison offline after setup from a clean clone. No live dispatch, crew routing, personal tracking, resident-count estimation, or physical safety certification is claimed.
+
+---
+
+## 2. Four Team Decisions Pending Confirmation
+
+Use the recommended defaults below for parallel planning while awaiting explicit owner sign-off:
+
+| # | Decision | Owners to Confirm | Planning Default While Open |
+|---|---|---|---|
+| **D1** | **Freeze the 12 Contract C API resolutions** (`set_id: "none"`, action filtering per case, `equal_locations` wire mapping, `impact_from_baseline`, `legs`, `proof_trips`, `failures`, nullable `recovered` on blocked ranking, error precedence, run digest). | Soham (proposes), Om & Srushti (review) | Build against the 12 proposed rules in [ARCHITECTURE.md](ARCHITECTURE.md) §5; mark frozen only after Om and Srushti confirm. |
+| **D2** | **Mumbai `v2` candidate vs. unchanged verified `v1` by 30 Dec, 12:00 PM IST.** (`v2` would evaluate a mapped Sewree junction target around OSM node `13664066136`, verified `F_H_KEM` entrance if supported, `asset_labels`, and `proof_trips`.) | Sachin & Srushti | Treat verified `v1` (`study_canonical_sha256` `51c72e19...`) as the working fallback and integration baseline; promote `v2` **only** if built, validated, and reviewed before noon on 30 Dec. |
+| **D3** | **Track frozen Mumbai study (`data/studies/mumbai/study.json` + `NOTICE.txt`) for zero-rebuild judge launch.** | Sachin (coordinates ODbL/MIT-0 terms & tracking) | Verify ODbL 1.0 + MIT-0 redistribution wording before committing `data/studies/mumbai/study.json`; keep raw archives in approved team storage outside Git (dated URLs may expire). If unresolved, document a permitted tested download path. |
+| **D4** | **Judge access, Git history hygiene & privacy review.** (Initial commit `d987779` contained historical reference files and commit metadata includes personal emails.) | Soham (coordinates with all contributors) | Audit repo visibility, contributor consent, and historical files before release; if full history cannot be made public, publish a clean authorized public snapshot of the frozen files with attribution and tested commit reference, and use GitHub no-reply emails for future commits. |
+
+---
+
+## 3. Complete Documentation Map
+
+This repository keeps **12 tracked Markdown files** — every file has one clear job:
 
 | File | Role | Owner / Status |
 |---|---|---|
-| **MASTER_TASK_BOARD.md** *(this file)* | **Main file** — project overview, SC-1 rules, locked decisions, **phase-wise → task-wise plan**, parallel guide, Round 2 schedule, risks and cuts | Shared (Sachin coordinates) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Complete system architecture, tech stack, repository ownership tree, and exact **Contracts A / B / C** (including JSON schemas for parallel work) | Shared (Soham + Srushti + Sachin) |
-| [DESIGN.md](DESIGN.md) | Single-screen `1280×720` wireframe, colour-blind-safe symbology, state machine, API data bindings, error/empty/offline states and a11y checklist | Om |
+| **MASTER_TASK_BOARD.md** *(this file)* | **Main file** — project overview, 4 open decisions, SC-1 rules, **phase-wise → task-wise plan (26 tasks)**, parallel guide, December 2026 IST checkpoints, risks and cut order | Shared (dedicated PR) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture, tech stack, repository ownership tree, and exact **Contracts A / B / C** (including proposed 12 Contract C resolutions & field serialization) | Shared (Soham + Srushti + Sachin) |
+| [DESIGN.md](DESIGN.md) | Single-screen `1280×720` wireframe, colour-blind-safe symbology, 4-level loss hierarchy, state machine, API data bindings, rounding rules, error/offline states and a11y checklist | Om |
 | [FEATURES.md](FEATURES.md) | Master feature registry (`F01`–`F27`) across Core, Bonus, Deferred and Out of Scope, mapped to SC-1, owners, tasks and verification IDs | Shared (Sachin maintains) |
-| [TEAM_RULES.md](TEAM_RULES.md) | Strict exclusive ownership lock, directory/file/branch matrix, handoff rules, design-change protocol, evidence discipline and Git rules | Shared |
-| [SACHIN.md](SACHIN.md) | Sachin's exclusive tasks (`P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`, `P5-T5`), Mumbai data & package checklists | Sachin only |
-| [SRUSHTI.md](SRUSHTI.md) | Srushti's exclusive tasks (`P0-T2`, `P1-T2`, `P2-T2`, `P3-T1`, `P3-T3`, `P4-T2`, `P5-T2`) and live `nirbadh/` Python API handoff | Srushti only |
-| [SOHAM.md](SOHAM.md) | Soham's exclusive tasks (`P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`, `P4-T3`, `P5-T4`), FastAPI service, reproducibility & link verification | Soham only |
+| [TEAM_RULES.md](TEAM_RULES.md) | Strict exclusive ownership lock, directory/file/branch matrix, handoff rules, design-change protocol, evidence/privacy discipline and Git rules | Shared |
+| [SACHIN.md](SACHIN.md) | Sachin's exclusive tasks (`P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`, `P5-T5`), Mumbai data, `v1`/`v2` freeze & package checklists | Sachin only |
+| [SRUSHTI.md](SRUSHTI.md) | Srushti's exclusive tasks (`P0-T2`, `P1-T2`, `P2-T2`, `P3-T1`, `P3-T3`, `P4-T2`, `P5-T2`), `nirbadh/` Python API & Mumbai routing handoff | Srushti only |
+| [SOHAM.md](SOHAM.md) | Soham's exclusive tasks (`P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`, `P4-T3`, `P5-T4`), FastAPI service, single-server launch, reproducibility & link/privacy verification | Soham only |
 | [OM.md](OM.md) | Om's exclusive tasks (`P0-T4`, `P1-T4`, `P2-T4`, `P3-T5`, `P4-T4`, `P5-T3`), map UI, accessibility walkthrough & 3–5 min video | Om only |
-| [RECOVERY_V1.md](RECOVERY_V1.md) | Adopted Standard V1.0 policy, critical-access safeguard, ties, optional time-aware formula and limitations | Srushti (Adopted) |
-| [TRANSPORT_NETWORK.md](TRANSPORT_NETWORK.md) | Mumbai-only OSM + GTFS intake (`BEST 212`, `mdb-3138`), shape-free coupling rules, joins, failure test and deferred population appendix | Sachin |
-| [VALIDATION_AND_DEMO.md](VALIDATION_AND_DEMO.md) | Worked hand case, policy edge cases, `V1–V10` acceptance matrix, Mumbai validation steps, timing protocol, 4-minute recording cues and Round 2 package checks | Shared (Sachin coordinates) |
+| [RECOVERY_V1.md](RECOVERY_V1.md) | Adopted Standard V1.0 policy, critical-access safeguard, ties, optional time-aware formula and limitations *(preserved unchanged)* | Srushti (Adopted) |
+| [TRANSPORT_NETWORK.md](TRANSPORT_NETWORK.md) | Mumbai-only OSM + GTFS intake (`BEST 212`, `BEST 67`, `BEST C-40`, `mdb-3138`), shape-free rules, facility proxies, Sewree `v1`/`v2` notes and deferred population appendix | Sachin |
+| [VALIDATION_AND_DEMO.md](VALIDATION_AND_DEMO.md) | Worked hand case, policy edge cases, `V1–V10` acceptance matrix, Mumbai validation steps, timing protocol, truthful 4-minute video cues and Round 2 package checks | Shared (Sachin coordinates) |
 
-Supporting tracked assets: `nirbadh/` (`routing.py`, `impact.py`, `recovery.py`), `tests/` (`hand_case.py`, `replay.py`, `test_routing.py`, `test_impact.py`, `test_recovery.py`), and `Nirbadh_Recovery_Experiments_V1.docx` (preference record through Experiment 19, population examples 20–24, Experiment 25 answers, Experiment 26 open).
-
----
-
-## 3. SC-1 Requirements, Round 2 Update & Inherited Claims
-
-**Evidence labels:** **Source** = SC-1 text on printed pp. 6–7 of local `Incursion2027_Track5_Survival_City.pdf`. **Adopted** = team design decision. **Proposal** = chosen implementation option. **Assumption** = working input to revisit. **Unverified** = claim requiring proof before stating.
-
-| SC-1 / Round 2 Requirement | What Applies to Nirbadh | Check ID |
-|---|---|---|
-| Round 2 organizer data update | No organizer dataset will arrive. Download public **OSM + GTFS** for one city (Mumbai), simulate failures clearly labelled as synthetic, document preparation and limitations, exclude real personal data/payments. | `V1` |
-| Round 2 deliverables | Working prototype shown in a **3–5 minute video**, accessible GitHub source with setup `README.md`, accurate project description/stack/features. Hosted link optional. | `P5-T3`–`P5-T5` |
-| SC-1 §02 objective | Identify critical infrastructure, simulate road and transit failures, measure essential access and show how mobility is maintained or restored. | `V2`–`V6` |
-| SC-1 §05 **must show** | Multiple simultaneous failures on a city map; affected neighbourhoods and inaccessible essential destinations; **Disrupted vs Recovered** connectivity and travel access with Baseline context. | `V3`–`V7` |
-| SC-1 §05 **suggested metrics** | (1) Share of locations connected to essential facilities, (2) isolated neighbourhood count, (3) average travel time before/after disruption, (4) connectivity improvement after repair — reported with fixed denominators, missing counts and matched means. | `V4` |
-| SC-1 §06 **bonus** | Interactive failure severity (first optional extension), ranked strengthening priorities, lighting & step-free accessibility layers (only if real coverage supports it). | `V10` |
-| Team eligibility | Registration does not prove Round 2 selection. Confirm official selection email and Unstop status separately via team leader. | `P0-T1`, `P5-T5` |
-
-### Inherited Deck & Early-Note Claims Challenged
-
-| Earlier Idea / Claim | Round 2 Decision | Reason |
-|---|---|---|
-| Map → Break → Measure → Recover story (slides 3–5) | **Keep** | Single traceable path from closed asset to route and metric. |
-| Slide 2/8 national stats, depth bands, named historic events | **Exclude unless sourced** | Cannot calibrate a local synthetic corridor closure. |
-| Old 90-minute cap & `pop × vuln × extra minutes` scoring | **Replaced by Standard V1.0** | A 90-minute cap confuses lost access with delay; see [RECOVERY_V1.md](RECOVERY_V1.md). |
-| 20 flood cases, road congestion formula, temporary shuttles | **Defer** | Require demand/capacity/vehicle data absent from public OSM+GTFS. |
-| Slide 4/7 benchmark chart & uplift percentages (75–90%, ≥60%, etc.) | **Unverified hypotheses** | Never present as results or pass targets; report real ties and losses. |
-| All Greater Mumbai wards & generic file uploader | **Narrowed to Dadar–Parel–Matunga corridor** | Protects route accuracy, clean reproduction and deadline. |
-| Old 45-task sequential relay, 60 FPS, `<150 ms`, cloud deploy | **Replaced by 26-task parallel plan, local app** | Profile real runs first; no hosting required for Round 2. |
+Supporting tracked assets: `nirbadh/` (`routing.py`, `impact.py`, `recovery.py`, `mumbai.py`), `tests/` (`hand_case.py`, `replay.py`, `test_routing.py`, `test_impact.py`, `test_recovery.py`, `test_mumbai.py`), `data/fixtures/hand/`, `data/manifests/`, `scripts/`, and `Nirbadh_Recovery_Experiments_V1.docx`.
 
 ---
 
-## 4. Locked Core Decisions & User Journey
+## 4. SC-1 Requirements, Locked Core Decisions & Scope Guardrails
 
-1. **Mumbai only:** Bounded Dadar–Parel–Matunga corridor (`BEST 212` direction 1, Bhave Chowk → Tata Hospital, `mdb-3138-202612250028`; OSM `western-zone-261228.osm.pbf`). Because this GTFS snapshot omits `shapes.txt`, show transit segments as labelled schematics unless street alignment is separately verified, and author one direct transit suspension independently of any street closure.
-2. **Static service window:** Tuesday **29 December 2026, 08:00–10:00 IST**, representative headway-based wait estimates (half-headway for regular patterns), walking speed `80 m/min` where unset, candidate attachment radius `150 m` reviewed against barriers and grade separation.
-3. **Equal locations default:** Set `P = 1`, `V = 1` across all reviewed origin anchors and label units **equal locations** (never convert to residents). Keep population-split sensitivity deferred in [TRANSPORT_NETWORK.md](TRANSPORT_NETWORK.md).
-4. **Standard V1.0 policy:** Adopted for all comparisons (`CAS = w(I + 4H)`, `ESC = w(2M + S)`, `LS` on D-reachable pairs only, `RB = CAS + ESC + LS/60`; `≥70%` max CAS = Automatic, `60% to <70%` = Review, `<60%` = Restricted).
-5. **Local single-process architecture:** Python (`nirbadh/` stdlib engine + FastAPI local service) + React/TypeScript + Leaflet 2D map with local GeoJSON and offline tile fallback. No database, auth, uploads or cloud deploy required.
-6. **Strict exclusive ownership:** Each of the 26 tasks has **one exclusive owner**. Other members must not execute another member's task or modify their owned directories (see [TEAM_RULES.md](TEAM_RULES.md)).
-7. **Manual Git approval (`"commit and push"`):** No AI agent commits or pushes on its own for any member. Commits and pushes happen **only** when the owning member explicitly says **`"commit and push"`** (after tests pass, onto that member's feature branch, never directly to `main`).
-
-**Four-step user journey:**
-1. **Orient** — Read study area, source badges (`public` / `derived` / `synthetic`), service window and coverage. Inspect a normal Baseline trip.
-2. **Break** — Apply `BOTH` (labelled synthetic street closure + service cancellation). Switch to Disrupted on the fixed map; find an affected neighbourhood, lost site and surviving multimodal detour.
-3. **Decide** — Compare no action, candidate one-slot repairs, V1.0 recommendation, raw winner, review/restricted status and usage-first. Inspect remaining losses.
-4. **Verify** — Switch to Recovered, trace the exact same pinned `(origin_id, facility_id)`, read `R − D` access and connectivity changes, then `Reset` cleanly.
+1. **Mumbai only:** Bounded Dadar–Parel–Matunga corridor (`[72.833, 18.995, 72.861, 19.033]`, Tue **29 Dec 2026, 08:00–10:00 IST**), `BEST 212`, `BEST 67`, and `BEST C-40` in both directions. Shape-free GTFS links stay `derived_schematic` with `depends_on: []`; transit suspension is direction-specific and independent.
+2. **Equal locations default:** Set `w = 1` (`P = 1`, `V = 1`) across all reviewed origin anchors (`population: null`) and label units **equal locations** (never residents). Usage-first is a Baseline nearest-category route-dependence proxy, not observed passenger demand.
+3. **Standard V1.0 policy (sole engine):** `nirbadh/routing.py`, `impact.py`, and `recovery.py` perform all calculations (`CAS = Σ w(I + 4H)`, `ESC = Σ w(2M + S)`, `LS` on D-reachable pairs only, `RB = CAS + ESC + LS/60`; `≥70%` Automatic, `60% to <70%` Review, `<60%` Restricted). Zero scoring logic in `backend/` or `frontend/`.
+4. **Local single-process offline architecture:** FastAPI + Pydantic serving both the API and built React + TypeScript + Vite + Leaflet UI on `http://127.0.0.1:8000` with local GeoJSON, fonts, and assets. No internet required after setup; no DB, auth, uploads, 3D, or cloud hosting.
+5. **Cases & budgets:** Keep `STREET`, `TRANSIT`, and their union `BOTH`. Protect `0` and `1` slot on Mumbai; test `2` slots on the hand fixture and enable `2` slots on Mumbai only after verification.
+6. **Strict exclusive ownership & manual Git approval:** Each of the 26 tasks has one exclusive owner ([TEAM_RULES.md](TEAM_RULES.md)). No AI agent runs `git commit` or `git push` automatically — commits happen only after the owning member explicitly instructs **`"commit and push"`** onto a feature branch after passing tests.
 
 ---
 
 ## 5. Phase-Wise → Task-Wise Master Plan (26 Exclusive Tasks)
 
-Every task has one ID (`P<phase>-T<number>`), one **exclusive owner**, explicit **Mode** (`Independent` vs `Dependent`), exact **Depends On** and **Blocks** edges (acyclic, non-redundant), honest **Status**, and acceptance rule.
+Statuses use only **`Pending`**, **`Blocked`**, **`Failed`**, or **`Done`**, paired with an explicit evidence note for partial progress. All `Blocks` reverse links are recomputed directly from `Depends On`.
 
 ### Phase 0 · Kickoff & Contracts
-**Goal:** Lock team eligibility, confirm frozen Contracts A/B/C and hand-case expectations so every member starts parallel coding immediately.
-**Target window:** 29 Dec 2026 (first review). **Gate:** All four owners agree on Contract A/B/C IDs, units (`equal locations`), Mumbai scope and null/error meanings.
+**Goal:** Confirm eligibility, Mumbai sources, frozen Contract C decisions, and UI widget bindings.
 
-| Task ID | Exclusive Owner | Deliverable & Scope | Mode | Depends On | Blocks | Status | Acceptance Check |
+| Task ID | Owner | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status | Evidence Note (`44142e6`) |
 |---|---|---|---|---|---|---|---|
-| **P0-T1** | Sachin | Confirm leader's Round 2 selection email & Unstop team status; document machine constraints and Mumbai source/terms inventory. | Independent | — | `P2-T1` | Pending | Eligibility recorded separately from build; `mdb-3138` & `western-zone-261228` intake scope logged. |
-| **P0-T2** | Srushti | Independently derive hand-case travel table, V1.0 scores, Experiment 19 exceptions and null/gap rules. | Independent | — | `P1-T2` | **Done** | Matches `VALIDATION_AND_DEMO.md` §1 (`R=7`, `G=0.075`, `R+U=10`, Exp 19 rows 2/3/7). |
-| **P0-T3** | Soham | Freeze Contract C API spec (`GET /study`, `POST /compare`, `POST /route`), error codes, `run_id`/`request_id` isolation and backend scaffold. | Independent | — | `P1-T3` | Pending | Exact JSON schemas published in `ARCHITECTURE.md`; Om and Srushti confirm field names. |
-| **P0-T4** | Om | Confirm `DESIGN.md` layout (`1280×720`), colour-blind-safe symbology, two proof trips and UI state flow with mock Contract C JSON. | Independent | — | `P1-T4` | Pending | Every visible widget maps to a Contract C field; raw-vs-automatic restriction is legible on sketch. |
+| **P0-T1** | Sachin | Verify recorded Round 2 selection, machine constraints, sources and terms. Track submission separately. | Independent | — | `P2-T1` | **Done** | Merged PR #4 (`cdd20ba`): `data/manifests/round2_intake_manifest.json`. |
+| **P0-T2** | Srushti | Derive the synthetic travel table, scores, null rules and Experiment 19 outcomes independently. | Independent | — | `P1-T2` | **Done** | Merged PR #1–#2 (`c0a7658`); matches `VALIDATION_AND_DEMO.md` §1. |
+| **P0-T3** | Soham | Propose the 12 Contract C decisions in one review, scaffold `backend/` and obtain Om's and Srushti's confirmation before marking frozen. | Independent | — | `P1-T3` | **Pending** | 12 rules proposed in `ARCHITECTURE.md` §5; `backend/` scaffold and Om/Srushti confirmation pending. |
+| **P0-T4** | Om | Map each widget to actual hand-case IDs and API fields. Mark mock examples visibly. | Independent | — | `P1-T4` | **Pending** | `DESIGN.md` updated with proposed bindings; hand-case ID mapping and visible `MOCK` examples pending. |
 
 ---
 
 ### Phase 1 · Hand-Case Vertical Slice
-**Goal:** Prove a real end-to-end calculation on the synthetic 3-origin hand case from study JSON → `nirbadh/` → FastAPI → React map UI before touching city complexity.
-**Target window:** 29 Dec 2026 (end of day). **Gate:** Changing a closure on screen recalculates real `B/D` counts and `A → M` (`7 → 13 min`) and `C → H` (`11 → no path`) with zero mocks.
+**Goal:** Prove a real end-to-end calculation on `data/fixtures/hand/study.json` → `nirbadh/` → FastAPI → React/Leaflet UI before city integration.
 
-| Task ID | Exclusive Owner | Deliverable & Scope | Mode | Depends On | Blocks | Status | Acceptance Check |
+| Task ID | Owner | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status | Evidence Note (`44142e6`) |
 |---|---|---|---|---|---|---|---|
-| **P1-T1** | Sachin | Publish normalized Contract A hand-case fixture (`data/fixtures/hand/study.json` + display GeoJSON) and column-mapping notes for Mumbai. | Independent | — | `P1-T3`, `P2-T1` | Pending | Contains `A/B/C`, `H/M/S`, `G/R/U`, `T`, WGS84 `[lon, lat]`, equal weights, `synthetic` labels; loads without ignored files. |
-| **P1-T2** | Srushti | Implement directed shortest-path routing (`nirbadh/routing.py`), fixed-cohort impact measures (`nirbadh/impact.py`), `tests/hand_case.py` and unit tests. | Dependent | `P0-T2` | `P1-T3`, `P2-T2`, `P3-T1` | **Done** | Merged on `origin/main` (`c0a7658`); `python -m unittest discover -v` passes routing + impact tests. |
-| **P1-T3** | Soham | Build local FastAPI service (`backend/`) wrapping `nirbadh/` to serve `GET /study`, `POST /compare` (B/D + 0/1 slot) and `POST /route` on the hand fixture *(can prototype early on `tests/hand_case.py`)*. | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | Pending | Returns real computed `A → M` (`7 → 13`), `C → H` (`11 → null`), 404/409/422 errors, and first timing log. |
-| **P1-T4** | Om | Build React/TS + Leaflet map UI (`frontend/`) for the hand fixture wired to live `P1-T3` endpoints; show `B/D` states, named trip and `no path` *(UI scaffold starts immediately on `P0-T4` mock JSON)*. | Dependent | `P0-T4`, `P1-T3` | `P2-T4` | Pending | Live clicks recalculate B/D rows and highlight path/`no path` without hardcoded outputs. |
+| **P1-T1** | Sachin | Validate the tracked hand study, matching GeoJSON and column mapping without ignored files. | Independent | — | `P1-T3`, `P2-T1` | **Done** | Merged PR #4 (`cdd20ba`): passes `validate_study.py --check-hand-parity --self-test`. |
+| **P1-T2** | Srushti | Verify directed routing, outage masks, isolation, differences and fixed-cohort tests. | Dependent | `P0-T2` | `P1-T3`, `P2-T2`, `P3-T1` | **Done** | Merged PR #1 (`4b06ffd`): `routing.py`, `impact.py`, `test_routing.py`, `test_impact.py` pass. |
+| **P1-T3** | Soham | Serve the real hand fixture over HTTP (`GET /study`, `POST /compare`, `POST /route`). Save responses in `backend/examples/`, start `README.md` and test restart plus all four error codes (`422`/`404`/`409`/`503`). | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | **Pending** | Upstream `P1-T1`, `P1-T2` Done; starts immediately alongside `P0-T3`. |
+| **P1-T4** | Om | Show live `A → M` (`7 → 13 min`) and `C → H` (`11 → no path`) trips from Baseline through closure. Clear the previous route during loading. | Dependent | `P0-T4`, `P1-T3` | `P2-T4` | **Pending** | Can scaffold against matching mock examples immediately; live check waits on `P1-T3`. |
 
 ---
 
 ### Phase 2 · Mumbai Corridor & Impact
-**Goal:** Bring the real Dadar–Parel–Matunga corridor (`BEST 212` + OSM Western Zone) through Contract A → B → C → UI with verified walking links, separated platforms, real losses and a surviving detour.
-**Target window:** 30 Dec 2026 (noon). **Gate:** City case shows an intact Baseline trip, a genuine synthetic-failure loss, a surviving alternative, source credits and `public`/`derived`/`synthetic` labels.
+**Goal:** Bring Mumbai Dadar–Parel–Matunga (`BEST 212`, `67`, `C-40` + OSM Western Zone) through Contract A → B → C → offline UI.
 
-| Task ID | Exclusive Owner | Deliverable & Scope | Mode | Depends On | Blocks | Status | Acceptance Check |
+| Task ID | Owner | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status | Evidence Note (`44142e6`) |
 |---|---|---|---|---|---|---|---|
-| **P2-T1** | Sachin | Extract and prepare versioned Mumbai corridor study (`scripts/`, `data/manifests/`): pin `mdb-3138` + `western-zone-261228.osm.pbf`, verify Tuesday `08:00–10:00 IST` window, `BEST 212` dir 1, separated Khodadad Circle/Tata/Pritam stops, `H/M/S` entrances, origins, barriers and wider bypass. | Dependent | `P0-T1`, `P1-T1` | `P2-T2`, `P2-T3` | Pending | Checksums, retrieval notes, source-vs-included counts, rejected attachments and `STREET`/`TRANSIT`/`BOTH` draft IDs delivered. |
-| **P2-T2** | Srushti | Validate and run Mumbai graph in `nirbadh/`: walking, boarding waits, transfers, mask union, dependency rules, baseline gaps, isolation flags and surviving detour. | Dependent | `P1-T2`, `P2-T1` | `P3-T2` | Pending | No illegal shortcut or duplicate wait; lost destination vs category survival distinguished; zero-effect cases retained. |
-| **P2-T3** | Soham | Load versioned Mumbai study in `backend/`, enforce target/revision validation, expose provenance/warnings/gaps and structured error responses. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | Pending | UI joins exact Mumbai IDs; missing `hospital`/`market` blocks ranking with explicit reason; stale revision returns `409`. |
-| **P2-T4** | Om | Render Mumbai local GeoJSON fit-to-bounds with schematic transit labels, affected list ↔ map sync, closed assets, pinned `(origin_id, facility_id)` and surviving detour. | Dependent | `P1-T4`, `P2-T3` | `P3-T5` | Pending | Works with remote tiles blocked; distinguishes lost site, partial loss and full isolation. |
+| **P2-T1** | Sachin | Reconcile Mumbai source versions, attachments, service patterns, barriers, exclusions and draft cases. | Dependent | `P0-T1`, `P1-T1` | `P2-T2`, `P2-T3` | **Done** | Merged PR #4 (`cdd20ba`) & PR #6 (`44142e6`): `2,592` nodes / `6,775` edges / 6 BEST patterns / `MUMBAI_INTAKE_REPORT.md`. |
+| **P2-T2** | Srushti | Verify Mumbai waits, paths, detours, simultaneous masks and named-site versus nearest-category effects. Check PR #5 evidence. | Dependent | `P1-T2`, `P2-T1` | `P3-T2` | **Done** | Merged PR #5 (`ae90cc7`): `nirbadh/mumbai.py` & `tests/test_mumbai.py` (10 Mumbai tests; 34/34 with local `v1`, 10 skipped when ignored `v1` absent). |
+| **P2-T3** | Soham | Load both studies through one adapter, compress `/study` and compare all three cases (`STREET`/`TRANSIT`/`BOTH`) at `0/1` slot with direct engine results. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | **Pending** | `P2-T1` Done; waits on `P1-T3`. |
+| **P2-T4** | Om | Show the offline Mumbai map, closure reasons, four loss levels, alternatives and credits. | Dependent | `P1-T4`, `P2-T3` | `P3-T5` | **Pending** | Waits on `P1-T4`, `P2-T3`. |
 
 ---
 
 ### Phase 3 · Recovery V1.0 & Decision UI
-**Goal:** Deliver the complete Standard V1.0 comparison (no action, candidate repairs, safeguard status, usage-first, criticality, residuals, step effects) across engine, API and UI.
-**Target window:** 30 Dec 2026 (7:00 PM IST). **Gate:** One screen displays `BOTH`, `0` vs `1` slot (plus `2` slots if verified), recommendation, raw winner, critical retention, four SC-1 measures and residual losses.
+**Goal:** Freeze one Mumbai study & shortlist, independently verify Standard V1.0 recovery + criticality, and deliver the full decision screen.
 
-| Task ID | Exclusive Owner | Deliverable & Scope | Mode | Depends On | Blocks | Status | Acceptance Check |
+| Task ID | Owner | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status | Evidence Note (`44142e6`) |
 |---|---|---|---|---|---|---|---|
-| **P3-T1** | Srushti | Implement Standard V1.0 recovery, 70%/60% safeguard, usage-first comparator, single-asset criticality, `for_budget`, `effects` and Experiment 19 tests (`nirbadh/recovery.py`, `tests/test_recovery.py`, `tests/replay.py`). | Dependent | `P1-T2` | `P3-T3` | **Done** | Merged on `origin/main` (`c0a7658`); all 24 tests + 80 replay runs pass (see `SRUSHTI.md`). |
-| **P3-T2** | Sachin | Freeze Mumbai eligible action shortlist (up to 6 actions, 1 slot each), full asset-to-edge crosswalk, persistent causes, exclusions and proof/detour pair. | Dependent | `P2-T2` | `P3-T3`, `P4-T1` | Pending | Every target's edges, directions, modes and reversible causes documented before scoring; zero hidden exclusions. |
-| **P3-T3** | Srushti | Run Mumbai single-asset criticality, V1.0 comparison (`0/1` slot core; `2` slots if supported), safeguard statuses, usage-first and residual losses. | Dependent | `P3-T1`, `P3-T2` | `P3-T4`, `P4-T2` | Pending | Deterministic ranking matches independent hand check; ties and zero-gain results reported honestly. |
-| **P3-T4** | Soham | Relay complete Contract C comparison rows, roles, `steps`, `joint_restorations`, `unaddressed`, `excluded`, set-scoped `/route` and memoization keyed on full normalized inputs *(can prototype early on `P3-T1` hand case)*. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | Pending | `0 → 1 → 2 → 0` slot swaps never leak stale routes; execution mode (`live`/`cached`) exposed; zero duplicate scoring in backend/UI. |
-| **P3-T5** | Om | Wire Decision Panel (recommendation, raw winner, review/restricted badge, retention %, score breakdown, usage-first, no action), persistent `B/D/R` comparison strip and `Reset` *(UI shell starts early on Contract C schema)*. | Dependent | `P2-T4`, `P3-T4` | `P4-T3`, `P4-T4` | Pending | Rapid slot/trip switching clears stale paths; pinned trip stays fixed through `B/D/R`. |
+| **P3-T1** | Srushti | Verify Standard V1.0, criticality, safeguards, ties, paired actions, replay and budget changes. | Dependent | `P1-T2` | `P3-T3` | **Done** | Merged PR #2 (`c0a7658`): `recovery.py`, `test_recovery.py`, `replay.py` (80 runs, 0 failures). |
+| **P3-T2** | Sachin | Freeze one reviewed study, shortlist, crosswalk, exclusions, proof trips, labels and checksum. Verify the exact bundle loads before handoff. | Dependent | `P2-T2` | `P3-T3`, `P4-T1` | **Done** | Merged PR #6 (`44142e6`) for `v1`: `mumbai_action_register.json` freezes 4 1-slot actions, 3 excluded targets, crosswalk & canonical SHA-256 (`51c72e19...`). *If `v2` is adopted by 30 Dec noon (adding `asset_labels`, `proof_trips`, KEM/Sewree updates, or tracked `data/studies/mumbai/study.json`), re-freeze `P3-T2` for `v2`.* |
+| **P3-T3** | Srushti | Independently check the winner, all roles, criticality, residuals and recovered times on that exact frozen bundle. | Dependent | `P3-T1`, `P3-T2` | `P3-T4`, `P4-T2` | **Pending** | **Unblocked now** on frozen `v1`; re-run if `v2` is frozen before 30 Dec noon. |
+| **P3-T4** | Soham | Complete comparison and route responses, cache isolation and single-server launch (`python -m backend --study ...`). Switch budgets with trips between changes. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | **Pending** | Waits on **both** `P2-T3` and `P3-T3` before closing. |
+| **P3-T5** | Om | Complete the decision panel, persistent comparison strip and `Reset`. A new viewer can explain the choice and remaining losses. | Dependent | `P2-T4`, `P3-T4` | `P4-T3`, `P4-T4` | **Pending** | Waits on **both** `P2-T4` and `P3-T4` before closing. |
 
 ---
 
 ### Phase 4 · Verification (`V1–V8`) & Candidate Freeze
-**Goal:** Run all technical, analytical, UI/accessibility and latency/offline checks, fix blockers only, and freeze the candidate Git revision and `README.md`.
-**Target window:** 30 Dec 2026 (10:00 PM IST). **Gate:** `V1–V8` recorded as `passed` / `blocked` / `out of scope` with evidence; candidate revision tagged/frozen.
+**Goal:** Execute all analytical, integration, accessibility and latency/offline checks, fix demo blockers only, and freeze the candidate revision.
 
-| Task ID | Exclusive Owner | Deliverable & Scope | Mode | Depends On | Blocks | Status | Acceptance Check |
+| Task ID | Owner | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status | Evidence Note (`44142e6`) |
 |---|---|---|---|---|---|---|---|
-| **P4-T1** | Sachin | Complete `V1`: reconcile source vs included counts, inspect boundary bypass, baseline island, facility entrance, Khodadad Circle transfer, attribution and exclusions. | Dependent | `P3-T2` | `P5-T1` | Pending | Every case ID has a mapped status or explicit blocker; provenance credits match displayed layers. |
-| **P4-T2** | Srushti | Complete `V2–V5`: verify Mumbai trace independently, thresholds, zero CAS, Exp 19, complementary pair, overlapping causes, ties and evaluation counts. | Dependent | `P3-T3` | `P5-T2` | Pending | Unrounded times match within `0.01 min`; no worsening on pure reopening; discrepancies documented. |
-| **P4-T3** | Soham | Complete `V6` & `V8`: stale/invalid/replay checks, cold start (`≤10 s`), Apply (`p95 ≤3 s`), route (`p95 ≤1 s`), offline start, plus draft setup `README.md`. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | Pending | Measured timings (20 samples, median/p95/max, machine specs) recorded; `README.md` needs no ignored local files. |
-| **P4-T4** | Om | Complete `V7`: `1280×720` keyboard-only & colour-independent walkthrough, Exp 19 reading test, empty/error/retry/offline-tile states and video-size readability. | Dependent | `P3-T5` | `P5-T3` | Pending | Unfamiliar reviewer answers "Who lost access, what reopens, who stays cut off?" from screen labels alone. |
+| **P4-T1** | Sachin | Complete `V1` with source counts, exclusion reasons, boundary audit, provenance and final hash. | Dependent | `P3-T2` | `P5-T1` | **Pending** | Partial: 25/25 automated prechecks (`v1_precheck_evidence.json`), `mumbai_network_evidence.json`, `mumbai_access_review.json` merged PR #6; remaining: Bhave/Hindmata/Maheshwari crossing disclosure, proxy labels, final hash & rendered map credits. |
+| **P4-T2** | Srushti | Complete `V2–V5`, including two independent Mumbai traces within `0.01 min` and a hand check of the policy result. | Dependent | `P3-T3` | `P5-T2` | **Pending** | Waits on `P3-T3`. |
+| **P4-T3** | Soham | Complete `V6` and `V8` on the demo laptop. Finalize `README.md` and separate engine, API and screen timings. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | **Pending** | Waits on `P3-T5`. |
+| **P4-T4** | Om | Complete `V7` at `1280×720` in full screen, keyboard-only and grayscale, with error states and Experiment 19. | Dependent | `P3-T5` | `P5-T3` | **Pending** | Waits on `P3-T5`. |
 
 ---
 
 ### Phase 5 · Clean Replay, Recording & Round 2 Package
-**Goal:** Independently reproduce from a clean clone, record the verified 3–5 minute video, test every shared link outside owners' sessions, and hand off for Unstop submission.
-**Target window:** 31 Dec 2026 (clean replay **12:00 PM**, video/details **5:00 PM**, links **8:00 PM**, leader target **9:00 PM**, cutoff **11:59 PM IST**). **Gate:** `V9` passed, all links verified externally, package handed to team leader.
+**Goal:** Reproduce from a clean clone, tie every spoken figure to frozen evidence, record the 3–5 minute video, test links signed out, and hand off for submission.
 
-| Task ID | Exclusive Owner | Deliverable & Scope | Mode | Depends On | Blocks | Status | Acceptance Check |
+| Task ID | Owner | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status | Evidence Note (`44142e6`) |
 |---|---|---|---|---|---|---|---|
-| **P5-T1** | Sachin | Execute clean-copy replay solely from Soham's `README.md`, verify provenance wording and draft project description/actual stack/features from checked evidence. | Dependent | `P4-T1`, `P4-T3` | `P5-T3` | Pending | Fresh clone reproduces case without ignored files; missing instructions logged & retested. |
-| **P5-T2** | Srushti | Sign off final run evidence sheet (raw numerators/denominators, matched means, retention, residuals, limitations, optional sensitivity check if time allows). | Dependent | `P4-T2`, `P4-T3` | `P5-T3` | Pending | Revision-matched cue numbers handed to Om; no unverified claim (residents, safety, optimality) remains. |
-| **P5-T3** | Om | Rehearse 4-minute sequence twice from reset (`V9`), record final **3–5 minute** working prototype video (no personal info/accounts) and verify playback. | Dependent | `P4-T4`, `P5-T1`, `P5-T2` | `P5-T4` | Pending | Exported video is 3:00–5:00, crisp/audible, matches frozen GitHub revision and cue sheet. |
-| **P5-T4** | Soham | Verify all external links (GitHub source, `README.md`, video URL, data instructions, optional live URL) in a non-owner session and finalize offline restart note. | Dependent | `P5-T3` | `P5-T5` | Pending | Non-owner session opens repo & plays full video with zero permission prompts; broken links fixed or omitted. |
-| **P5-T5** | Sachin | Final Round 2 package audit (`VALIDATION_AND_DEMO.md` §6), confirm eligibility/access/limitations and hand off to authorized team leader for Unstop submission before 9:00 PM target. | Dependent | `P5-T4` | — | Pending | Submission receipt & timestamp recorded **only** after actual Unstop confirmation. |
+| **P5-T1** | Sachin | Reproduce Mumbai from `README.md` in a clean clone with no `data/raw/` or `data/derived/` folders. Check the project description. | Dependent | `P4-T1`, `P4-T3` | `P5-T3` | **Pending** | Prep ready (`check_clean_replay.py`, `ROUND2_SUBMISSION_DRAFT.md`); clean replay waits on `P4-T1`, `P4-T3`. |
+| **P5-T2** | Srushti | Tie every spoken number to a commit, study revision, SHA-256, run, plan and supporting measurements. | Dependent | `P4-T2`, `P4-T3` | `P5-T3` | **Pending** | Waits on `P4-T2`, `P4-T3`. |
+| **P5-T3** | Om | Complete `V9`, two timed rehearsals from `Reset` and a 3–5 minute recording matching the frozen version. | Dependent | `P4-T4`, `P5-T1`, `P5-T2` | `P5-T4` | **Pending** | Waits on `P4-T4`, `P5-T1`, `P5-T2`. |
+| **P5-T4** | Soham | Test the exact repo, setup and video links signed out and on another person's phone. Verify full playback. | Dependent | `P5-T3` | `P5-T5` | **Pending** | Waits on `P5-T3` (test access/privacy earlier once candidate freezes). |
+| **P5-T5** | Sachin | Audit verified claims and eligibility. Hand the package to the authorized leader. Record a receipt only after actual confirmation. | Dependent | `P5-T4` | — | **Pending** | Waits on `P5-T4`. |
 
 ---
 
-## 6. How All Four Members Work Simultaneously (Parallel Guide)
+## 6. Immediate Parallel Next Step per Member
 
-You do **not** need to wait in a line. Contracts A, B and C in [ARCHITECTURE.md](ARCHITECTURE.md) decouple all four streams:
-
-| Workstream | Can Start RIGHT NOW (Zero Waiting) | Sync Point |
+| Member | Immediate Next Task | Parallel Action Right Now |
 |---|---|---|
-| **Sachin** | `P0-T1` (Unstop check + Mumbai inventory) **and** `P1-T1` (hand-case `study.json` + GeoJSON) in parallel | Hands `P1-T1` to Soham → moves into `P2-T1` Mumbai OSM/GTFS |
-| **Srushti** | `P0-T2`, `P1-T2`, `P3-T1` are **already Done** on `origin/main`! Can prepare Mumbai validation checklist & test harness stubs while waiting for `P2-T1` | Receives `P2-T1` → runs `P2-T2`; receives `P3-T2` → runs `P3-T3` |
-| **Soham** | `P0-T3` (finalize Contract C) and immediately wrap `tests/hand_case.py` (`nirbadh/` is already merged!) inside `backend/` FastAPI while Sachin finishes `P1-T1` | Swaps in `P1-T1` JSON for `P1-T3` → `P2-T3` on Mumbai bundle |
-| **Om** | `P0-T4` (confirm `DESIGN.md`) and build the React/TS + Leaflet shell (`P1-T4`/`P3-T5` layout) against static mock Contract C JSON matching `ARCHITECTURE.md` | Points API base URL to Soham's live `backend/` at `P1-T3` → `P2-T3` → `P3-T4` |
+| **Soham** | `P0-T3` → `P1-T3` | Circulate the 12 proposed Contract C rules (`ARCHITECTURE.md` §5) to Om & Srushti, scaffold `backend/`, serve `data/fixtures/hand/study.json`, save `backend/examples/`, and start `README.md`. |
+| **Om** | `P0-T4` → `P1-T4` | Review Contract C (`P0-T3`), map every widget in `DESIGN.md` to actual hand-case IDs & fields with visible `MOCK` badges, and scaffold `frontend/` ready to switch to live `P1-T3`. |
+| **Srushti** | `P3-T3` | Review Contract C (`P0-T3`) and run independent Mumbai `v1` V1.0 comparison, criticality, residuals, and recovered times against Sachin's frozen `mumbai_action_register.json` (`44142e6`), while aligning with Sachin on Decision **D2** (`v2` vs `v1`). |
+| **Sachin** | `P4-T1` *(+ Decision D2/D3)* | Decide with Srushti by 30 Dec noon whether a `v2` candidate is viable or lock unchanged verified `v1`; add `--study-only` option, verify ODbL/MIT-0 terms for tracking `data/studies/mumbai/study.json` + `NOTICE.txt`, and complete `V1` proxy/crossing/credit checks. |
 
-**Exclusive-owner rule:** Parallel work means owning **separate folders and branches** — never implementing another member's task. If a teammate is blocked or unavailable, record it on this board and follow the backup reviewer table in [TEAM_RULES.md](TEAM_RULES.md).
+**Integration dependency reminder:** `P3-T4` cannot close until **both** `P2-T3` (Soham's dual-study adapter) and `P3-T2 → P3-T3` (Srushti's verified Mumbai recovery run) are complete. `P3-T5` cannot close until **both** `P2-T4` and `P3-T4` are complete.
 
 ---
 
-## 7. Round 2 Dated Schedule (IST)
+## 7. December 2026 IST Planning Checkpoints
 
-| Target Date & Time | Milestone | Tasks Due |
-|---|---|---|
-| **29 Dec, first review** | Eligibility check, Mumbai intake scope, Contracts A/B/C frozen | `P0-T1`–`P0-T4` |
-| **29 Dec, end of day** | Live hand-case vertical slice (`study.json` → `nirbadh/` → FastAPI → UI) | `P1-T1`–`P1-T4` |
-| **30 Dec, 12:00 PM** | Real Mumbai corridor trip, synthetic outage, surviving detour on map | `P2-T1`–`P2-T4` |
-| **30 Dec, 7:00 PM** | Complete Standard V1.0 comparison, safeguard, residuals & UI strip | `P3-T1`–`P3-T5` |
-| **30 Dec, 10:00 PM** | `V1–V8` checks, draft `README.md`, candidate Git revision frozen | `P4-T1`–`P4-T4` |
-| **31 Dec, 12:00 PM** | Clean-copy replay from `README.md` + signed evidence sheet | `P5-T1`, `P5-T2` |
-| **31 Dec, 5:00 PM** | Final **3–5 minute** demo recording + checked project details | `P5-T3` |
-| **31 Dec, 8:00 PM** | Non-owner link/playback/repo access checks complete | `P5-T4` |
-| **31 Dec, 9:00 PM** | Internal leader submission target (2 h 59 min buffer to **11:59 PM** cutoff) | `P5-T5` |
+*(Note: Moving the live hand UI gate to 10:00 AM and the Mumbai study freeze to 12:00 PM on 30 December requires team agreement.)*
+
+| Target (IST) | Gate & Fallback |
+|---|---|
+| **29 Dec, end of day** | Agree Contract C (`P0-T3`) and run the live hand API (`P1-T3`). Resolve any remaining hand integration issue first thing next morning. |
+| **30 Dec, 10:00 AM** | Live hand UI (`P1-T4`). If late, Soham and Om pair exclusively on the hand-case `B/D` + trip path. |
+| **30 Dec, 12:00 PM** | Freeze validated Mumbai study (`v2` if verified, else unchanged verified `v1`) and verify closure + detour (`P3-T2`/`P3-T3`). Finish Mumbai map integration (`P2-T4`) by 7:00 PM. |
+| **30 Dec, 7:00 PM** | One-slot `BOTH` works end to end (`P3-T4`, `P3-T5`). Drop optional features (`F20 → F19 → F18 → F17`) if late. |
+| **30 Dec, 10:00 PM** | Freeze candidate revision, record `V1–V8` outcomes (`P4-T1`–`P4-T4`), prepare `README.md`, settle repo access/privacy plan (**D4**) and record a rough full backup. Fix demo blockers only and repeat affected checks. |
+| **31 Dec, 12:00 PM** | Independent clean-clone replay (`P5-T1`) and signed evidence sheet (`P5-T2`) completed before final recording. |
+| **31 Dec, 5:00 PM** | Final 3–5 minute video ready (`P5-T3`). Use backup only if it matches the frozen revision and meets duration and evidence rules. |
+| **31 Dec, 8:00 PM** | Final signed-out & second-phone link/playback checks complete (`P5-T4`). Test earlier as soon as access is available. |
+| **31 Dec, 9:00 PM** | Internal leader submission target (`P5-T5`; official Unstop cutoff **11:59 PM IST**). |
 
 ---
 
-## 8. Scope Cut Order, Risks & Open Decisions
+## 8. Scope Cut Order, Risks & Privacy/Release Gate
 
-**Cut order (protect the core demo):** Defer (1) time-aware sensitivity `U(t)`, (2) population-split sensitivity (Experiments 20–26), (3) extra cities/hosting/3D/animations, (4) lighting & step-free layers, (5) multi-case strengthening, (6) nested severity (`low/high`), (7) two-slot Mumbai comparison — **before** cutting the verified one-slot Mumbai workflow, synthetic labels, critical safeguard, equal-location unit honesty, `README.md` reproducibility, 3–5 min video or non-owner link checks.
+**Cut order (protect core `F01–F16`):** Cut `F20 → F19 → F18 → F17` before reducing core scope. Keep single-asset criticality (`F08`) in core (simplify its UI to a compact ranked list under time pressure). Defer `recorded_playback` unless needed as an honest labelled fallback. Keep `F21–F27` deferred/out of scope.
 
-**Minimum honest Round 2 demo:** Bounded Mumbai OSM+GTFS corridor, two simultaneous synthetic failures, an affected area + unreachable named site, a surviving detour, one slot-1 reopening vs no action, and Disrupted vs Recovered access & connectivity.
-
-| Risk / Open Decision | Trigger | Owner & Response |
+| Risk / Blocker | Trigger | Owner & Mitigation |
 |---|---|---|
-| Unstop eligibility unconfirmed | Leader email/status missing | Sachin (`P0-T1`) flags separately from build status. |
-| Mumbai OSM PBF download / checksum blocked | Geofabrik unreachable or corrupt | Sachin documents blocker in `P2-T1`; team keeps hand-case slice live (`P1-*`) until resolved. |
-| Shape-free GTFS street dependency unproven | Cannot verify bus crosses closed road | Show transit as labelled schematic; run independent transit cancellation (never guess road-to-bus coupling from proximity). |
-| Synthetic closures cause zero lost destinations | Intact bypasses keep everything reachable | Keep the zero-effect case honestly; test a separately named synthetic access closure on a verified approach — never crop away real bypasses. |
-| Missing hospital or market inventory | Unknown coverage in corridor | Block full V1.0 ranking (`blocked_reason`); show supported impact views only. |
-| Laptop latency or offline failure | `p95 > 3 s` or tile server down | Drop remote tiles (local GeoJSON stays visible), memoize identical inputs, or fall back to single-slot / labelled verified playback. |
-| Integration slips past `P1-T3` | No live calc reaching UI | Freeze new UI polish; Soham + Om pair strictly on the single hand-case `B/D` call. |
+| **Contract C drift between `backend/` and `frontend/`** | Unconfirmed field names, `set_id`, or nullable `recovered` | Soham (`P0-T3`) obtains Om & Srushti sign-off on all 12 items in `ARCHITECTURE.md` §5 before freezing. |
+| **Mumbai `v2` slips past 30 Dec noon** | Incomplete KEM entrance / Sewree junction verification | Sachin & Srushti fall back to unchanged verified `v1` (`51c72e19...`), disclose 6 hospitals + KEM omission + Sewree access-link wording. |
+| **Raw download URLs expire or ODbL tracking unresolved** | Judge clean clone cannot fetch dated archives | Sachin verifies ODbL 1.0 + MIT-0 redistribution for tracked `data/studies/mumbai/study.json` + `NOTICE.txt` and archives raw files in approved team storage outside Git. |
+| **Repo visibility / Git history privacy** | Personal emails in commit log or historical files in `d987779` | Soham audits contributor consent, commit metadata, and historical files before making public; if full history cannot be shared, publish an authorized clean public snapshot referencing the tested commit. |
+| **Laptop latency (`V8`) or offline tiles fail** | `p95 > 3 s` or remote basemap unreachable | Compress `/study`, memoize by full run digest, drop remote tiles (local GeoJSON/assets stay active), or cap Mumbai UI to `0/1` slot. |
