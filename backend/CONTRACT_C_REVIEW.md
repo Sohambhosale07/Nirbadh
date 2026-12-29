@@ -1,7 +1,7 @@
-# Contract C Review Packet (`P0-T3` — Proposed)
+# Contract C Review Packet (`P0-T3` — Frozen)
 
-**Status:** **PROPOSED** — Do **not** mark Contract C frozen until **both Om (`frontend/`) and Srushti (`nirbadh/`)** confirm all 12 items below.  
-**Producer:** Soham (`backend/`) · **Reference Spec:** `ARCHITECTURE.md` §5 · **Scaffold Fixture:** `data/fixtures/hand/study.json` (`hand-case-synthetic`, `v1`)
+**Status:** **FROZEN** — Confirmed by **Om (`OmvBhoyar`)** and **Srushti (`bagadsrushti`)** in PR #8 (29 December 2026: *"I approve the 12 Contract C rules."*).  
+**Producer:** Soham (`backend/`) · **Reference Spec:** `ARCHITECTURE.md` §5 · **Fixture:** `data/fixtures/hand/study.json` (`hand-case-synthetic`, `v1`)
 
 ---
 

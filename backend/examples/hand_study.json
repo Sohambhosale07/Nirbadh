@@ -1,0 +1,913 @@
+{
+  "study_id": "hand-case-synthetic",
+  "revision": "v1",
+  "study_sha256": "59ed30a3c06c9f37af298907d6c76638ef5c18e996c646f3afe424cd5381f6b9",
+  "manifest": {
+    "study_id": "hand-case-synthetic",
+    "revision": "v1",
+    "city": "Synthetic",
+    "area_label": "Three-Neighbourhood Synthetic Hand Case (A–B–C)",
+    "bounds": [
+      0.003,
+      0.0046,
+      0.0125,
+      0.01
+    ],
+    "timezone": "Asia/Kolkata",
+    "service_window": "2026-12-29T08:00/2026-12-29T10:00",
+    "weight_basis": "equal_locations",
+    "layer_status": {
+      "streets": "synthetic",
+      "transit": "synthetic",
+      "transit_geometry": "synthetic",
+      "facilities": "synthetic",
+      "origins": "synthetic",
+      "failures": "synthetic",
+      "actions": "synthetic"
+    },
+    "sources": [
+      {
+        "layer": "all",
+        "source_status": "synthetic",
+        "provider": "Team Psychopan (synthetic regression anchor)",
+        "snapshot_id": "hand-case-v1",
+        "file": "tests/hand_case.py",
+        "url": null,
+        "checksum_sha256": null,
+        "redistribution_note": "Team-authored synthetic regression fixture; contains no public organizer data or Mumbai claims."
+      }
+    ],
+    "counts": {
+      "nodes": 16,
+      "origins": 3,
+      "facilities": 3,
+      "edges": 24,
+      "failures": 3,
+      "actions": 3,
+      "features": 24,
+      "rejected_attachments": 0
+    },
+    "attribution": "Team Psychopan synthetic hand-case fixture (no real-world city or organizer data)",
+    "assumptions": [
+      "All nodes, edges, travel times, failures and actions are synthetic (matching VALIDATION_AND_DEMO.md §1 and tests/hand_case.py).",
+      "Equal locations weight basis (P = 1, V = 1; population = null on all origins).",
+      "Transit T is independent of bridge G (1 min walk + 2 min wait + 6 min ride + 0 min alight + 1 min walk = 10 min).",
+      "Transit U's supplied 2-minute total is split synthetically into 1 min board + 1 min ride + 0 min alight.",
+      "WGS84 [lon, lat] coordinates are synthetic schematic coordinates chosen for distortion-free 2D Leaflet display."
+    ],
+    "warnings": [
+      "Synthetic regression fixture only — do not present hand-case results as Mumbai findings."
+    ],
+    "exclusions": []
+  },
+  "origins": [
+    {
+      "id": "A",
+      "zone": "A",
+      "label": "Neighbourhood A",
+      "coords": [
+        0.004,
+        0.007
+      ]
+    },
+    {
+      "id": "B",
+      "zone": "B",
+      "label": "Neighbourhood B",
+      "coords": [
+        0.0075,
+        0.007
+      ]
+    },
+    {
+      "id": "C",
+      "zone": "C",
+      "label": "Neighbourhood C",
+      "coords": [
+        0.0115,
+        0.007
+      ]
+    }
+  ],
+  "facilities": [
+    {
+      "id": "H",
+      "name": "Hospital H",
+      "category": "hospital",
+      "available": true,
+      "coords": [
+        0.004,
+        0.0085
+      ]
+    },
+    {
+      "id": "M",
+      "name": "Market M",
+      "category": "market",
+      "available": true,
+      "coords": [
+        0.0075,
+        0.0092
+      ]
+    },
+    {
+      "id": "S",
+      "name": "School S",
+      "category": "school",
+      "available": true,
+      "coords": [
+        0.0093,
+        0.0054
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "case_id": "STREET",
+      "id": "STREET",
+      "label": "Bridge G + Side street R closures",
+      "level": "default",
+      "failure_ids": [
+        "closed-G",
+        "closed-R"
+      ],
+      "failures": [
+        "closed-G",
+        "closed-R"
+      ]
+    },
+    {
+      "case_id": "TRANSIT",
+      "id": "TRANSIT",
+      "label": "Transit U suspension only",
+      "level": "default",
+      "failure_ids": [
+        "closed-U"
+      ],
+      "failures": [
+        "closed-U"
+      ]
+    },
+    {
+      "case_id": "BOTH",
+      "id": "BOTH",
+      "label": "Bridge G + Side street R + Transit U (Hand Case Outage)",
+      "level": "default",
+      "failure_ids": [
+        "closed-G",
+        "closed-R",
+        "closed-U"
+      ],
+      "failures": [
+        "closed-G",
+        "closed-R",
+        "closed-U"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "G",
+      "label": "Reopen bridge G",
+      "effort": 1,
+      "clears": [
+        "closed-G"
+      ],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "R",
+      "label": "Reopen side street R",
+      "effort": 1,
+      "clears": [
+        "closed-R"
+      ],
+      "requires": [],
+      "conflicts": []
+    },
+    {
+      "id": "U",
+      "label": "Restore transit U",
+      "effort": 1,
+      "clears": [
+        "closed-U"
+      ],
+      "requires": [],
+      "conflicts": []
+    }
+  ],
+  "failures": [
+    {
+      "id": "closed-G",
+      "label": "Synthetic bridge G closure",
+      "target": "G",
+      "cause": "synthetic_closure",
+      "persistent": false
+    },
+    {
+      "id": "closed-R",
+      "label": "Synthetic side street R closure",
+      "target": "R",
+      "cause": "synthetic_closure",
+      "persistent": false
+    },
+    {
+      "id": "closed-U",
+      "label": "Synthetic transit U suspension",
+      "target": "U",
+      "cause": "synthetic_suspension",
+      "persistent": false
+    }
+  ],
+  "criticality": [
+    {
+      "target": "R",
+      "label": "R",
+      "new_isolated_zones": 1,
+      "lost_pairs": 3,
+      "lost_connections": 4,
+      "extra_minutes": 0.0,
+      "affected_origins": [
+        "C"
+      ]
+    },
+    {
+      "target": "U",
+      "label": "Transit U",
+      "new_isolated_zones": 0,
+      "lost_pairs": 3,
+      "lost_connections": 0,
+      "extra_minutes": 0.0,
+      "affected_origins": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "target": "G",
+      "label": "G",
+      "new_isolated_zones": 0,
+      "lost_pairs": 0,
+      "lost_connections": 0,
+      "extra_minutes": 24.0,
+      "affected_origins": [
+        "A",
+        "B",
+        "C"
+      ]
+    },
+    {
+      "target": "T",
+      "label": "Transit T",
+      "new_isolated_zones": 0,
+      "lost_pairs": 0,
+      "lost_connections": 0,
+      "extra_minutes": 0.0,
+      "affected_origins": []
+    }
+  ],
+  "proof_trips": [],
+  "edge_feature_map": {
+    "A-H": "feat_A-H",
+    "H-A": "feat_H-A",
+    "A-B": "feat_A-B",
+    "B-A": "feat_B-A",
+    "B-C": "feat_B-C",
+    "C-B": "feat_C-B",
+    "B-M": "feat_B-M",
+    "M-B": "feat_M-B",
+    "A-TA": "feat_A-TA",
+    "TA-A": "feat_TA-A",
+    "B-TB": "feat_B-TB",
+    "TB-B": "feat_TB-B",
+    "T-TA-TB-board": "feat_node_TA",
+    "T-TA-TB-ride": "feat_T-TA-TB-ride",
+    "T-TA-TB-exit": "feat_node_TB",
+    "T-TB-TA-board": "feat_node_TB",
+    "T-TB-TA-ride": "feat_T-TB-TA-ride",
+    "T-TB-TA-exit": "feat_node_TA",
+    "U-B-S-board": "feat_node_B",
+    "U-B-S-ride": "feat_U-B-S-ride",
+    "U-B-S-exit": "feat_node_S",
+    "U-S-B-board": "feat_node_S",
+    "U-S-B-ride": "feat_U-S-B-ride",
+    "U-S-B-exit": "feat_node_B"
+  },
+  "features": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "id": "feat_node_A",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.004,
+            0.007
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_A",
+          "node_id": "A",
+          "source_status": "synthetic",
+          "label": "Neighbourhood A",
+          "layer": "origins",
+          "origin_id": "A",
+          "zone": "A"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_B",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.0075,
+            0.007
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_B",
+          "node_id": "B",
+          "source_status": "synthetic",
+          "label": "Neighbourhood B",
+          "layer": "origins",
+          "origin_id": "B",
+          "zone": "B"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_C",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.0115,
+            0.007
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_C",
+          "node_id": "C",
+          "source_status": "synthetic",
+          "label": "Neighbourhood C",
+          "layer": "origins",
+          "origin_id": "C",
+          "zone": "C"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_H",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.004,
+            0.0085
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_H",
+          "node_id": "H",
+          "source_status": "synthetic",
+          "label": "Hospital H",
+          "layer": "facilities",
+          "facility_id": "H",
+          "category": "hospital"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_M",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.0075,
+            0.0092
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_M",
+          "node_id": "M",
+          "source_status": "synthetic",
+          "label": "Market M",
+          "layer": "facilities",
+          "facility_id": "M",
+          "category": "market"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_S",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.0093,
+            0.0054
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_S",
+          "node_id": "S",
+          "source_status": "synthetic",
+          "label": "School S",
+          "layer": "facilities",
+          "facility_id": "S",
+          "category": "school"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_TA",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.004,
+            0.0062
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_TA",
+          "node_id": "TA",
+          "source_status": "synthetic",
+          "label": "Transit T Stop A",
+          "layer": "stops"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_node_TB",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [
+            0.0075,
+            0.0062
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_node_TB",
+          "node_id": "TB",
+          "source_status": "synthetic",
+          "label": "Transit T Stop B",
+          "layer": "stops"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_A-H",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.004,
+              0.007
+            ],
+            [
+              0.004,
+              0.0085
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_A-H",
+          "edge_id": "A-H",
+          "asset": "AH",
+          "kind": "walk",
+          "minutes": 2.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Hospital approach AH (A -> H)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_H-A",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.004,
+              0.0085
+            ],
+            [
+              0.004,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_H-A",
+          "edge_id": "H-A",
+          "asset": "AH",
+          "kind": "walk",
+          "minutes": 2.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Hospital approach AH (H -> A)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_A-B",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.004,
+              0.007
+            ],
+            [
+              0.0075,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_A-B",
+          "edge_id": "A-B",
+          "asset": "G",
+          "kind": "walk",
+          "minutes": 4.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Bridge G (A -> B)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_B-A",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.007
+            ],
+            [
+              0.004,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_B-A",
+          "edge_id": "B-A",
+          "asset": "G",
+          "kind": "walk",
+          "minutes": 4.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Bridge G (B -> A)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_B-C",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.007
+            ],
+            [
+              0.0115,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_B-C",
+          "edge_id": "B-C",
+          "asset": "R",
+          "kind": "walk",
+          "minutes": 5.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Side street R (B -> C)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_C-B",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0115,
+              0.007
+            ],
+            [
+              0.0075,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_C-B",
+          "edge_id": "C-B",
+          "asset": "R",
+          "kind": "walk",
+          "minutes": 5.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Side street R (C -> B)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_B-M",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.007
+            ],
+            [
+              0.0075,
+              0.0092
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_B-M",
+          "edge_id": "B-M",
+          "asset": "BM",
+          "kind": "walk",
+          "minutes": 3.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Market approach BM (B -> M)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_M-B",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.0092
+            ],
+            [
+              0.0075,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_M-B",
+          "edge_id": "M-B",
+          "asset": "BM",
+          "kind": "walk",
+          "minutes": 3.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Market approach BM (M -> B)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_A-TA",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.004,
+              0.007
+            ],
+            [
+              0.004,
+              0.0062
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_A-TA",
+          "edge_id": "A-TA",
+          "asset": "walk-A",
+          "kind": "walk",
+          "minutes": 1.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Walk link A to Stop TA (A -> TA)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_TA-A",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.004,
+              0.0062
+            ],
+            [
+              0.004,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_TA-A",
+          "edge_id": "TA-A",
+          "asset": "walk-A",
+          "kind": "walk",
+          "minutes": 1.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Walk link A to Stop TA (TA -> A)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_B-TB",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.007
+            ],
+            [
+              0.0075,
+              0.0062
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_B-TB",
+          "edge_id": "B-TB",
+          "asset": "walk-B",
+          "kind": "walk",
+          "minutes": 1.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Walk link B to Stop TB (B -> TB)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_TB-B",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.0062
+            ],
+            [
+              0.0075,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_TB-B",
+          "edge_id": "TB-B",
+          "asset": "walk-B",
+          "kind": "walk",
+          "minutes": 1.0,
+          "layer": "streets",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Walk link B to Stop TB (TB -> B)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_T-TA-TB-ride",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.004,
+              0.0062
+            ],
+            [
+              0.0075,
+              0.0062
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_T-TA-TB-ride",
+          "edge_id": "T-TA-TB-ride",
+          "asset": "T",
+          "kind": "ride",
+          "service_name": "Transit T",
+          "minutes": 6.0,
+          "layer": "transit",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Transit T (TA -> TB)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_T-TB-TA-ride",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.0062
+            ],
+            [
+              0.004,
+              0.0062
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_T-TB-TA-ride",
+          "edge_id": "T-TB-TA-ride",
+          "asset": "T",
+          "kind": "ride",
+          "service_name": "Transit T",
+          "minutes": 6.0,
+          "layer": "transit",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Transit T (TB -> TA)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_U-B-S-ride",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0075,
+              0.007
+            ],
+            [
+              0.0093,
+              0.0054
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_U-B-S-ride",
+          "edge_id": "U-B-S-ride",
+          "asset": "U",
+          "kind": "ride",
+          "service_name": "Transit U",
+          "minutes": 1.0,
+          "layer": "transit",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Transit U (B -> S)"
+        }
+      },
+      {
+        "type": "Feature",
+        "id": "feat_U-S-B-ride",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [
+              0.0093,
+              0.0054
+            ],
+            [
+              0.0075,
+              0.007
+            ]
+          ]
+        },
+        "properties": {
+          "feature_id": "feat_U-S-B-ride",
+          "edge_id": "U-S-B-ride",
+          "asset": "U",
+          "kind": "ride",
+          "service_name": "Transit U",
+          "minutes": 1.0,
+          "layer": "transit",
+          "source_status": "synthetic",
+          "geometry_status": "synthetic",
+          "label": "Transit U (S -> B)"
+        }
+      }
+    ]
+  },
+  "gaps": [],
+  "absent": []
+}

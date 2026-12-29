@@ -1,10 +1,10 @@
-"""Nirbadh local analyst HTTP service (Contract C — Proposed).
+"""Nirbadh local analyst HTTP service (Contract C — Frozen).
 
-Status: Proposed (P0-T3 scaffold) — awaiting explicit confirmation from Om and
-Srushti before freezing Contract C.
+Status: Frozen after explicit Om (OmvBhoyar) and Srushti (bagadsrushti)
+approval of all 12 Contract C rules in PR #8 (29 Dec 2026).
 """
 
-CONTRACT_C_STATUS = "proposed"
+CONTRACT_C_STATUS = "frozen"
 
 from .app import create_app
 

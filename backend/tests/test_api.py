@@ -10,20 +10,29 @@ from __future__ import annotations
 
 import copy
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
 try:
     from fastapi.testclient import TestClient
     from backend import CONTRACT_C_STATUS, create_app
-    from backend.app import DEFAULT_HAND_STUDY
+    from backend.app import DEFAULT_HAND_STUDY, REPO_ROOT
+    from nirbadh.recovery import compare as engine_compare
+    from scripts.validate_study import validate_contract_a
     _BACKEND_DEPS_OK = True
 except ImportError:  # Allows stdlib-only `unittest discover` runs when backend deps are absent.
     TestClient = None  # type: ignore[assignment]
-    CONTRACT_C_STATUS = "proposed"
+    CONTRACT_C_STATUS = "frozen"
     create_app = None  # type: ignore[assignment]
     DEFAULT_HAND_STUDY = Path("data/fixtures/hand/study.json")
+    REPO_ROOT = Path(".")
+    engine_compare = None  # type: ignore[assignment]
+    validate_contract_a = None  # type: ignore[assignment]
     _BACKEND_DEPS_OK = False
+
+MUMBAI_STUDY = REPO_ROOT / "data" / "derived" / "mumbai" / "study.json"
+EXAMPLES_DIR = REPO_ROOT / "backend" / "examples"
 
 
 def _load_hand_raw() -> dict:
@@ -32,14 +41,13 @@ def _load_hand_raw() -> dict:
 
 @unittest.skipUnless(_BACKEND_DEPS_OK, "Install backend/requirements.txt to run Contract C API tests")
 class ContractCScaffoldTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.app = create_app(study_path=DEFAULT_HAND_STUDY, frontend_dist=None)
-        cls.client = TestClient(cls.app)
+    def setUp(self) -> None:
+        self.app = create_app(study_path=DEFAULT_HAND_STUDY, frontend_dist=None)
+        self.client = TestClient(self.app)
 
-    def test_contract_remains_marked_proposed(self) -> None:
-        self.assertEqual(CONTRACT_C_STATUS, "proposed")
-        self.assertIn("Proposed", self.app.title)
+    def test_contract_is_frozen_after_pr8_approval(self) -> None:
+        self.assertEqual(CONTRACT_C_STATUS, "frozen")
+        self.assertIn("Frozen", self.app.title)
 
     def test_get_study_hand_fixture_and_gzip(self) -> None:
         resp = self.client.get("/study", headers={"Accept-Encoding": "gzip"})
@@ -52,10 +60,21 @@ class ContractCScaffoldTests(unittest.TestCase):
         self.assertEqual(len(body["origins"]), 3)
         self.assertEqual(len(body["facilities"]), 3)
         self.assertEqual(len(body["failures"]), 3)
+        self.assertEqual([c["case_id"] for c in body["cases"]], ["STREET", "TRANSIT", "BOTH"])
+        self.assertEqual([c["id"] for c in body["cases"]], ["STREET", "TRANSIT", "BOTH"])
+        for case in body["cases"]:
+            self.assertEqual(set(case.keys()), {"case_id", "id", "label", "level", "failure_ids", "failures"})
+            self.assertEqual(case["id"], case["case_id"])
+            self.assertEqual(case["failures"], case["failure_ids"])
         self.assertEqual(body["proof_trips"], [])
         self.assertEqual(len(body["edge_feature_map"]), 24)
-        self.assertEqual([row["target"] for row in body["criticality"]], ["R", "U", "G", "T"])
-        self.assertTrue(all(row["label"] for row in body["criticality"]))
+        self.assertEqual(
+            [(row["target"], row["label"]) for row in body["criticality"]],
+            [("R", "R"), ("U", "Transit U"), ("G", "G"), ("T", "Transit T")],
+        )
+        for row in body["criticality"]:
+            self.assertNotIn("closure", row["label"].lower())
+            self.assertNotIn("suspension", row["label"].lower())
         self.assertEqual(body["gaps"], [])
         self.assertEqual(body["absent"], [])
 
@@ -537,6 +556,165 @@ class ContractCScaffoldTests(unittest.TestCase):
         )
         self.assertEqual(missing_run.status_code, 404)
         self.assertEqual(missing_run.json()["field"], "run_id")
+
+    def test_budget_switching_0_1_2_0_with_routes_never_leaks_stale_sets(self) -> None:
+        # 0 -> 1 -> 2 -> 0 sequence checking C -> S (school) and C -> H (hospital)
+        expected_sequence = [
+            (0, "none", "no path", None),
+            (1, "R", "reachable", 17.0),
+            (2, "R+U", "reachable", 17.0),
+            (0, "none", "no path", None),
+        ]
+        for idx, (slots, exp_set_id, exp_ch_status, exp_ch_min) in enumerate(expected_sequence):
+            comp = self.client.post(
+                "/compare",
+                json={
+                    "study_id": "hand-case-synthetic",
+                    "revision": "v1",
+                    "case_id": "BOTH",
+                    "slots": slots,
+                    "request_id": f"swap-cmp-{idx}",
+                },
+            ).json()
+            rec_plan = comp["roles"]["recommended"][0]
+            set_id = "none" if not rec_plan else "+".join(rec_plan)
+            self.assertEqual(set_id, exp_set_id)
+            rt = self.client.post(
+                "/route",
+                json={
+                    "study_id": "hand-case-synthetic",
+                    "revision": "v1",
+                    "run_id": comp["run_id"],
+                    "set_id": set_id,
+                    "origin_id": "C",
+                    "facility_id": "H",
+                    "request_id": f"swap-rt-{idx}",
+                },
+            ).json()
+            self.assertEqual(rt["recovered"]["status"], exp_ch_status)
+            self.assertEqual(rt["recovered"]["minutes"], exp_ch_min)
+            # In slots=0, requesting set_id="R" from the 0-slot run must 404 (no cross-budget leak)
+            if slots == 0:
+                leak = self.client.post(
+                    "/route",
+                    json={
+                        "study_id": "hand-case-synthetic",
+                        "revision": "v1",
+                        "run_id": comp["run_id"],
+                        "set_id": "R",
+                        "origin_id": "C",
+                        "facility_id": "H",
+                        "request_id": f"swap-leak-{idx}",
+                    },
+                )
+                self.assertEqual(leak.status_code, 404)
+                self.assertEqual(leak.json()["field"], "set_id")
+
+    def test_single_server_serves_built_ui_and_api_together(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dist = Path(tmp)
+            (dist / "index.html").write_text("<!doctype html><div id='root'>Nirbadh</div>", encoding="utf-8")
+            client = TestClient(create_app(study_path=DEFAULT_HAND_STUDY, frontend_dist=dist))
+            html = client.get("/")
+            self.assertEqual(html.status_code, 200)
+            self.assertIn("Nirbadh", html.text)
+            study = client.get("/study")
+            self.assertEqual(study.status_code, 200)
+            self.assertEqual(study.json()["study_id"], "hand-case-synthetic")
+
+    def test_saved_hand_examples_match_live_api(self) -> None:
+        fresh = TestClient(create_app(study_path=DEFAULT_HAND_STUDY, frontend_dist=None))
+        saved_study = json.loads((EXAMPLES_DIR / "hand_study.json").read_text(encoding="utf-8"))
+        self.assertEqual(fresh.get("/study").json(), saved_study)
+
+        saved_cmp = json.loads((EXAMPLES_DIR / "hand_compare_both_slots1.json").read_text(encoding="utf-8"))
+        live_cmp = fresh.post(
+            "/compare",
+            json={
+                "study_id": "hand-case-synthetic",
+                "revision": "v1",
+                "case_id": "BOTH",
+                "slots": 1,
+                "request_id": "hand-001",
+            },
+        ).json()
+        self.assertEqual(
+            {k: v for k, v in live_cmp.items() if k != "compute_ms"},
+            {k: v for k, v in saved_cmp.items() if k != "compute_ms"},
+        )
+
+        saved_rt = json.loads((EXAMPLES_DIR / "hand_route_C_H_R.json").read_text(encoding="utf-8"))
+        live_rt = fresh.post(
+            "/route",
+            json={
+                "study_id": "hand-case-synthetic",
+                "revision": "v1",
+                "run_id": live_cmp["run_id"],
+                "set_id": "R",
+                "origin_id": "C",
+                "facility_id": "H",
+                "request_id": "hand-route-ch",
+            },
+        ).json()
+        self.assertEqual(live_rt, saved_rt)
+
+
+@unittest.skipUnless(
+    _BACKEND_DEPS_OK and MUMBAI_STUDY.is_file(),
+    "Build data/derived/mumbai/study.json (and install backend/requirements.txt) for Mumbai API parity checks",
+)
+class MumbaiBackendParityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.raw = json.loads(MUMBAI_STUDY.read_text(encoding="utf-8"))
+        cls.study, cls.cases, cls.actions = validate_contract_a(cls.raw)
+        cls.client = TestClient(create_app(study_path=MUMBAI_STUDY, frontend_dist=None))
+
+    def test_mumbai_study_gzip_and_all_three_cases_match_engine(self) -> None:
+        resp = self.client.get("/study", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.headers.get("content-encoding"), "gzip")
+        study_body = resp.json()
+        self.assertEqual(study_body["study_id"], "mumbai-dadar-best212")
+
+        # C1: typed CaseInfoJSON exposes both case_id/failure_ids and id/failures
+        self.assertEqual([c["case_id"] for c in study_body["cases"]], ["STREET", "TRANSIT", "BOTH"])
+        self.assertEqual([c["id"] for c in study_body["cases"]], ["STREET", "TRANSIT", "BOTH"])
+
+        # B3: asset labels avoid closure-event sentences and preserve direction on transit targets
+        crit_labels = {row["target"]: row["label"] for row in study_body["criticality"]}
+        self.assertEqual(crit_labels["BEST_212_DIR1"], "BEST 212 (dir 1)")
+        self.assertEqual(crit_labels["BEST_67_DIR1"], "BEST 67 (dir 1)")
+        self.assertEqual(crit_labels["BEST_C40_DIR1"], "BEST C-40 (dir 1)")
+        self.assertEqual(crit_labels["STREET_TILAK_BRIDGE"], "Tilak Bridge")
+        self.assertEqual(crit_labels["STREET_PAREL_FOB"], "Parel-Prabhadevi Bridge")
+        self.assertEqual(crit_labels["APPROACH_F_H_TATA"], "Tata Memorial Hospital approach")
+        self.assertEqual(crit_labels["ACCESS_O_SEWREE_NAKA"], "Sewree Naka / Parel Village access")
+        for label in crit_labels.values():
+            self.assertNotIn("closure", label.lower())
+            self.assertNotIn("suspension", label.lower())
+
+        for case_id in ("STREET", "TRANSIT", "BOTH"):
+            active = frozenset(self.cases[case_id])
+            applicable = tuple(a for a in self.actions if set(a.clears) <= active)
+            for slots in (0, 1):
+                direct = engine_compare(self.study, active, applicable, slots)
+                api = self.client.post(
+                    "/compare",
+                    json={
+                        "study_id": "mumbai-dadar-best212",
+                        "revision": "v1",
+                        "case_id": case_id,
+                        "slots": slots,
+                        "request_id": f"mum-{case_id}-{slots}",
+                    },
+                )
+                self.assertEqual(api.status_code, 200)
+                body = api.json()
+                self.assertEqual(body["maximum_cas"], direct.maximum_cas)
+                self.assertEqual(body["roles"]["recommended"], [list(p) for p in direct.recommended])
+                self.assertEqual(body["roles"]["usage_first"], [list(p) for p in direct.usage_first])
+                self.assertEqual(body["evaluations"], direct.evaluations)
 
 
 if __name__ == "__main__":

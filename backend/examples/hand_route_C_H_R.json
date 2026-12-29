@@ -1,0 +1,173 @@
+{
+  "run_id": "run-6025c720bb84f6ca",
+  "request_id": "hand-route-ch",
+  "study_id": "hand-case-synthetic",
+  "revision": "v1",
+  "set_id": "R",
+  "origin_id": "C",
+  "facility_id": "H",
+  "execution_mode": "live",
+  "baseline": {
+    "status": "reachable",
+    "minutes": 11.0,
+    "null_reason": null,
+    "walk_minutes": 11.0,
+    "wait_minutes": 0.0,
+    "ride_minutes": 0.0,
+    "boardings": 0,
+    "edges": [
+      {
+        "edge_id": "C-B",
+        "asset": "R",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 5.0,
+        "feature_id": "feat_C-B"
+      },
+      {
+        "edge_id": "B-A",
+        "asset": "G",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 4.0,
+        "feature_id": "feat_B-A"
+      },
+      {
+        "edge_id": "A-H",
+        "asset": "AH",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 2.0,
+        "feature_id": "feat_A-H"
+      }
+    ],
+    "legs": [
+      {
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 11.0,
+        "edge_ids": [
+          "C-B",
+          "B-A",
+          "A-H"
+        ]
+      }
+    ]
+  },
+  "disrupted": {
+    "status": "no path",
+    "minutes": null,
+    "null_reason": "no path",
+    "walk_minutes": null,
+    "wait_minutes": null,
+    "ride_minutes": null,
+    "boardings": 0,
+    "edges": [],
+    "legs": []
+  },
+  "recovered": {
+    "status": "reachable",
+    "minutes": 17.0,
+    "null_reason": null,
+    "walk_minutes": 9.0,
+    "wait_minutes": 2.0,
+    "ride_minutes": 6.0,
+    "boardings": 1,
+    "edges": [
+      {
+        "edge_id": "C-B",
+        "asset": "R",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 5.0,
+        "feature_id": "feat_C-B"
+      },
+      {
+        "edge_id": "B-TB",
+        "asset": "walk-B",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 1.0,
+        "feature_id": "feat_B-TB"
+      },
+      {
+        "edge_id": "T-TB-TA-board",
+        "asset": "T",
+        "kind": "board",
+        "service_name": "Transit T",
+        "minutes": 2.0,
+        "feature_id": "feat_node_TB"
+      },
+      {
+        "edge_id": "T-TB-TA-ride",
+        "asset": "T",
+        "kind": "ride",
+        "service_name": "Transit T",
+        "minutes": 6.0,
+        "feature_id": "feat_T-TB-TA-ride"
+      },
+      {
+        "edge_id": "T-TB-TA-exit",
+        "asset": "T",
+        "kind": "alight",
+        "service_name": "Transit T",
+        "minutes": 0.0,
+        "feature_id": "feat_node_TA"
+      },
+      {
+        "edge_id": "TA-A",
+        "asset": "walk-A",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 1.0,
+        "feature_id": "feat_TA-A"
+      },
+      {
+        "edge_id": "A-H",
+        "asset": "AH",
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 2.0,
+        "feature_id": "feat_A-H"
+      }
+    ],
+    "legs": [
+      {
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 6.0,
+        "edge_ids": [
+          "C-B",
+          "B-TB"
+        ]
+      },
+      {
+        "kind": "wait",
+        "service_name": "Transit T",
+        "minutes": 2.0,
+        "edge_ids": [
+          "T-TB-TA-board"
+        ]
+      },
+      {
+        "kind": "ride",
+        "service_name": "Transit T",
+        "minutes": 6.0,
+        "edge_ids": [
+          "T-TB-TA-ride"
+        ]
+      },
+      {
+        "kind": "walk",
+        "service_name": null,
+        "minutes": 3.0,
+        "edge_ids": [
+          "T-TB-TA-exit",
+          "TA-A",
+          "A-H"
+        ]
+      }
+    ]
+  },
+  "alternative_reachable_facility": null
+}
