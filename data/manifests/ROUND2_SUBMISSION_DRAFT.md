@@ -1,6 +1,6 @@
 # Nirbadh | Round 2 Submission Draft & Final Audit Checklist (`P5-T1` / `P5-T5` Prep)
 
-> **Status:** **Pre-staged draft template.** Do **not** submit or copy any `[PENDING VERIFICATION]` line into Unstop until the frozen revision passes `V1–V9` and clean-copy replay from Soham's `README.md`.
+> **Draft for team review.** Keep pending claims out of the submission. Verify the final package against `V1–V9` and repeat the launch from Soham's README before handing the answers to the authorized leader.
 
 **Team:** Team Psychopan, VIT Pune  
 **Track:** Track 5 · Survival City · SC-1 Urban Mobility  
@@ -11,6 +11,8 @@
 
 ## 1. Project Description Draft (Verified Facts Only)
 
+NIRBADH helps a transport planner decide what to reopen first after a disruption in Mumbai's Dadar–Parel–Matunga corridor. It compares walking and scheduled BEST journeys from eight equally weighted locations to 19 hand-picked hospitals, schools and markets. In one synthetic scenario, cutting a 3.26 m connector isolates a single model location. The planner can compare restoring that link with reopening the most-used approach and see which destinations remain unreachable. The study uses facility proxies and schematic bus links. It cannot estimate residents affected or certify a safe route.
+
 - **Problem & User:** Helps a municipal transport or disaster-planning analyst compare scarce reopening options (1 reopening slot) after a simultaneous street/access closure and transit service suspension in a bounded Mumbai corridor (**Dadar–Parel–Matunga**).
 - **Decision** - Compare one reopening slot under Standard V1.0 and usage-first. The synthetic Sewree connector cut isolates one model origin. Usage counts baseline nearest-service routes. Neither measure estimates residents or observed traffic.
 - **Data & Provenance (Public / Derived / Synthetic):**
@@ -19,38 +21,43 @@
   - **Derived** — `8` equal-location origin anchors (`population: null`, `P = 1, V = 1`), railway-barrier-checked walking attachments (`<= 150 m`), and `derived_schematic` transit geometry (`shapes.txt` omitted in source GTFS).
   - **Synthetic** — team-authored street/access closures and transit service suspension (`STREET`, `TRANSIT`, `BOTH`). Never presented as real incidents.
 - **Key Verified Limitation to State Honestly:**
-  - `mdb-3138-202612250028` omits `shapes.txt`, so bus routes are rendered as labelled schematic links with zero unverified road-to-bus dependencies; origins represent **equal locations** (never residents), and closures are **synthetic** planning scenarios over a bounded corridor.
+  - `mdb-3138-202612250028` omits `shapes.txt`, so the study represents bus routes as schematic links with zero unverified road-to-bus dependencies; origins represent **equal locations** (never residents), and closures are **synthetic** planning scenarios over a bounded corridor.
 
 ---
 
 ## 2. Stack & Features Truth Matrix
 
-### Verified on `sachin/mumbai-corridor-data` after PR #5 (`ae90cc7`)
-- **Engine** - The Python routing and recovery engine passed 34 tests including 10 Mumbai checks with the local study present.
-- **Data and verification** - The v1 study has four frozen synthetic actions. All 84 attachments passed the radius and rail screen. All 19 facility locations are routing proxies. Physical gates and the Bhave Chowk walking detour remain unverified.
+### Verified on `sachin/mumbai-validation-reproducibility` (from `9415564`)
+- **Engine & API tests** — Root `python -m unittest discover -v` passed **42/42** (`34` engine/Mumbai + `8` Contract C API scaffold tests) with `backend/requirements.txt` installed in `.venv` (Python 3.12.10, `osmium 4.4.0`, `fastapi 0.115.0`, `pydantic 2.14.4`).
+- **Script & data tests** — `python -m unittest discover -s scripts -v` passed **17/17** (download safety, replay safeguards, Contract C data parity, independent GTFS journey trace checks).
+- **Live HTTP data parity (proposed Contract C)** — Local `python -m backend --study data/derived/mumbai/study.json --host 127.0.0.1 --port 18000` returned HTTP `200` on `GET /study`, `POST /compare` (`BOTH`, `slots=1`) and `POST /route`; `check_v1_reconciliation.py --study-response` passed **26/26** against the live HTTP payload.
+- **Data, network, access & V2 journey traces** — Four frozen synthetic actions (`51c72e19...`). `84` attachments passed radius/rail screen; `56` nearby directed stop pairs examined (`3` flagged pairs); `456` independent Tilak bus-closure comparisons checked. Two independent GTFS journey traces passed within `0.01 min` (`O_DADAR_E -> F_H_TATA`: `17.9038` vs `17.9038`; `O_DADAR_W -> F_H_TB`: `29.7551` vs `29.7552`, `diff 0.0001 min` from 4-decimal per-edge ride rounding). All 19 facility locations remain routing proxies; physical gates and pedestrian routes at Hindmata Cinema, Bhave Chowk and Maheshwari Udyan remain unverified.
+- **Prep documents ready** — Proposed [NOTICE_PROPOSED.txt](NOTICE_PROPOSED.txt) (Decision D3), [CLEAN_REPLAY_AND_DEMO_PREP.md](CLEAN_REPLAY_AND_DEMO_PREP.md) (clean-install troubleshooting + 30s demo narration drafts), and [mumbai_journey_traces.json](mumbai_journey_traces.json).
 
 ### `[PENDING VERIFICATION — DO NOT CLAIM UNTIL FROZEN]`
-- `[PENDING]` **Local FastAPI service (`backend/` — Soham):** `GET /study`, `POST /compare`, `POST /route`, validation codes `404/409/422/503`, memoization, `execution_mode`.
-- `[PENDING]` **React/TS + Leaflet Map UI (`frontend/` — Om):** Single-screen `1280×720` map, offline GeoJSON fallback, `B/D/R` tabs, Decision Panel, pinned Travel Inspector, keyboard/grayscale `V7`.
-- `[PENDING]` **Mumbai verification** - Physical access review, displayed credits and independent recovery evidence (`P4-T1`, `P3-T3`, `P4-T2`).
-- `[PENDING]` **Latency & reproducibility (`P4-T3`, `P5-T1`, `V6`, `V8`):** 20-sample timings, laptop specs, clean-clone replay solely from Soham's `README.md`.
+- `[PENDING]` **Final Contract C freeze & integrated backend (`backend/` — Soham):** Om/Srushti sign-off on proposed Contract C (`P0-T3`), `P2-T3`, `P3-T4`, `V6` end-to-end integration tests.
+- `[PENDING]` **React/TS + Leaflet Map UI (`frontend/` — Om):** Single-screen `1280×720` map, offline GeoJSON fallback, `B/D/R` tabs, Decision Panel, pinned Travel Inspector, keyboard/grayscale `V7`, rendered attribution credits.
+- `[PENDING]` **Mumbai verification** — Decision D2 confirmation (`v1` vs `v2`), physical access/credit visual review (`P4-T1`), Srushti's Mumbai recovery & `V2–V5` sign-off (`P3-T3`, `P4-T2`, `P5-T2`).
+- `[PENDING]` **Latency & reproducibility (`P4-T3`, `P5-T1`, `V6`, `V8`):** 20-sample timings, laptop specs, clean-clone replay solely from Soham's frozen `README.md`.
 - `[PENDING]` **Demo video (`P5-T3`, `V9`):** Final 3:00–5:00 video URL matching frozen GitHub revision.
 - `[PENDING]` **External link audit (`P5-T4`):** Non-owner session verification of repo, `README.md`, video URL, data instructions.
 
 ---
 
-## 3. Round 2 Package Audit Checklist (`VALIDATION_AND_DEMO.md` §6)
+## 3. Round 2 Package Audit Checklist (`VALIDATION_AND_DEMO.md` §5)
 
 | Package Item | Status | Evidence / Gate |
 |---|---|---|
 | Eligibility confirmed separately from build | **Confirmed** | Logged in `data/manifests/round2_intake_manifest.json` (no personal emails/credentials in Git). |
-| Public source checksums & licences verified | **Done (`P2-T1`)** | `mdb-3138` (MIT-0) + `western-zone-261228` (ODbL 1.0) verified by `scripts/check_v1_reconciliation.py`. |
+| Source integrity | **Done for v1** | Two pinned archives match size, MD5 and SHA-256. The checker verifies credit strings and data consistency. |
+| Distribution and attribution | Pending D3 | [Proposed notice](NOTICE_PROPOSED.txt) and [D3 review](MUMBAI_INTAKE_REPORT.md#9-d3-redistribution-review). Confirm terms, contributor permissions and downloadable study packaging before publication. |
 | Clean-copy leak scan (Sachin's owned paths) | **Done (prep)** | `scripts/check_clean_replay.py` passed; repeat across full repo after `P4-T3`. |
-| Frozen Mumbai shortlist | **Done locally** | [P3-T2 register](mumbai_action_register.json) |
+| Offline data checks | Passed in preparation | Rehearsals ([SACHIN.md](../../SACHIN.md#handoff-on-sachinmumbai-validation-reproducibility-29-december-2026) and [CLEAN_REPLAY_AND_DEMO_PREP.md](CLEAN_REPLAY_AND_DEMO_PREP.md)) covered cached inputs and a separately supplied bundle without `data/raw/` or `data/derived/`. Release packaging, clean install and final `README.md` launch remain pending. |
+| Frozen Mumbai shortlist | **Published** | [P3-T2 register](mumbai_action_register.json) |
 | Final V1 sign-off | Pending | See [network review](MUMBAI_INTAKE_REPORT.md#6-mumbai-network-review) and [access checks](MUMBAI_INTAKE_REPORT.md#7-access-and-bus-alignment-review). Retain proxy labels and verify displayed credits. |
 | `V2–V5` Mumbai analytical evidence sheet | `Pending` | Srushti (`P4-T2`, `P5-T2`). |
 | `V6`, `V8` timings & clean-clone `README.md` | `Pending` | Soham (`P4-T3`) + Sachin clean-copy replay (`P5-T1`). |
 | `V7` keyboard/grayscale/offline walkthrough | `Pending` | Om (`P4-T4`). |
 | `V9` rehearsed 3:00–5:00 video URL | `Pending` | Om (`P5-T3`). |
-| Non-owner access & playback audit | `Pending` | Soham (`P5-T4`). |
+| Non-owner access & playback audit | Blocked | The private repository returned 404 signed out during the earlier check. Soham coordinates history/privacy review (D4), an authorized access path and external playback tests (`P5-T4`). Recheck from a signed-out browser and a second device. |
 | Unstop submission receipt & timestamp | `Pending` | Team leader submits before 9:00 PM IST target; record receipt **only** after confirmation (`P5-T5`). |
