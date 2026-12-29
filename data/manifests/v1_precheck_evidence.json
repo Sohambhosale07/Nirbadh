@@ -1,0 +1,159 @@
+{
+  "schema_version": "1.0",
+  "check_id": "V1_precheck",
+  "status": "v1_precheck_pass_pending_p3_t2_freeze",
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "ran_at_utc": "2026-12-29T13:05:45.793731+00:00",
+  "archives": {
+    "mdb-3138-202612250028": {
+      "bytes": 18548845,
+      "md5": "c533cdabad14445f01ef161a122c6b3c",
+      "sha256": "4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5"
+    },
+    "western-zone-261228": {
+      "bytes": 226027011,
+      "md5": "f5f8311b6d5d9dac47154944e20a6179",
+      "sha256": "f3106d6a0d4857bd3b7b8b740a0b4287630713a770abd7eb11f1a8487d9d289d"
+    }
+  },
+  "counts": {
+    "nodes": 2592,
+    "origins": 8,
+    "facilities": 19,
+    "edges": 6775,
+    "failures": 4,
+    "actions": 4,
+    "features": 6673
+  },
+  "facility_categories": {
+    "hospital": 6,
+    "market": 5,
+    "school": 8
+  },
+  "checks_passed": 24,
+  "checks_total": 24,
+  "checks": [
+    {
+      "check": "raw_exists:mdb-3138-202612250028",
+      "status": "passed",
+      "detail": "data/raw/mdb-3138-202612250028/mdb-3138-202612250028.zip"
+    },
+    {
+      "check": "raw_checksums:mdb-3138-202612250028",
+      "status": "passed",
+      "detail": "bytes=18548845, md5=c533cdabad14445f01ef161a122c6b3c, sha256=4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5"
+    },
+    {
+      "check": "raw_exists:western-zone-261228",
+      "status": "passed",
+      "detail": "data/raw/geofabrik/western-zone-261228.osm.pbf"
+    },
+    {
+      "check": "raw_checksums:western-zone-261228",
+      "status": "passed",
+      "detail": "bytes=226027011, md5=f5f8311b6d5d9dac47154944e20a6179, sha256=f3106d6a0d4857bd3b7b8b740a0b4287630713a770abd7eb11f1a8487d9d289d"
+    },
+    {
+      "check": "counts_match:nodes",
+      "status": "passed",
+      "detail": "manifest=2592, actual=2592"
+    },
+    {
+      "check": "counts_match:origins",
+      "status": "passed",
+      "detail": "manifest=8, actual=8"
+    },
+    {
+      "check": "counts_match:facilities",
+      "status": "passed",
+      "detail": "manifest=19, actual=19"
+    },
+    {
+      "check": "counts_match:edges",
+      "status": "passed",
+      "detail": "manifest=6775, actual=6775"
+    },
+    {
+      "check": "counts_match:failures",
+      "status": "passed",
+      "detail": "manifest=4, actual=4"
+    },
+    {
+      "check": "counts_match:actions",
+      "status": "passed",
+      "detail": "manifest=4, actual=4"
+    },
+    {
+      "check": "counts_match:features",
+      "status": "passed",
+      "detail": "manifest=6673, actual=6673"
+    },
+    {
+      "check": "origin_register_count",
+      "status": "passed",
+      "detail": "register=8, study=8"
+    },
+    {
+      "check": "service_register_count_and_cats",
+      "status": "passed",
+      "detail": "register={'hospital': 6, 'market': 5, 'school': 8}, study={'hospital': 6, 'market': 5, 'school': 8}"
+    },
+    {
+      "check": "cases_draft_count",
+      "status": "passed",
+      "detail": "cases=3, failures=4, actions=4"
+    },
+    {
+      "check": "crosswalk_asset_edges",
+      "status": "passed",
+      "detail": "assets={'STREET_TILAK_BRIDGE': 6, 'STREET_PAREL_FOB': 10, 'APPROACH_F_H_TATA': 2, 'ACCESS_O_SEWREE_NAKA': 2, 'BEST_212_DIR1': 47, 'BEST_67_DIR1': 47, 'BEST_C40_DIR1': 35}"
+    },
+    {
+      "check": "weight_basis_equal_locations",
+      "status": "passed",
+      "detail": "weight_basis=equal_locations, population=null on all origins"
+    },
+    {
+      "check": "origin_barrier_and_radius",
+      "status": "passed",
+      "detail": "bad_origins=[]"
+    },
+    {
+      "check": "facility_barrier_and_radius",
+      "status": "passed",
+      "detail": "bad_facilities=[]"
+    },
+    {
+      "check": "shape_free_transit_no_depends_on",
+      "status": "passed",
+      "detail": "transit_edges=273, bad_deps=0, bad_geom=0"
+    },
+    {
+      "check": "khodadad_platform_separation",
+      "status": "passed",
+      "detail": "separation_m=516.0"
+    },
+    {
+      "check": "tata_entrance_vs_bus_stops_distinct",
+      "status": "passed",
+      "detail": "stops=[('BEST_kqHHVcSp', 74.96), ('BEST_uGjCFcvm', 97.3), ('BEST_weAnTvUz', 97.3)]"
+    },
+    {
+      "check": "distinct_asset_and_facility_ids",
+      "status": "passed",
+      "detail": "overlap=[]"
+    },
+    {
+      "check": "attribution_terms",
+      "status": "passed",
+      "detail": "attribution='© OpenStreetMap contributors (ODbL); BLRTransit Mumbai GTFS (mdb-3138, MIT-0)'"
+    },
+    {
+      "check": "display_geojson_parity",
+      "status": "passed",
+      "detail": "features=6673"
+    }
+  ],
+  "note": "Pre-check only; formal P4-T1 V1 sign-off requires Srushti P2-T2 and frozen P3-T2 shortlist."
+}

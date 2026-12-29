@@ -1,0 +1,569 @@
+{
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "source_status": "public",
+  "deduplication_note": "Tata Memorial Hospital node/7052388277 and way/113570522 merged into one facility ID F_H_TATA; kept separate from BEST bus stops BEST_kqHHVcSp and BEST_uGjCFcvm.",
+  "khodadad_circle_osm_separation_m": 516.0,
+  "stop_and_entrance_separation_audit": {
+    "khodadad_bhave_best_stops": [
+      {
+        "stop_id": "BEST_AjpFuScx",
+        "stop_name": "Khodadad Circle Dadar Workshop",
+        "coords": [
+          72.8498847,
+          19.0164353
+        ],
+        "included_in_selected_routes": true
+      },
+      {
+        "stop_id": "BEST_LYOldzFs",
+        "stop_name": "Khodadad Circle Dadar Workshop",
+        "coords": [
+          72.8496353,
+          19.0166382
+        ],
+        "included_in_selected_routes": true
+      },
+      {
+        "stop_id": "BEST_VJWZhgpq",
+        "stop_name": "Khodadad Circle Or Bhave Chowk",
+        "coords": [
+          72.8474636,
+          19.0171375
+        ],
+        "included_in_selected_routes": true
+      },
+      {
+        "stop_id": "BEST_XXYKduwU",
+        "stop_name": "Khodadad Circle",
+        "coords": [
+          72.8490561,
+          19.0192555
+        ],
+        "included_in_selected_routes": false
+      },
+      {
+        "stop_id": "BEST_aSSSnZtA",
+        "stop_name": "Khodadad Circle Dadar Workshop",
+        "coords": [
+          72.8497,
+          19.0179
+        ],
+        "included_in_selected_routes": false
+      },
+      {
+        "stop_id": "BEST_fJyiPNHM",
+        "stop_name": "Khodadad Circle Or Pritam Hotel",
+        "coords": [
+          72.8459364,
+          19.016695
+        ],
+        "included_in_selected_routes": false
+      },
+      {
+        "stop_id": "BEST_jdzjsbBr",
+        "stop_name": "Khodadad Circle Or Dadar Post Office",
+        "coords": [
+          72.8455572,
+          19.0150596
+        ],
+        "included_in_selected_routes": true
+      },
+      {
+        "stop_id": "BEST_pcPhJWeN",
+        "stop_name": "Khodadad Circle",
+        "coords": [
+          72.8488449,
+          19.0194619
+        ],
+        "included_in_selected_routes": false
+      },
+      {
+        "stop_id": "BEST_uWtOUHNC",
+        "stop_name": "Khodadad Circle Or Bhave Chowk",
+        "coords": [
+          72.846767,
+          19.0166898
+        ],
+        "included_in_selected_routes": true
+      },
+      {
+        "stop_id": "BEST_yLNKSDVg",
+        "stop_name": "Khodadad Circle Or Pritam Hotel",
+        "coords": [
+          72.8458447,
+          19.0167989
+        ],
+        "included_in_selected_routes": false
+      }
+    ],
+    "pritam_hotel_best_stops": [
+      {
+        "stop_id": "BEST_fJyiPNHM",
+        "stop_name": "Khodadad Circle Or Pritam Hotel",
+        "coords": [
+          72.8459364,
+          19.016695
+        ],
+        "included_in_selected_routes": false
+      },
+      {
+        "stop_id": "BEST_yLNKSDVg",
+        "stop_name": "Khodadad Circle Or Pritam Hotel",
+        "coords": [
+          72.8458447,
+          19.0167989
+        ],
+        "included_in_selected_routes": false
+      }
+    ],
+    "non_best_stops_excluded": [
+      {
+        "stop_id": "NMMT_4265",
+        "stop_name": "Khodadad Circle/ Dadar T.T. (To PNL)",
+        "coords": [
+          72.84861,
+          19.01933
+        ],
+        "included_in_selected_routes": false,
+        "exclusion_reason": "excluded_non_best_agency"
+      }
+    ],
+    "tata_hospital_gtfs_stops_vs_entrance": [
+      {
+        "stop_id": "BEST_kqHHVcSp",
+        "stop_name": "Tata Hospital",
+        "coords": [
+          72.8428908,
+          19.0043824
+        ],
+        "included_in_selected_routes": true,
+        "distance_to_tata_entrance_m": 74.96
+      },
+      {
+        "stop_id": "BEST_uGjCFcvm",
+        "stop_name": "Tata Hospital",
+        "coords": [
+          72.8428368,
+          19.0041843
+        ],
+        "included_in_selected_routes": true,
+        "distance_to_tata_entrance_m": 97.3
+      },
+      {
+        "stop_id": "BEST_weAnTvUz",
+        "stop_name": "Tata Hospital",
+        "coords": [
+          72.8428368,
+          19.0041843
+        ],
+        "included_in_selected_routes": false,
+        "distance_to_tata_entrance_m": 97.3
+      }
+    ],
+    "note": "All GTFS stop_ids stay strictly distinct (never merged by name). Khodadad Circle Or Pritam Hotel stops (BEST_yLNKSDVg, BEST_fJyiPNHM) are served by other BEST routes rather than 212-2/67-4/C-40 and are audited here for transparency. NMMT_4265 is excluded by the BEST agency filter."
+  },
+  "facilities": [
+    {
+      "id": "F_H_TATA",
+      "name": "Tata Memorial Hospital",
+      "category": "hospital",
+      "osm_refs": [
+        "node/7052388277",
+        "way/113570522"
+      ],
+      "coords": [
+        72.8432125,
+        19.004984
+      ],
+      "attached_osm_node": 13754265352,
+      "attached_coords": [
+        72.843355,
+        19.0048517
+      ],
+      "approach_m": 21.0,
+      "approach_minutes": 0.2625,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_H_WADIA",
+      "name": "Nowrosjee Wadia Maternity Hospital",
+      "category": "hospital",
+      "osm_refs": [
+        "way/618791586"
+      ],
+      "coords": [
+        72.8422332,
+        19.0039058
+      ],
+      "attached_osm_node": 5848596611,
+      "attached_coords": [
+        72.8420051,
+        19.0036374
+      ],
+      "approach_m": 38.29,
+      "approach_minutes": 0.4786,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_H_TB",
+      "name": "Municipal TB Hospital",
+      "category": "hospital",
+      "osm_refs": [
+        "way/1120060026"
+      ],
+      "coords": [
+        72.8523413,
+        19.0064747
+      ],
+      "attached_osm_node": 5770018671,
+      "attached_coords": [
+        72.85166,
+        19.00716
+      ],
+      "approach_m": 104.58,
+      "approach_minutes": 1.3073,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_H_GLENEAGLES",
+      "name": "Gleneagles Hospital Super Speciality",
+      "category": "hospital",
+      "osm_refs": [
+        "node/5099872961"
+      ],
+      "coords": [
+        72.8405011,
+        18.9994432
+      ],
+      "attached_osm_node": 2216352946,
+      "attached_coords": [
+        72.8407321,
+        18.9991476
+      ],
+      "approach_m": 40.87,
+      "approach_minutes": 0.5109,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_H_MGM",
+      "name": "Mahatma Gandhi Memorial Hospital",
+      "category": "hospital",
+      "osm_refs": [
+        "way/113561019"
+      ],
+      "coords": [
+        72.8422338,
+        18.9969292
+      ],
+      "attached_osm_node": 6431455606,
+      "attached_coords": [
+        72.8421155,
+        18.9962745
+      ],
+      "approach_m": 73.85,
+      "approach_minutes": 0.9232,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_H_PURANDARE",
+      "name": "Dr. J. M. Purandare Hospital",
+      "category": "hospital",
+      "osm_refs": [
+        "way/357375226"
+      ],
+      "coords": [
+        72.839243,
+        19.024983
+      ],
+      "attached_osm_node": 1344778030,
+      "attached_coords": [
+        72.83912,
+        19.0250631
+      ],
+      "approach_m": 15.7,
+      "approach_minutes": 0.1963,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_M_MG",
+      "name": "Mahatma Gandhi Market",
+      "category": "market",
+      "osm_refs": [
+        "way/357082983"
+      ],
+      "coords": [
+        72.8588842,
+        19.0313905
+      ],
+      "attached_osm_node": 2444154291,
+      "attached_coords": [
+        72.8585604,
+        19.0312356
+      ],
+      "approach_m": 38.15,
+      "approach_minutes": 0.4768,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_M_CSM",
+      "name": "Chhatrapati Shivaji Municipal Market",
+      "category": "market",
+      "osm_refs": [
+        "way/120177533"
+      ],
+      "coords": [
+        72.841533,
+        19.019604
+      ],
+      "attached_osm_node": 245661084,
+      "attached_coords": [
+        72.8421063,
+        19.0197533
+      ],
+      "approach_m": 62.51,
+      "approach_minutes": 0.7814,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_M_WADALA",
+      "name": "Wadala Market",
+      "category": "market",
+      "osm_refs": [
+        "way/113777721"
+      ],
+      "coords": [
+        72.854874,
+        19.017558
+      ],
+      "attached_osm_node": 4362366643,
+      "attached_coords": [
+        72.8552334,
+        19.0174725
+      ],
+      "approach_m": 38.96,
+      "approach_minutes": 0.487,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_M_FLOWER",
+      "name": "Dadar Flower Market",
+      "category": "market",
+      "osm_refs": [
+        "way/236629909"
+      ],
+      "coords": [
+        72.837126,
+        19.011855
+      ],
+      "attached_osm_node": 13542574691,
+      "attached_coords": [
+        72.8372037,
+        19.0116021
+      ],
+      "approach_m": 29.28,
+      "approach_minutes": 0.366,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_M_SEWRI",
+      "name": "Sewri Fish Market",
+      "category": "market",
+      "osm_refs": [
+        "way/625809278"
+      ],
+      "coords": [
+        72.849439,
+        18.999159
+      ],
+      "attached_osm_node": 14282907184,
+      "attached_coords": [
+        72.8493279,
+        18.9989569
+      ],
+      "approach_m": 25.33,
+      "approach_minutes": 0.3166,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_ORION",
+      "name": "IES Orion",
+      "category": "school",
+      "osm_refs": [
+        "way/685548846"
+      ],
+      "coords": [
+        72.8480632,
+        19.0214948
+      ],
+      "attached_osm_node": 13388798050,
+      "attached_coords": [
+        72.8475774,
+        19.0216368
+      ],
+      "approach_m": 53.45,
+      "approach_minutes": 0.6682,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_JB_VACCHA",
+      "name": "J.B. Vaccha High School for Girls",
+      "category": "school",
+      "osm_refs": [
+        "way/113578545"
+      ],
+      "coords": [
+        72.852143,
+        19.019507
+      ],
+      "attached_osm_node": 13662153787,
+      "attached_coords": [
+        72.8526314,
+        19.019424
+      ],
+      "approach_m": 52.17,
+      "approach_minutes": 0.6521,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_BALMOHAN",
+      "name": "Balmohan Vidyamandir",
+      "category": "school",
+      "osm_refs": [
+        "way/1595463477"
+      ],
+      "coords": [
+        72.83917,
+        19.025285
+      ],
+      "attached_osm_node": 1344778030,
+      "attached_coords": [
+        72.83912,
+        19.0250631
+      ],
+      "approach_m": 25.23,
+      "approach_minutes": 0.3153,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_CHHABILDAS",
+      "name": "Chhabildas Boys High School",
+      "category": "school",
+      "osm_refs": [
+        "way/113696497"
+      ],
+      "coords": [
+        72.842347,
+        19.020524
+      ],
+      "attached_osm_node": 7442452589,
+      "attached_coords": [
+        72.8423836,
+        19.020683
+      ],
+      "approach_m": 18.09,
+      "approach_minutes": 0.2262,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_DON_BOSCO",
+      "name": "Don Bosco School - Matunga",
+      "category": "school",
+      "osm_refs": [
+        "way/112781805"
+      ],
+      "coords": [
+        72.857935,
+        19.025786
+      ],
+      "attached_osm_node": 245661680,
+      "attached_coords": [
+        72.8570158,
+        19.0256215
+      ],
+      "approach_m": 98.34,
+      "approach_minutes": 1.2293,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_BARADEVI",
+      "name": "Baradevi Municipal School",
+      "category": "school",
+      "osm_refs": [
+        "way/625809287"
+      ],
+      "coords": [
+        72.848019,
+        19.000045
+      ],
+      "attached_osm_node": 245659382,
+      "attached_coords": [
+        72.8483198,
+        18.9999852
+      ],
+      "approach_m": 32.32,
+      "approach_minutes": 0.404,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_DNYANESHWAR",
+      "name": "Dnyaneshwar Vidyalay",
+      "category": "school",
+      "osm_refs": [
+        "way/687295050"
+      ],
+      "coords": [
+        72.854383,
+        19.007996
+      ],
+      "attached_osm_node": 13672136787,
+      "attached_coords": [
+        72.8545679,
+        19.0080666
+      ],
+      "approach_m": 20.96,
+      "approach_minutes": 0.2621,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    },
+    {
+      "id": "F_S_ELPHINSTONE",
+      "name": "Elphinstone Road Municipal School",
+      "category": "school",
+      "osm_refs": [
+        "way/979583328"
+      ],
+      "coords": [
+        72.835455,
+        19.007507
+      ],
+      "attached_osm_node": 6929407480,
+      "attached_coords": [
+        72.8356862,
+        19.0077292
+      ],
+      "approach_m": 34.66,
+      "approach_minutes": 0.4332,
+      "barrier_check": "passed_no_rail_crossing",
+      "available": true
+    }
+  ],
+  "rejected_facilities": []
+}
