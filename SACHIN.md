@@ -15,15 +15,15 @@
 
 ## Parallel Readiness Summary
 
-- **Completed on `sachin/mumbai-corridor-data`**
+- **Merged data work**
   - `P0-T1` (**Done**) — Round 2 selection confirmed separately from build status; machine constraints and Mumbai source/terms inventory logged in `data/manifests/round2_intake_manifest.json`.
   - `P1-T1` (**Done**) — Contract A hand-case fixture (`data/fixtures/hand/study.json` + `data/fixtures/hand/display.geojson`), stdlib builder/validator (`scripts/build_hand_fixture.py`, `scripts/validate_study.py`) and Mumbai column-mapping notes (`data/manifests/MUMBAI_COLUMN_MAPPING.md`) verified against `nirbadh/` and `tests/hand_case.py`. Unblocks Soham (`P1-T3`).
   - `P2-T1` (**Done**) — Downloaded and verified Mumbai GTFS (`mdb-3138-202612250028.zip`, MIT-0) & OSM (`western-zone-261228.osm.pbf`, ODbL 1.0) into gitignored `data/raw/`; built Contract A Mumbai bundle (`data/derived/mumbai/study.json` + `display.geojson`, `2,592` nodes / `6,775` edges / `8` origins / `19` facilities / `57` distinct GTFS stops / `0` rejected attachments) and tracked registers + `data/manifests/MUMBAI_INTAKE_REPORT.md`. Unblocks Srushti (`P2-T2`) and Soham (`P2-T3`).
   - `P3-T2` (**Done**) - Four synthetic actions frozen against the reviewed v1 study. Published in c99e271 with validation evidence in 722d81f.
-- **Remaining checks**
-  - `P4-T1` has data (`25/25` local precheck + `1/1` live `GET /study` = `26/26`), network/access/journey evidence, and static `frontend/` source audit evidence. **Open blockers:** critical `C1` (`GET /study` `cases[].case_id` vs `frontend/` `CaseInfo.id`), display/wording items `B1–B5`, and live rendered `1280×720` Chrome check (`DevToolsActivePort` unavailable here).
-  - `P5-T1` has offline & isolated clean-clone rehearsals plus `check_clean_replay.py --full-repo` ready. Final replay waits on `P4-T1`, Decision **D3**, and Soham's frozen revision and `README.md` (`P4-T3`).
-  - `P5-T5` waits on `P4-T1`, `P5-T1`, Srushti's `P5-T2` evidence sheet, Om's `P5-T3` video, and Soham's `P5-T4` / D4 non-owner checks. See the [submission audit](data/manifests/ROUND2_SUBMISSION_DRAFT.md).
+- **Validation on `sachin/final-validation`, based on `08bdde2`**
+  - `P4-T1` passed. [Rendered map review](data/manifests/MUMBAI_INTAKE_REPORT.md#final-map-check) covers C1, B1-B5, attribution and proxy limitations.
+  - `P5-T1` passed using the README source rebuild. See the [PR #16 replay](data/manifests/CLEAN_REPLAY_AND_DEMO_PREP.md#pr-16-replay) for the standard install, source retrieval, build and run evidence.
+  - `P5-T5` [package audit](data/manifests/ROUND2_SUBMISSION_DRAFT.md) prepared. The final video, access verification and actual submission confirmation are outstanding. Srushti's recording check has been rerun on PR #16.
 
 ---
 
@@ -35,8 +35,8 @@
 | Phase 1 · Hand Case | `P1-T1` | Publish Contract A hand-case fixture (`data/fixtures/hand/study.json` + GeoJSON) and column-mapping notes for Mumbai. | Independent | — | `P1-T3`, `P2-T1` | **Done** | Contains `A/B/C`, `H/M/S`, `G/R/U`, `T`, WGS84 `[lon, lat]`, equal weights and `synthetic` labels; passes `scripts/validate_study.py --check-hand-parity --self-test` without ignored files. |
 | Phase 2 · Mumbai | `P2-T1` | Prepare versioned Mumbai corridor bundle (`scripts/`, `data/manifests/`): `BEST 212` dir 1 (`mdb-3138`), `western-zone-261228.osm.pbf`, Tue `08:00–10:00 IST`, separated Khodadad Circle / Tata / Pritam stops, `H/M/S` entrances, origins, barriers & wider bypass. | Dependent | `P0-T1`, `P1-T1` | `P2-T2`, `P2-T3` | **Done** | Checksums/MD5 verified, source-vs-included counts & registers tracked in `data/manifests/`, `validate_study.py` passes (`2,592` nodes / `6,775` edges / `0` rejected attachments), draft `STREET`/`TRANSIT`/`BOTH` cases delivered. |
 | Phase 3 - Recovery | `P3-T2` | Freeze the Mumbai action shortlist, asset mapping, persistent causes, exclusions and detour proof. | Dependent | `P2-T2` | `P3-T3`, `P4-T1` | **Done** | Four actions, three excluded targets and all directed edges checked against the reviewed v1 study. |
-| Phase 4 · Verify | `P4-T1` | Complete `V1`: reconcile source vs included counts, inspect boundary bypass, baseline island, facility entrance, Khodadad Circle transfer, attribution & exclusions. | Dependent | `P3-T2` | `P5-T1` | Pending | Every case ID has a mapped status or explicit blocker; credits match displayed layers. |
-| Phase 5 · Package | `P5-T1` | Clean-copy replay solely from Soham's `README.md`, verify provenance wording & draft project description/actual stack/features from checked evidence. | Dependent | `P4-T1`, `P4-T3` | `P5-T3` | Pending | Fresh clone reproduces case without ignored files; missing instructions logged and retested. |
+| Phase 4 · Verify | `P4-T1` | Complete `V1`: reconcile source vs included counts, inspect boundary bypass, baseline island, facility entrance, Khodadad Circle transfer, attribution & exclusions. | Dependent | `P3-T2` | `P5-T1` | **Done on 08bdde2** | Every case ID has a mapped status or explicit blocker; credits match displayed layers. |
+| Phase 5 · Package | `P5-T1` | Clean-copy replay solely from Soham's `README.md`, verify provenance wording & draft project description/actual stack/features from checked evidence. | Dependent | `P4-T1`, `P4-T3` | `P5-T3` | **Done on 08bdde2** | Fresh clone reproduces case without ignored files; missing instructions logged and retested. |
 | Phase 5 · Package | `P5-T5` | Final Round 2 package audit (`VALIDATION_AND_DEMO.md` §5), confirm eligibility/access/limitations and hand off to team leader before 9:00 PM IST target. | Dependent | `P5-T4` | — | Pending | Submission receipt & timestamp recorded **only** after actual Unstop confirmation. |
 
 ---
@@ -122,7 +122,7 @@ This rehearsal reused local archives and dependencies. Final sign-off still requ
 
 ---
 
-### Handoff on `sachin/p4-t1-final-v1-validation` (Current, 29 December 2026)
+### Historical PR #13 handoff before the backend update
 
 **Base:** `main` at `2a7ba1c` (includes Srushti's PR #10 & #12 and Om's PR #11). Decision **D2 is closed** (`v1` locked by both Sachin and Srushti: `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`). Decision **D1** has both Srushti's and Om's confirmations, ready for Soham to formally freeze Contract C.
 
@@ -146,7 +146,7 @@ This rehearsal reused local archives and dependencies. Final sign-off still requ
 | `check_v1_reconciliation.py` (local / `--study-response`) | 25 / 26 | 25 / 26 | 0 | 0 | 0 |
 | `check_clean_replay.py` (owned / `--full-repo`) | 32 / 78 | PASS | 0 | 0 | 0 |
 
-**Remaining dependencies by teammate:**
+**Historical dependencies before PR #14. See the current status above.**
 - **Soham:** Fix `C1` typing (`CaseInfoJSON` with `case_id`/`failure_ids`) and optional `B3` asset labels; freeze Contract C (`P0-T3`), complete `P1-T3`/`P2-T3`/`P3-T4`, Decision **D3** (`NOTICE_PROPOSED.txt` + optional tracked study), `P4-T3` (`README.md`, `V6`, `V8`), and Decision **D4** / `P5-T4` non-owner checks.
 - **Om:** Fix `C1` (`c.case_id`) + `B1–B2`/`B4–B5` in `frontend/`; confirm live `1280×720` Mumbai `v1` visuals for `P4-T1`, complete `P4-T4` (`V7`), and record 3–5 min video (`P5-T3`, `V9`).
 - **Srushti:** `P5-T2` final signed evidence sheet (after `P4-T3`).
