@@ -1,12 +1,18 @@
-# Nirbadh | How we will know the demo works
+# Nirbadh | Validation, Hand Case & Demo Guide
 
-**All checks are planned and pending.** The example below is invented for reasoning by hand. It contains no organizer data, performance observation or claim about any city. The [architecture](ARCHITECTURE.md) defines the measures. [Recovery V1.0](RECOVERY_V1.md) defines the policy. The [experiment record](Nirbadh_Recovery_Experiments_V1.docx) preserves the preference questions. The [task board](MASTER_TASK_BOARD.md) assigns the evidence.
+**Status summary (29 December 2026):** **Synthetic model checks (`V2–V5` logic) PASS** on `origin/main` (`c0a7658` — `24/24` unit tests + `80` replay comparisons). **Mumbai city checks (`V1`–`V9`), UI/API integration (`V6–V8`), recording and Round 2 submission remain Pending.**
 
-## 1. A small case that can catch a convincing wrong answer
+The hand example below is invented strictly for reasoning and regression testing. It contains no organizer data or claim about Mumbai. [Architecture](ARCHITECTURE.md) defines the measures & contracts. [Recovery V1.0](RECOVERY_V1.md) defines the policy. [Main File & Phases](MASTER_TASK_BOARD.md) assigns all tasks.
 
-**Question for review.** With one reopening, would you reconnect a neighbourhood or shorten the journeys that still work? Decide before seeing an average.
+[Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Mumbai Data](TRANSPORT_NETWORK.md) · [Experiment Record](Nirbadh_Recovery_Experiments_V1.docx)
 
-Use three neighbourhoods A, B and C with one origin each. All listed paths work in both directions and all durations are minutes. There are no other connections. H, M and S are a hospital, market and school respectively. This deliberately small example uses two independent transit services.
+---
+
+## 1. Synthetic Hand Case (Regression Anchor)
+
+**Question:** With one reopening slot, reconnect an isolated neighbourhood or shorten journeys that still work?
+
+Three neighbourhoods `A`, `B`, `C` (one origin each, bidirectional edges, minutes). `H`, `M`, `S` are hospital, market and school. Two independent transit services (`T` and `U`):
 
 ```mermaid
 flowchart LR
@@ -18,147 +24,142 @@ flowchart LR
     B ---|"Transit U · 2"| S["School S"]
 ```
 
-- Transit T takes one minute to walk in, two to wait, six to ride and one to walk out. Its alignment is independent of G. U takes two minutes including its boarding cost. G, R and U are each one-slot actions.
-- Fail G, R and U simultaneously. T remains. Compare no action, the best one-slot and two-slot sets and a policy that prioritizes the most used baseline asset. Here **R in a path means the street**. The tables spell out Recovered.
-- The trip A to M changes from 7 via G to 13 via T. A to S has no path until U is restored. C loses all three destinations. R restores hospital and market access. C also needs U to reach the school. H and M are unreachable from C but still reachable from A and B. Only S becomes unreachable from everyone.
+- Transit `T`: `1 min` walk in + `2 min` wait + `6 min` ride + `1 min` walk out (independent of `G`). `U`: `2 min` total (`1` wait + `1` ride in `tests/hand_case.py`). `G`, `R`, `U` are 1-slot actions.
+- Fail `G`, `R`, `U` simultaneously (`T` survives). **`R` in a path = street R.**
+- `A → M`: `7 min` (via `G`) → `13 min` (via `T`). `C → H`: `11 min` → `no path`. `C` loses all three sites; `S` is unreachable from everyone.
 
-### Expected shortest times by hand
+### Expected Shortest Times (`H / M / S`, minutes; `—` = no path)
 
-Each cell lists H / M / S in that order. A dash is no path. One facility per category makes these category minima as well as facility times.
-
-| Location | Baseline | Disrupted | Reopen R | Reopen R + U | Reopen G |
+| Location | Baseline | Disrupted | Reopen `R` | Reopen `R + U` | Reopen `G` |
 |---|---|---|---|---|---|
-| A | 2 / 7 / 6 | 2 / 13 / — | 2 / 13 / — | 2 / 13 / 12 | 2 / 7 / — |
-| B | 6 / 3 / 2 | 12 / 3 / — | 12 / 3 / — | 12 / 3 / 2 | 6 / 3 / — |
-| C | 11 / 8 / 7 | — / — / — | 17 / 8 / — | 17 / 8 / 7 | — / — / — |
+| `A` | 2 / 7 / 6 | 2 / 13 / — | 2 / 13 / — | 2 / 13 / 12 | 2 / 7 / — |
+| `B` | 6 / 3 / 2 | 12 / 3 / — | 12 / 3 / — | 12 / 3 / 2 | 6 / 3 / — |
+| `C` | 11 / 8 / 7 | — / — / — | 17 / 8 / — | 17 / 8 / 7 | — / — / — |
 
-| Expected measure | Baseline | Disrupted | Recovered, R | Recovered, R + U | Usage-first, G |
+| Expected Measure | Baseline | Disrupted | Recovered (`R`) | Recovered (`R + U`) | Usage-first (`G`) |
 |---|---|---|---|---|---|
 | Locations connected | 3/3 | 2/3 | 3/3 | 3/3 | 2/3 |
 | Isolated zones | 0 | 1 | 0 | 0 | 1 |
 | Reachable category pairs | 9/9 | 4/9 | 6/9 | 9/9 | 4/9 |
 | Unreachable pairs | 0 | 5 | 3 | 0 | 5 |
 | Mean of reachable pairs, min | 52/9 ≈ 5.78 | 30/4 = 7.50 | 55/6 ≈ 9.17 | 76/9 ≈ 8.44 | 18/4 = 4.50 |
-| Mean on the same four pairs, min | 4.50 | 7.50 | 7.50 | 7.50 | 4.50 |
+| Mean on same 4 common pairs, min | 4.50 | 7.50 | 7.50 | 7.50 | 4.50 |
 | Directed location connections | 6/6 | 2/6 | 6/6 | 6/6 | 2/6 |
-| Sites unreachable from everyone | None | S | S | None | S |
+| Sites unreachable from everyone | None | `S` | `S` | None | `S` |
 
-**Why this example matters**
+- `R` restores `C`'s access; average rises `7.50 → 9.17` solely because `17` and `8 min` trips re-enter the sample. Matched mean stays `7.50` and connectivity jumps `+66.67 pp`.
+- Baseline usage: `G` = 4, `R` = 3, `U` = 3. Usage-first picks `G` (1 slot) and saves `12 min` (`4.5` weighted LS) while leaving `C` isolated. Standard V1.0 picks `R`.
+- At 2 slots, `R + U` reaches `9/9` pairs while `A ↔ B` stays `6 min` slower than Baseline. Usage-first ties `G + R` and `G + U` at 7 uses (`G + R` sorts first).
+- Single-removal criticality order: `R` (isolates `C`), `U` (loses 3 pairs), `G` (`+24 min` total delay), `T` (`0` impact).
 
-- R restores C's access. The average increases from 7.50 to 9.17 because journeys of 17 and 8 minutes re-enter the sample. The original four still take 30 minutes total. Connectivity improves by 66.67 percentage points. A mean alone would tell the wrong story.
-- Baseline usage counts G on four nearest-category journeys, R on three and U on three. Usage-first chooses G at one slot and saves 12 minutes on the surviving four trips. C remains isolated. U alone restores two category pairs while leaving C cut off. Standard V1.0 selects R. G remains visible as the faster option for the surviving trips.
-- At two slots R + U adds five pairs, bringing the total to nine. R + G and G + U each reach six in total. G + U still isolates C. With R + U, journeys crossing between A and B remain six minutes slower than normal. Full reachability does not imply full travel-time recovery.
-- Tested singly against the intact graph, R isolates C, U removes three category pairs, and G adds six minutes to each of four journeys. Expected criticality order is R, U, G. This is a check of the stated policy, never a prediction about the common data.
+### Expected V1.0 Scores (Equal Locations, Standard Mode)
 
-### Expected V1.0 calculation for the same network
-
-Give each origin one unit of weight and use Standard mode. In Disrupted, C meets all three isolation definitions. Only four origin–category journeys remain. Reopening G cuts A → M and B → H by six minutes apiece. These save 12 minutes, or 6 × 0.25 + 6 × 0.50 = 4.5 weighted Lifeline minutes (LS). Newly reachable journeys contribute zero LS.
-
-| Action set | Critical access (CAS) | Essential coverage (ESC) | LS | Benefit (RB) | Status at two slots |
+| Action Set | CAS | ESC | LS | RB | Status (2 slots) |
 |---|---:|---:|---:|---:|---|
 | No action | 0 | 0 | 0 | 0 | Restricted |
-| G | 0 | 0 | 4.5 | 0.075 | Restricted |
-| U | 0 | 2 | 0 | 2 | Restricted |
-| R | 5 | 2 | 0 | 7 | Automatic |
-| G + R | 5 | 2 | 4.5 | 7.075 | Automatic |
-| G + U | 0 | 2 | 4.5 | 2.075 | Restricted |
-| R + U | 5 | 5 | 0 | 10 | Automatic |
+| `G` | 0 | 0 | 4.5 | 0.075 | Restricted |
+| `U` | 0 | 2 | 0 | 2 | Restricted |
+| `R` | 5 | 2 | 0 | 7 | Automatic |
+| `G + R` | 5 | 2 | 4.5 | 7.075 | Automatic |
+| `G + U` | 0 | 2 | 4.5 | 2.075 | Restricted |
+| `R + U` | 5 | 5 | 0 | 10 | Automatic |
 
-- At zero slots only the empty set is feasible. Maximum CAS is zero, retention is N/A and Recovered must equal Disrupted.
-- At one slot maximum CAS is 5. R reconnects C to H and M, ending critical isolation once. It earns 1 + 4 critical points and 2 market points. G is the usage-first comparison even though it keeps 0% of the achievable critical gain.
-- At two slots maximum CAS is still 5. R + U restores access to the same school for all three origins in addition to R's benefits. The raw winner and recommendation both score 10. Usage-first ties G + R with G + U at seven counted uses. Show the tie and display G + R first by sorted IDs. No action remains visible for comparison even where restricted.
+- `slots = 0`: only empty set feasible, `max CAS = 0`, retention `N/A`, Recovered = Disrupted.
+- `slots = 1`: `max CAS = 5`, `R` wins (`RB = 7`, `100%` retained); `G` is usage-first (`0%` retained).
+- `slots = 2`: `max CAS = 5`, `R + U` wins (`RB = 10`, `100%` retained).
 
-### Policy checks for V5 and the interface
+### Policy Edge-Case Checks (`V5` — Verified in `tests/test_recovery.py`)
 
-All rows are expected results to verify in a future build. Use unrounded values for comparisons.
-
-| Deliberate challenge | Expected decision and reason |
+| Challenge | Expected Result |
 |---|---|
-| Same fully isolated origin regains school alone, market alone, hospital alone or all three, in separate runs | RB of 1, 3, 5 and 8 per unit. School leaves critical and medical isolation. Market leaves medical isolation. Two sites or two entrances of the same type never earn two credits. |
-| A hospital remains reachable via another entrance or facility | H = 0. A 12-minute improvement earns 6 weighted minutes per unit and 0.1 RB. A formerly unreachable category earns no Lifeline saving even if restored quickly. |
-| Maximum CAS 100 with plan CAS 70, 69.99, 60 and 59.99 | Automatic, review, review, restricted. A 40% sacrifice can require review even when raw RB differs. A rounded display must never move a plan between bands. |
-| Maximum CAS 0 with positive school or time gains | Retention N/A, compare ESC + LS / 60. Select the best improvement. On equal scores display the tie, then fewer slots and sorted IDs. |
-| Experiment 19, rows 2 and 3, two competing actions plus no action | A scores 45,000 and 60,000 against B’s 40,000. A retains 15,000/40,000 = 37.5% or 20,000/40,000 = 50%. Both are restricted. Recommend B in each comparison. |
-| Experiment 19, row 7 | A restores all three categories for 5,000. B restores only H for 10,000 who still have a market. Both score 40,000. A retains 25,000/40,000 = 62.5%, so show A for review and recommend B. |
-| An action X restores a first hospital for 10 and school access for 150 others. Y and Z together restore a first hospital for 30 different critically isolated people. Neither alone helps. All groups receiving a first hospital lack a market. | One slot gives X a CAS of 50 and RB of 200. Two slots allow Y + Z with CAS and RB of 150. X, X + Y and X + Z now retain only one third of the new maximum CAS. The automatic RB falls to 150 while the unrestricted best stays 200. |
-| Unknown hospital inventory, incomplete population or a zone split by a barrier | Missing critical evidence blocks full ranking. With unreliable population, switch all origins to equal locations and V = 1 by default. With valid population, split once and reconcile the zone total. One affected anchor out of two is partial loss. |
-| Optional sensitivity only | Check U at 1, 24, 48, 72, 96, 168 and 240 hours against 1, 1.6, 2.4, 4, 4.578125, 5 and 5. Market credit at 24, 48 and 72 hours is 2, 2.25 and 2.5. A school alone resets neither critical nor medical duration. Missing clocks block only the timed run. |
-| Early 24-hour preference repeated with V1.0 | The original isolation-only tie was 64,000 each. The new first-market credit makes it 144,000 versus 64,000 in time-aware mode and 120,000 versus 40,000 in Standard. Preserve the discrepancy. |
+| Single isolated origin regains `S` / `M` / `H` / all 3 | `RB` = `1` / `3` / `5` / `8` per unit. School leaves critical & medical isolation. Two entrances never double-count. |
+| Hospital reachable via substitute | `H = 0`; 12-min improvement earns `6` weighted min (`0.1 RB`). Newly restored category earns zero LS. |
+| `max CAS = 100`, plan `CAS = 70 / 69.99 / 60 / 59.99` | Automatic / Review / Review / Restricted (unrounded check). |
+| `max CAS = 0` with school/time gains | Retention `N/A`, rank by `ESC + LS/60`; tie-break fewer slots then sorted IDs. |
+| Experiment 19 rows 2 & 3 | `A` scores `45,000` / `60,000` vs `B`'s `40,000` (`37.5%` / `50%` retained → Restricted). Recommend `B`. |
+| Experiment 19 row 7 | `A` restores H/M/S for 5,000; `B` restores H for 10,000 (both `40,000`). `A` retains `62.5%` → Review; recommend `B`. |
+| Complementary pair (`X, Y, Z`) | 1 slot: `X` wins (`RB = 200`). 2 slots: `Y + Z` raises max CAS to `150`; `X` drops to `1/3` (Restricted), auto RB falls to `150`. |
+| Unknown `hospital`/`market` coverage | Full ranking blocked (`blocked_reason`); unreliable population switches all origins to `equal locations`. |
+| Optional timed sensitivity (deferred) | `U(t)` at `1, 24, 48, 72, 96, 168, 240 h` = `1, 1.6, 2.4, 4, 4.578125, 5, 5`; market `2 → 2.25 → 2.5`. |
 
-## 2. Acceptance matrix
+---
 
-Use the same case IDs in the evaluator, service and interface. Record pass, fail, blocked or out of scope, plus the revision and reviewer. Passing these checks on a fixture proves only the tested logic. **V1–V9 are core** for the proposed full demonstration. V10 is optional. A reduced demo must name any unpassed check.
+## 2. Acceptance Matrix (`V1–V10`)
 
-| ID and owner | Test and acceptance rule | Evidence to retain during a future build |
+`V1–V9` are **core** for Round 2; `V10` is optional.
+
+| ID | Owner & Task | Test & Acceptance Rule | Current Status | Evidence Required |
+|---|---|---|---|---|
+| `V1` | Sachin (`P4-T1`) | Reconcile Mumbai OSM + GTFS versions, active service, bounds, walking snaps, credits, synthetic case IDs & exclusions. | Pending | Manifest, checksums, counts & case ledger |
+| `V2` | Srushti + Sachin (`P1-T2`, `P4-T2`) | Hand-case exact match (`≤0.01 min`) + independent Mumbai trace with boarding & closed crossing; no duplicate wait/shortcut. | **Synthetic Passed** · Mumbai Pending | `tests/test_routing.py` + 2 Mumbai traced paths |
+| `V3` | Srushti + Om (`P2-T2`, `P2-T4`, `P4-T2`) | Simultaneous street + transit closure on Mumbai map, affected zones, blocked trip, surviving detour & multi-cause clearance. | **Synthetic Passed** · Mumbai Pending | Failed IDs + B/D/R map captures |
+| `V4` | Srushti + Soham (`P1-T2`, `P4-T2`, `P4-T3`) | All 4 SC-1 measures, missing pairs, `R−D`, fixed denominators, matched mean, lost sites vs global gaps & baseline islands. | **Synthetic Passed** · Mumbai Pending | Metric sheet with exact numerators/denominators |
+| `V5` | Srushti (`P3-T1`, `P4-T2`) | Feasible sets, 7 hand-case plans, zero overspend, ties, complementary pair, Exp 19, usage-first & no action. | **Synthetic Passed** · Mumbai Pending | `tests/test_recovery.py` + Mumbai comparison sheet |
+| `V6` | Soham + Om (`P4-T3`) | Local UI end-to-end: Apply, trip, slots `0→1→2→0`, Reset; matching `revision`/`run_id`/`set_id`; stale & invalid inputs rejected. | Pending | Request trace, error checks & replay log |
+| `V7` | Om (`P4-T4`) | `1280×720` keyboard-only & grayscale walkthrough, Exp 19 reading test, `equal locations` clarity, empty/error/retry/offline-tile states. | Pending | Walkthrough notes & UI fixes |
+| `V8` | Soham (`P4-T3`) | Cold start (`≤10 s`), Apply (`p95 ≤3 s`), route (`p95 ≤1 s`), offline launch & repeatable outputs (or labelled fallback). | Pending | 20-sample timings, laptop specs & offline log |
+| `V9` | All, Om operates (`P5-T3`) | Two consecutive timed rehearsals from reset matching the 4-minute cue sheet; every number traces to a live run. | Pending | Run IDs, cue sheet, timings & limitations |
+| `V10` | Optional (`F18–F20`) | Nested severity (`low`/`high`), multi-case strengthening, or lighting/step-free layers (`yes`/`no`/`unknown`). | Out of Scope *(unless core done early)* | Side-by-side runs & coverage report |
+
+### Monotonicity & Edge Cases
+- Extra closures can never create reachable pairs or speed up an existing path; pure reopenings can never remove pairs or slow an existing path.
+- Increasing slot budget can never decrease `max CAS` or unrestricted max `RB` (though automatic `RB` can fall when `max CAS` jumps, as in `X/Y/Z`).
+- Zero reachable pairs → `mean_minutes = null` (never `0`). Fewer than 2 origins → `connectivity = null` (`N/A`). No baseline loss → `(R−D)/(B−D)` = `N/A`.
+
+---
+
+## 3. Mumbai Corridor Validation Steps (`P4-T1`, `P4-T2`, `P4-T3`, `P4-T4`)
+
+1. **Data & joins (Sachin):** Verify Tuesday `29 Dec 2026, 08:00–10:00 IST` window, `BEST 212` direction 1, separated Khodadad Circle platforms (`node 9788462283` vs `node 9739425785`), Tata Memorial Hospital entrance (`node 7052388277` check), wider boundary bypass and baseline islands.
+2. **Independent trace (Srushti):** Manually trace one Mumbai trip's walk, boarding wait, ride and alighting minutes; remove the declared synthetic assets; confirm duplicate departures didn't shrink wait and no shape-free proximity guess closed `BEST 212`.
+3. **Service sweep (Soham):** Run `STREET`, `TRANSIT` and `BOTH` at `0` and `1` slot (plus `2` if verified); verify API totals match `nirbadh/` verbatim and preserve zero-effect cases.
+4. **Unfamiliar viewer test (Om):** Have a teammate use the app without narration and confirm they can identify who lost access, why the plan beat usage-first (or tied) and what remains cut off.
+
+---
+
+## 4. Performance Targets (`V8` — Unmeasured End-to-End)
+
+| Operation | Target | Method |
 |---|---|---|
-| V1 · Sachin | Reconcile source and included counts, extent, service window, modes, attribution and scenario IDs. No orphan references in accepted cases. Every common case has a result or an explicit blocker. To claim common-set coverage, all must run on the supplied inputs. | Manifest, exclusions, mapping review and per-case status with origin of synthetic layers |
-| V2 · Srushti + Sachin | On the hand case match exact counts, action IDs and unrounded times within 0.01 min. Independently inspect one city route with a boarding and one closed crossing. Reconstructed segment times sum to the displayed trip before rounding. No illegal shortcut, inactive service or duplicate wait. | Expected/observed table and two inspected paths with source IDs |
-| V3 · Srushti + Om | Remove a street/bridge and a transit service together. See their footprints, named affected neighbourhoods, blocked path and an intact alternative. Test a single-asset ranking, a combined outage and a closure with two causes. Clearing one cause must preserve the other. | Failed ID list and map captures for B, D and recovered states |
-| V4 · Srushti + Soham | Compare all four suggested measures and missing-pair counts with independent arithmetic. Confirm the displayed R−D change, fixed denominators, matched group, per-origin lost sites and global list. Explicitly handle a site unreachable before the disruption. | Metric sheet with numerators, denominators, signed changes and null reasons |
-| V5 · Srushti | Enumerate declared feasible choices with the same starting failures and allowance. Match the seven sets and policy checks above, zero overspend, no duplicate action, stable ties and the complementary repair test below. Time-aware checks apply only if offered. Compare no action and usage-first. A policy loss is a valid finding. | Candidate list with exclusions, scores, chosen sets, alternative and comparator |
-| V6 · Soham + Om | From the local map, apply a case, pick a trip, change slots and reset. The selected IDs, route, overlays, score status and measures share one revision, run and set. Swap budgets and verify the denominator changes when required. Stale and invalid requests cannot replace valid results. | One full request trace, invalid-input examples and replay check |
-| V7 · Om | At 1280 × 720 a teammate can find a named affected place, unreachable site, working detour, selected repair and remaining gap by keyboard and by map/list. Explain the Experiment 19 disagreement from labels alone. Distinguish equal locations from people. Text or symbols supplement colour. Empty, pending, error and retry states are legible. | Walkthrough checklist and reviewer notes |
-| V8 · Soham | Meet the declared interaction targets below or switch to a measured, explicitly labelled reduced mode and document misses. Start and reset without internet on the demo laptop. Repeat the same case with unchanged results. | Timings by operation/mode, machine details, offline start log and repeat trace |
-| V9 · All, Sachin coordinates | Two consecutive timed rehearsals from reset within the agreed slot. Both show multiple failures on a real city map, affected places, inaccessible sites, and Disrupted versus Recovered connectivity and travel access. Every displayed value traces to a computed run. | Run IDs, cue sheet, durations, blockers, reviewer and observed limitations |
-| V10 · Optional, relevant owner | For severity, higher level adds a named failure with all other settings fixed. For strengthening, show multiple defined cases and avoided harm. For access layers, show unknown coverage and effects on the plan. Claim only demonstrated bonuses. | Side-by-side runs or coverage report, with source status |
+| Cold start to usable labelled map | `≤ 10 s` | 3 local restarts with network disabled. |
+| Apply → coherent map + metrics | `p95 ≤ 3 s` | ≥20 uncached runs covering largest candidate set; log request, compute, transfer & render separately. |
+| Trip select → itinerary or `no path` | `p95 ≤ 1 s` | ≥20 selections incl. multimodal & disconnected trips. |
+| Reset & repeat | Identical outputs | Compare actions, counts and unrounded times (`<0.01 min`), excluding timestamps/`request_id`. |
 
-### Edge cases worth testing before any polish
+---
 
-| Challenge | Expected behaviour |
-|---|---|
-| No failures, empty eligible action set, zero slots or all gains zero | B equals D for no failure. With no feasible or beneficial action, recovered equals D, spend is zero and the reason is visible. |
-| Two failed links in series between the only origin and hospital | Each reopening alone restores nothing. With two slots the pair restores one location and one category pair. Connectivity is N/A for a single anchor. |
-| Every path lost or no baseline loss | A mean over zero pairs is null with a reason. Never report zero travel time or percentage recovery divided by zero. |
-| Two hospitals, one severed | The specific hospital is lost from that origin. Hospital category access survives via the other site. The comparison keeps the original destination selected. |
-| One-way edge, parallel edges, grade separation, river barrier | Reversing endpoints can change the result. Losing one edge must preserve an independent parallel edge. No artificial turn or river crossing. |
-| Two ride segments then a transfer, cancelled route, bus dependent on two streets | Wait once per boarding. No wait on continuation. Either street closure blocks the dependent segment. Reopening both cannot override a route suspension. |
-| Duplicate failures, order changes, one asset with two directions | Idempotent masks, one effort charge per agreed action, correct direction scope. Reordering IDs cannot change outcomes. |
-| Bad reference, swapped coordinates, missing time or missing tag | Reject invalid required facts with a specific explanation. Preserve optional unknowns. No fabricated accessibility or route time. |
-| Rapid changes, replay, timeout or changed revision | Most recent request wins. Old route vanishes. Reject a stale run, permit explicit retry and never fall back to invented numbers. |
+## 5. Four-Minute Recording Script (`P5-T3`, Round 2 Target 3:00–5:00)
 
-**Checks across related runs.** With the fixed-cost model, extra closures cannot create reachable pairs or improve an existing shortest time. Pure reopening cannot remove reachable pairs or worsen an existing shortest time. Do not impose this on an average whose sample changes. With nested budgets and fixed inputs, maximum CAS and maximum unrestricted RB cannot decrease. The automatic winner’s RB can fall when the CAS threshold moves. Check the X, Y, Z example above.
+Use **only** calculated values from the final frozen Mumbai revision. Om drives the screen; leads verify facts.
 
-## 3. Validation on the common study
-
-1. Sachin and a second reviewer reconcile the service date, counted origins, attachments, route restrictions, asset directions and a sample of spatial joins against the supplied files. Inspect a boundary bypass, a crossing, a transit stop and any unexpectedly isolated baseline zone.
-2. Srushti independently traces the selected trip using source segment and boarding times. For one selected case, manually remove the named assets and check the first lost origin–facility pair. Compare the raw reachable sets before trusting percentages.
-3. Soham runs each common case at the agreed budget plus zero, retains a status row for failures, and checks source, evaluator and UI totals. Report optional synthetic examples in a separate group. If no common case produces the desired loss, show the actual result and a labelled stress case on the same network.
-4. Om asks a teammate unfamiliar with the selected case to use the map without narration. Can they identify who lost access, why the plan chose a different asset than the comparator and what remains unresolved? Capture misunderstanding and revise the labels.
-5. If time permits, repeat one case after varying the wait assumption or choosing a second plausible anchor. Report changed rankings and losses. A sensitivity check tests dependence on assumptions. Without real observations it does not establish predictive accuracy.
-
-## 4. Proposed performance tests
-
-These are **interaction targets**, unmeasured. Measure after the small end-to-end run and again on the actual study at H18. Record laptop CPU/RAM, browser, power mode, graph size, origins, sites, candidates, number of evaluations, data revision, execution mode and payload size.
-
-| Operation | Team target | Method |
+| Time | Lead | On-Screen Evidence to Capture |
 |---|---|---|
-| Cold start to usable labelled map | ≤10 seconds each | Three local restarts with network disabled. Report each duration. |
-| Apply to coherent map and metrics | p95 ≤3 seconds | At least 20 uncached interactions on a documented mix including the largest candidate set. Record request, evaluation, transfer and visible update times separately. |
-| Select trip to visible itinerary or no-path answer | p95 ≤1 second | At least 20 selections including disconnected and multimodal trips. Include rendering time. |
-| Reset and repeat | Same ordered actions, counts and unrounded times within tolerance | Repeat from a fresh session. Exclude timestamps and request IDs when comparing. |
+| `0:00–0:30` | Sachin | State the 1-slot decision. Show Mumbai (Dadar–Parel–Matunga), corridor boundary, OSM & `BEST` GTFS (`mdb-3138`) credits, Tue `08:00–10:00 IST` window and `equal locations` badge. Name one origin & facility. |
+| `0:30–1:00` | Om | Trace the pinned Baseline walk + `BEST 212` trip (walk/wait/ride/minutes). |
+| `1:00–1:45` | Om | Apply `BOTH`. Point to synthetic crossing closure & `BEST 212` suspension, affected zone, unreachable named destination and surviving detour. Return to pinned pair. |
+| `1:45–2:35` | Srushti | Compare No action vs two 1-slot repairs, critical retention %, `Automatic`/`Review`/`Restricted` label and usage-first. Report ties/losses honestly. |
+| `2:35–3:30` | Soham | Switch to Recovered. Read connected %, isolated zones, mean min (`n` + matched mean) & connectivity `pp` change (`R − D`), plus remaining gaps. |
+| `3:30–4:00` | Sachin | Click `Reset`, show frozen Git revision & `README.md` entry point, and state one real limitation (shape-free schematic transit, corridor boundary or equal-location unit). |
 
-For each series record the sample count, median, nearest-rank p95 (19th sorted value for 20), maximum and failures. Separate cold, warm uncached, cached and recorded playback. Count timeouts as misses. These samples describe a demo, without a general performance guarantee.
+**Honest fallback order:** (1) Local GeoJSON with remote tiles off → (2) retry service once, or use verified saved outputs labelled `recorded_playback` → (3) if Mumbai fails source checks, report the gap honestly (never substitute the two HTML sketches).
 
-**If slow**, identify the bottleneck first. Reuse B and static geometry. Simplify only display detail. Reuse evaluations for identical failure sets. Try single-slot mode or precompute the reviewed cases and disclose the limited choices. Recheck V2–V6 after any solver or coverage change. A recorded comparison cannot substantiate live latency.
+---
 
-## 5. Rehearsal and honest fallback
+## 6. Round 2 Package Checklist (`P5-T1`–`P5-T5`)
 
-**Three-minute practice script.** Replace these cues with actual place names and observed values only after an accepted run. Let Om operate continuously while each speaker takes one short turn.
+| Item | Acceptance Evidence | Task & Owner | Independent Check |
+|---|---|---|---|
+| Working prototype | Live interactive Mumbai run in video; repeatable from frozen revision; misses logged against `V1–V9`. | `P5-T2` (Srushti) + `P5-T3` (Om) | Reconciled against `nirbadh/` |
+| Demo video | **3:00–5:00**, crisp/audible, zero personal data/accounts, exact shared URL plays start-to-end. | `P5-T3` (Om) | Sachin plays full URL |
+| GitHub source & `README.md` | Prerequisites, pinned deps, launch steps, Mumbai data instructions, sample case, reset, credits & limits. Works from clean clone. | `P4-T3` (Soham) | Sachin clean-copy replay (`P5-T1`) |
+| Project details | Target user, decision changed, actual stack, **verified** features only (`FEATURES.md`), simulated label & 1 real limitation. | `P5-T1` (Sachin) | Srushti + Soham verify facts |
+| External access & optional live link | Non-owner session opens repo, `README.md`, data instructions & video with zero prompts; omit live link if unavailable. | `P5-T4` (Soham) | Om repeats viewer path |
+| Eligibility & Unstop receipt | Confirm Psychopan selection status separately; authorized leader submits before **9:00 PM IST** target (cutoff **11:59 PM**). | `P5-T5` (Sachin + leader) | Record receipt only after confirmation |
 
-| Time | Lead | Action and question to answer |
-|---|---|---|
-| 0:00–0:25 | Sachin | Show provenance, boundary, service window and normal trip. Which locations and essential destinations are counted? |
-| 0:25–1:05 | Om | Apply multiple failures. Name the failed road or bridge and transit service. Select a cut-off origin and destination, then a surviving detour. Who can still get through? |
-| 1:05–1:50 | Srushti | Spend one slot. Compare the recommendation with usage-first. Show critical benefit retained and explain a different raw winner or a tie if one occurs. Name who regains a service. |
-| 1:50–2:30 | Soham | Compare D and Recovered on the same case. Point to connectivity change, connected share, isolated count, means and missing pairs. Reopen the original trip or show why it remains blocked. |
-| 2:30–3:00 | Sachin + Om | Show one remaining gap, then change slots or severity if tested. State the main assumption and reset. What decision would change with better evidence? |
-
-**Short pitch.** Preserve the named trip, simultaneous failures, one recovery decision and the D-to-Recovered comparison. Omit the optional control and extended method discussion first.
-
-**Fallback order**
-
-1. Use the same study locally with remote tiles disabled. Display local streets, transit and labels.
-2. If the service fails, retry once, then use saved outputs or a recording of an actual verified run if available. Label it as playback with the revision and limitations. Mark the live check unresolved.
-3. If the common data never arrive, demonstrate a clearly labelled permitted rehearsal network if available. A purely synthetic fixture can explain the logic. Neither proves common-set validation. If no computed result exists, present the design as a plan. Never substitute the two HTML sketches.
-
-**Run record to fill later** — study and source status, revision, service period, case and cause IDs, severity, budget, eligible and excluded actions, policy version, weight basis, clocks if used, CAS, ESC, LS, RB, maximum CAS, retention status, raw winner, recommendation, comparator, B/D/recovered raw counts, route IDs, execution mode, timings, warnings, reviewer, verdict and unresolved issues. Keep synthetic, common and rehearsal records separate.
+### Judging Criteria Mapping
+- **Functionality:** Live selection changes route, lost-site list & `B/D/R` metrics.
+- **Innovation:** Access restoration vs travel-time saving + V1.0 critical-access safeguard.
+- **Technical:** Traceable closure ID → edges → Dijkstra path → measures → map + reproducible tests.
+- **Scalability:** Actual Mumbai graph/origin/action counts & measured p95 latency (no citywide extrapolation).
+- **Feasibility:** Clean-copy `README.md` replay, offline map resilience & explicit 1-slot scope.
+- **Impact:** Restored named service, affected location count & honest residual gap.
