@@ -48,6 +48,8 @@ class StudyResponseTests(unittest.TestCase):
         self.response = deepcopy({k: self.study[k] for k in fields})
         for key in ("study_id", "revision"):
             self.response[key] = self.study["manifest"][key]
+        for case in self.response["cases"]:
+            case.update(id=case["case_id"], failures=list(case["failure_ids"]))
         self.response["gaps"] = []
         self.response["study_sha256"] = digest(self.study)
         self.response["proof_trips"] = []
@@ -81,6 +83,40 @@ class StudyResponseTests(unittest.TestCase):
         self.response["facilities"][1]["id"] = self.response["facilities"][0]["id"]
         with self.assertRaisesRegex(ValueError, "duplicate"):
             verify_study_response(self.study, self.response)
+
+    def test_frozen_case_aliases_match_canonical_fields(self):
+        for field, wrong in (("id", "UNKNOWN"), ("failures", ["other"])):
+            for missing in (True, False):
+                response = deepcopy(self.response)
+                case = response["cases"][0]
+                if missing:
+                    del case[field]
+                else:
+                    case[field] = wrong
+                with self.subTest(field=field, missing=missing), self.assertRaisesRegex(ValueError, "cases"):
+                    verify_study_response(self.study, response)
+
+    def test_bus_direction_label(self):
+        self.study["criticality_targets"].append("BEST_212_DIR1")
+        self.response["study_sha256"] = digest(self.study)
+        row = {"target": "BEST_212_DIR1", "label": "BEST 212 (dir 1)"}
+        self.response["criticality"].append(row)
+        verify_study_response(self.study, self.response)
+        for wrong in ("BEST 212", "BEST 212 (dir 0)"):
+            row["label"] = wrong
+            with self.assertRaisesRegex(ValueError, "criticality direction"):
+                verify_study_response(self.study, self.response)
+
+    def test_standalone_response_rejects_wrong_case_before_running_engine(self):
+        self.response["cases"][0]["case_id"] = "UNKNOWN"
+        hand = build.REPO_ROOT / "data/fixtures/hand/study.json"
+        response = unittest.mock.Mock(spec=Path)
+        response.read_text.return_value = json.dumps(self.response)
+        register = json.dumps({"study_canonical_sha256": digest(self.study)}).encode()
+        with (patch.object(recon, "REGISTER_PATH", read_bytes=lambda: register),
+              patch.object(recon, "verify_freeze"),
+              self.assertRaisesRegex(ValueError, "cases")):
+            check_mumbai_study(hand, response)
 
     def test_missing_or_altered_map_features(self):
         features = self.response["features"]["features"]
@@ -123,6 +159,8 @@ class HelperGuardTests(unittest.TestCase):
         self.assertIn("SACHIN.md", rels)
         self.assertIn("backend/app.py", rels)
         self.assertIn("frontend/src/App.tsx", rels)
+        for path in ("frontend/package-lock.json", "frontend/vite.config.ts", "frontend/tsconfig.json"):
+            self.assertIn(path, rels)
 
     def test_is_skipped_ignores_ancestor_directory_names(self):
         fake_root = Path("C:/work/dist/.local/Nirbadh")
