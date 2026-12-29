@@ -256,11 +256,21 @@ export function DecisionPanel({
                 {compare.rows.map((r) => (
                   <tr
                     key={r.set_id}
+                    tabIndex={0}
+                    role="button"
+                    aria-pressed={r.set_id === selectedSetId}
+                    aria-label={`Select plan ${r.set_id}, RB ${fmtNum(r.rb, 3)}, status ${r.status}`}
                     style={{
                       background: r.set_id === selectedSetId ? "#f0f9ff" : undefined,
                       cursor: "pointer",
                     }}
                     onClick={() => onSelectSetId(r.set_id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectSetId(r.set_id);
+                      }
+                    }}
                   >
                     <td>
                       <code>{r.set_id}</code>

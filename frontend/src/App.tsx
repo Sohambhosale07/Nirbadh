@@ -29,8 +29,8 @@ interface UiError {
 }
 
 function defaultCaseId(study: StudyResponse): string {
-  const both = study.cases.find((c) => c.id === "BOTH");
-  return both ? both.id : (study.cases[0]?.id ?? "");
+  const both = study.cases.find((c) => c.case_id === "BOTH");
+  return both ? both.case_id : (study.cases[0]?.case_id ?? "");
 }
 
 function defaultOriginFacility(study: StudyResponse): [string, string] {
@@ -45,7 +45,7 @@ export function App() {
   const [loadingStudy, setLoadingStudy] = useState(true);
 
   const [draftCaseId, setDraftCaseId] = useState("");
-  const [draftSlots, setDraftSlots] = useState<0 | 1 | 2>(1);
+  const [draftSlots, setDraftSlots] = useState<0 | 1 | 2>(0);
 
   const [appliedCaseId, setAppliedCaseId] = useState("");
   const [appliedSlots, setAppliedSlots] = useState<0 | 1 | 2>(0);
@@ -236,7 +236,7 @@ export function App() {
       const initCase = defaultCaseId(s);
       const [initOrigin, initFac] = defaultOriginFacility(s);
       setDraftCaseId(initCase);
-      setDraftSlots(1);
+      setDraftSlots(0);
       setSelectedOriginId(initOrigin);
       setSelectedFacilityId(initFac);
       setActiveTab("baseline");
@@ -396,12 +396,14 @@ export function App() {
               id="case-select"
               className="ctrl-select"
               value={draftCaseId}
+              title={
+                study.cases.find((c) => c.case_id === draftCaseId)?.label ?? draftCaseId
+              }
               onChange={(e) => setDraftCaseId(e.target.value)}
             >
               {study.cases.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.id}
-                  {c.label ? ` — ${c.label}` : ""}
+                <option key={c.case_id} value={c.case_id}>
+                  {c.case_id}
                 </option>
               ))}
             </select>

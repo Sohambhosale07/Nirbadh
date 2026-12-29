@@ -141,7 +141,11 @@ export function ComparisonStrip({
                   : "—"}
                 {matched && matched.recovered !== null ? ` | M: ${fmtMin(matched.recovered)}` : ""}
               </td>
-              <td>{diff?.mean_minutes != null ? fmtSigned(diff.mean_minutes, " min") : "—"}</td>
+              <td>
+                {diff?.mean_minutes != null
+                  ? `${fmtSigned(diff.mean_minutes, " min")} (unmatched)`
+                  : "—"}
+              </td>
               <td className="muted">
                 Matched n={matched?.common_count ?? 0} (same pairs in B/D/R)
               </td>
@@ -170,11 +174,35 @@ export function ComparisonStrip({
         </table>
       </div>
 
+      {mumbai && (
+        <div
+          style={{
+            marginTop: 4,
+            fontSize: 11,
+            color: "#475569",
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "4px 12px",
+          }}
+        >
+          <span>
+            <strong>Scope caveats:</strong> Sewree isolation reflects one synthetic{" "}
+            <code>3.26 m</code> connector anchor (not neighbourhood-wide).
+          </span>
+          <span>
+            Tilak Bridge action changes <strong>walking links only</strong> (parallel footbridge
+            stays open; BEST road alignment unverified).
+          </span>
+        </div>
+      )}
+
       {drawerOpen && (
         <div className="drawer-panel" role="region" aria-label="Detailed analysis drawer">
-          <div className="drawer-tabs" role="tablist">
+          <div className="drawer-tabs" role="tablist" aria-label="Detail drawer sections">
             <button
               type="button"
+              role="tab"
+              aria-selected={drawerTab === "affected"}
               className={`btn ${drawerTab === "affected" ? "btn-primary" : ""}`}
               onClick={() => setDrawerTab("affected")}
             >
@@ -182,6 +210,8 @@ export function ComparisonStrip({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={drawerTab === "criticality"}
               className={`btn ${drawerTab === "criticality" ? "btn-primary" : ""}`}
               onClick={() => setDrawerTab("criticality")}
             >
@@ -189,6 +219,8 @@ export function ComparisonStrip({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={drawerTab === "gaps"}
               className={`btn ${drawerTab === "gaps" ? "btn-primary" : ""}`}
               onClick={() => setDrawerTab("gaps")}
             >

@@ -28,6 +28,15 @@ function formatTripCell(trip: Trip | null): string {
   return "Unknown";
 }
 
+function formatTripDelta(base: Trip | null, curr: Trip | null): string | null {
+  if (!base || !curr) return null;
+  if (base.status !== "reachable" || curr.status !== "reachable") return null;
+  if (base.minutes === null || curr.minutes === null) return null;
+  const delta = curr.minutes - base.minutes;
+  if (Math.abs(delta) < 0.05) return null;
+  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)} min vs B`;
+}
+
 export function TravelInspector({
   study,
   activeTab,
@@ -123,12 +132,22 @@ export function TravelInspector({
           <div className={`trip-state-box ${activeTab === "disrupted" ? "active" : ""}`}>
             <div className="trip-state-label">Disrupted</div>
             <div className="trip-state-val">{formatTripCell(routeData?.disrupted ?? null)}</div>
+            {routeData && formatTripDelta(routeData.baseline, routeData.disrupted) && (
+              <div className="muted" style={{ fontSize: 10, fontWeight: 600 }}>
+                {formatTripDelta(routeData.baseline, routeData.disrupted)}
+              </div>
+            )}
           </div>
           <div className={`trip-state-box ${activeTab === "recovered" ? "active" : ""}`}>
             <div className="trip-state-label">Recovered</div>
             <div className="trip-state-val">
               {routeData ? formatTripCell(routeData.recovered) : "—"}
             </div>
+            {routeData && formatTripDelta(routeData.baseline, routeData.recovered) && (
+              <div className="muted" style={{ fontSize: 10, fontWeight: 600 }}>
+                {formatTripDelta(routeData.baseline, routeData.recovered)}
+              </div>
+            )}
           </div>
         </div>
 
@@ -143,7 +162,8 @@ export function TravelInspector({
               <div key={`${leg.kind}-${idx}`} className={`leg-row leg-${leg.kind}`}>
                 <span>
                   <strong>{leg.kind.toUpperCase()}</strong>
-                  {leg.service_name ? ` · ${leg.service_name} (schematic)` : ""}
+                  {leg.service_name ? ` · ${leg.service_name}` : ""}
+                  {leg.kind === "ride" ? " (schematic)" : ""}
                 </span>
                 <span>{fmtMin(leg.minutes, 2)}</span>
               </div>
