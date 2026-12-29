@@ -133,6 +133,12 @@ def verify_study_response(study: dict, response: dict) -> None:
         ("failures", "id", ("label", "target", "cause", "persistent")),
     ):
         compare_rows(name, response.get(name), study[name], key, fields)
+    # The current map reads case_id / failure_ids. The frozen CaseInfoJSON
+    # response also promises matching compatibility fields to older clients.
+    for case in response["cases"]:
+        for alias, field in (("id", "case_id"), ("failures", "failure_ids")):
+            if case.get(alias) != case[field]:
+                raise ValueError(f"GET /study differs at cases[{case['case_id']}].{alias}")
     if response.get("proof_trips") != study.get("proof_trips", []):
         raise ValueError("GET /study differs at proof_trips")
     # Check map target identity and label presence only. Srushti verifies the harm values.
@@ -142,6 +148,11 @@ def verify_study_response(study: dict, response: dict) -> None:
                    or not isinstance(row.get("label"), str) or not row["label"].strip() for row in targets)
             or sorted(row["target"] for row in targets) != sorted(study["criticality_targets"])):
         raise ValueError("GET /study is missing or misidentifying labelled criticality targets")
+    for row in targets:
+        asset, sep, direction = row["target"].rpartition("_DIR")
+        if sep and asset.startswith("BEST_") and direction.isdigit():
+            if not row["label"].endswith(f"(dir {direction})"):
+                raise ValueError(f"GET /study criticality direction differs for {row['target']}")
     # Boarding and alighting edges share stop points, so the mapping is many-to-one.
     mapping = response.get("edge_feature_map")
     if not isinstance(mapping, dict) or len(mapping) != len(study["edges"]):

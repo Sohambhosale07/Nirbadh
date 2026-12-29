@@ -8,7 +8,7 @@
 
 ## 1. Pinned Public Sources & Integrity Checks
 
-Raw archives live in gitignored `data/raw/` and derived Contract A bundles live in gitignored `data/derived/mumbai/`. The [offline rehearsal](../../SACHIN.md#p5-t1-offline-rehearsal-29-december-2026) reproduced the bundle from cached, verified archives. Fresh acquisition from the final README remains pending.
+Raw archives live in gitignored `data/raw/` and derived Contract A bundles live in gitignored `data/derived/mumbai/`. The [offline rehearsal](../../SACHIN.md#p5-t1-offline-rehearsal-29-december-2026) reproduced the bundle from cached, verified archives. The [clean PR #16 replay](CLEAN_REPLAY_AND_DEMO_PREP.md#pr-16-replay) downloaded both archives afresh and reproduced the same study, map and corridor cache byte for byte.
 
 | Source | Snapshot | Bytes | MD5 | SHA-256 | Licence / Terms |
 |---|---|---:|---|---|---|
@@ -194,35 +194,21 @@ One 212 leg was already blocked in BOTH. With Tilak alone, Sewree Naka to Dr Pur
 
 ### Final map check
 
-**Data parity, live HTTP and static frontend source audit completed; integration blocker `C1`, display bugs `B1–B5`, and live rendered `1280×720` browser inspection remain pending.**
-- **Live HTTP (`backend/` at `2a7ba1c`):** `GET /study`, `POST /compare`, and `POST /route` returned HTTP `200`; `python scripts/check_v1_reconciliation.py --study-response data/derived/mumbai/study-response.json` passed **26/26** checks (canonical hash, manifest, origins, facilities, cases, actions, failures, `proof_trips` empty `[]` on `v1`, labelled targets, 6,775 edge-to-feature links, 6,673 GeoJSON features).
-- **Frontend build & static attribution/wording audit (`frontend/` from PR #11 `2e8c739`, unmodified):** `npm --prefix frontend ci && npm --prefix frontend run build` succeeded cleanly (`dist/assets/index-DIOCFq86.js`, `2.14s`). Source inspection confirms:
-  - Always-visible `.map-attribution-bar` links `© OpenStreetMap contributors` → `https://www.openstreetmap.org/copyright` (`ODbL`) and `BLRTransit Mumbai GTFS (mdb-3138, MIT-0)` → `https://github.com/croyla/mumbai-gtfs`, plus `19 facilities = routing proxies · BEST bus paths = schematic`.
-  - Default basemap is `remoteTiles = false` (`Off (Local)`) with `tileerror` fallback, displaying `"Offline map mode — local study layers active"`.
-  - Facility tooltips, `"Entrance walk"` tooltips, and schematic transit tooltips carry proxy/unverified-alignment disclosures.
-  - The collapsed provenance/gaps drawer in `ComparisonStrip.tsx` includes the plain-text URL `https://www.openstreetmap.org/copyright` and notes all 19 routing proxies, Tilak Bridge walking-links-only scope, and schematic BEST geometry.
-- **Critical cross-boundary blocker (`C1`) found by 4-agent audit (must fix before `P4-T1` visual pass):**
-  - **`GET /study` `cases[].case_id` vs `frontend/` `CaseInfo.id`:** Contract A and `backend/service.py:341` emit `cases[].case_id` and `failure_ids` (untyped `list[dict[str, Any]]` in `backend/schemas.py:335`), whereas `frontend/src/types/contractC.ts:32-36` and `frontend/src/App.tsx:31-34, 244-246, 294-301, 401-405` read `c.id`. At runtime, initial `defaultCaseId()` returns `""`, bootstrap `/compare` never fires, `<select>` options lack `value`, and Reset sends `case_id: ""` (HTTP `422`). **Soham:** type `CaseInfoJSON` explicitly with `case_id`/`failure_ids` and add a `test_api.py` assertion. **Om:** read `c.case_id` / `c.failure_ids` (do not alter frozen Contract A).
-- **Display & wording issues (`B1–B5`) handed off to Om / Soham:**
-  - **`B1` (`NetworkMap.tsx:434` + `backend/service.py:134`):** Selected-trip tooltips append `" schematic"` whenever `edge.service_name` is truthy — falsely tagging 3,378 public OSM `walk` edges (e.g., `Dr Ernest Borges Marg schematic`). Append `" schematic"` only on transit `ride` edges.
-  - **`B2` (`NetworkMap.tsx:355, 388`):** `closedBadgeCoords < 18` cap on ASCII-sorted `blocked_edges` drops **all 6 `STREET_TILAK_BRIDGE` edges** from `×` markers in `BOTH` (and `reopenedBadges < 12` caps `ACT_BEST_212_DIR1` at 12/15 rides). Deduplicate per asset or raise the cap.
-  - **`B3` (`backend/service.py:_build_asset_labels`):** Missing `asset_labels` on frozen `v1` falls back to closure sentences (`"Synthetic Sewree Naka local access closure"`, `"Synthetic Tata Memorial Hospital entrance approach closure"`) and drops `dir 1` / `(schematic)` from transit target labels.
-  - **`B4` (`App.tsx:48, 238, 245`):** Initial load sets `draftSlots = 1` while bootstrapping `appliedSlots = 0`, dimming the UI with `BASELINE · PENDING` before any user edit.
-  - **`B5` (inline disclosures):** Frozen `v1` still shows pre-review strings (`"Reopen Tilak Bridge carriageway"`, `"Reopen Sewree Naka local access"`, stale `manifest.warnings[3]`) directly in `DecisionPanel.tsx`/overlays; the Sewree single-anchor `3.26 m` connector note is absent from `frontend/src/`; closed/reopened `APPROACH_F_H_TATA` overlays drop the `"(derived proxy connector — gate unverified)"` suffix; `ComparisonStrip.tsx:144` shows unmatched `R − D` mean delta without an `"unmatched"` label; plain-text `https://www.openstreetmap.org/copyright` should appear in video end credits/description (or the visible bar); `*.tsbuildinfo` should be added to `.gitignore`.
-- **Blocked step to close `P4-T1`:** Live rendered `1280×720` Chrome inspection (`http://127.0.0.1:18000/`) was blocked because Chrome remote debugging (`DevToolsActivePort`) was unavailable in this environment. Fix `C1` (+ `B1–B5` wording/marker fixes), enable remote debugging in Chrome (or capture `1280×720` screenshots with Om), and complete visual sign-off.
+**P4-T1 passed for the Mumbai v1 data and displayed layers at `08bdde2` (PR #16, 30 December 2026).** This supersedes the PR #13 and #14 display findings. V7 accessibility and the video review remain separate.
 
-Inspect the map at 1280 × 720 with and without remote tiles. Record the build revision, case, selected action, screenshot and any mismatch.
-
-| View | What to verify with Om and Soham |
+| Finding | Evidence from the review |
 |---|---|
-| Baseline | 6,673 features comprise 6,334 street lines, 168 derived walks, 87 schematic rides, 57 stops, 19 facility proxies and eight equal-weight origins. Show the proxy qualification in the legend and site details. The 38 facility walk labels containing “Entrance walk” do not verify a gate. |
-| STREET | Only six Tilak walk edges close. The parallel footbridge remains open. Both directions of the Tata approach and the 3.26 m Sewree connector close. Keep the facility available and limit isolation to one model origin. |
-| TRANSIT | Only BEST 212 direction 1 is suspended. Its 47 disabled edges comprise 15 drawable rides and 16 boarding plus 16 alighting edges. Keep shared stops, the other direction and overlapping services visible. Mark all bus paths as schematic. |
-| BOTH and recovery | Show the union of both masks. With only Sewree access restored, 18 of 19 facilities are reachable from that origin and Tata's approach stays closed. Check residual closures after switching back to zero slots. |
+| C1, B4 | The map starts on BOTH, zero slots, Baseline with no pending change. Case selection, Apply and Reset work. The frontend now reads the canonical case fields. The API also returned matching compatibility aliases. |
+| B1 | The selected-trip tooltip adds the schematic suffix only for a ride in the reviewed source. The transit-only detour showed a 34.9 minute walk with zero boardings. A named street tooltip was not independently captured. |
+| B2 | In BOTH / Disrupted the rendered map contained four closure badges, one per asset. The old 18-feature cutoff is gone. Zooming in twice exposed the Tilak closure tooltip. At corridor scale some badges overlap origin or facility symbols. Zoom before pointing to a closure in the video. |
+| B3 | Criticality labels distinguish BEST 212 direction 1, Tilak Bridge and the Tata approach. The validator rejects incorrect direction suffixes for directional BEST targets. |
+| B5 | The strip labels the -0.7 minute delta as unmatched. Disrupted and recovered matched means both display 13.2 minutes across 21 common pairs. The screen identifies the 3.26 m synthetic Sewree connector, walking-only Tilak closure and unverified facility entrance. |
 
-Use the [action register](mumbai_action_register.json) for presentation scope. The frozen manifest still carries a pre-review draft warning, uses “entrance” for the Tata point and calls the Tilak action a carriageway reopening. These historical strings need context in the display. The model changes only walking links at Tilak.
+At 1280 x 720 with tiles off, both credit links were visible below the map. They pointed to [OpenStreetMap](https://www.openstreetmap.org/copyright) and [BLRTransit Mumbai GTFS](https://github.com/croyla/mumbai-gtfs). The bar also identified 19 routing proxies, schematic BEST paths and the plain-text OSM copyright address. The header said synthetic failures and equal locations.
 
-Confirm that the rendered map visibly credits [© OpenStreetMap contributors (ODbL)](https://www.openstreetmap.org/copyright) and [BLRTransit Mumbai GTFS (mdb-3138, MIT-0)](https://github.com/croyla/mumbai-gtfs). Check legibility, links and offline presentation against the [OSMF attribution guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines). Manifest credits alone cannot verify the rendered display.
+The live recording check reproduced run `run-28741f46665a6afb`. With one slot in BOTH, restoring Sewree returned connected origins from 7/8 to 8/8 and reachable category pairs from 21/24 to 24/24. Sewree to Wadia returned to 13.0 minutes. Dadar East to Tata remained unavailable after this action. Wadia at 18.3 minutes was a different destination. All eight origins still lost the named Tata site. Do not describe this as full recovery.
+
+The [clean replay](CLEAN_REPLAY_AND_DEMO_PREP.md#pr-16-replay) records the validation environment. The frozen data limitations in sections 6 and 7 still apply. No entrance, closure, study byte or bus dependency was changed.
 
 ## 8. D2 review — closed (`v1` locked with Srushti)
 
@@ -255,7 +241,7 @@ Both the corridor and wider walking extracts produced the same counts. The last 
 
 ## 9. D3 redistribution review
 
-**Release remains pending.** The frozen `v1` study carries attribution and licence names but lacks the ODbL licence URI. Preserve its frozen bytes. A draft adjacent notice is prepared at [NOTICE_PROPOSED.txt](NOTICE_PROPOSED.txt) for review with Soham as part of a package containing the exact machine-readable study, source information and `README.md`. Do not copy it to `data/studies/mumbai/` or change repository visibility until contributor permissions, licensing obligations and packaging are confirmed. No legal clearance is claimed.
+**Redistribution remains pending.** Soham reviewed the proposed notice in PR #14. Use the documented source rebuild for this handoff. A direct study bundle still needs team clearance. The frozen `v1` study carries attribution and licence names but lacks the ODbL licence URI. Preserve its frozen bytes. A draft adjacent notice is prepared at [NOTICE_PROPOSED.txt](NOTICE_PROPOSED.txt) for review with Soham as part of a package containing the exact machine-readable study, source information and `README.md`. Do not copy it to `data/studies/mumbai/` or change repository visibility until contributor permissions, licensing obligations and packaging are confirmed. No legal clearance is claimed.
 
 - **Downloaded archive inspection:**
   - `western-zone-261228.osm.pbf` header reports bounding box `(67.3022349, 14.3708450, 80.9136190, 25.4465750)`, `osmosis_replication_timestamp: 2026-12-28T21:21:02Z`, sequence `1903`, generator `osmium/1.16.0`, sourced from [Geofabrik Western Zone](https://download.geofabrik.de/asia/india/western-zone/).
@@ -283,7 +269,7 @@ Reproduce with `python scripts/verify_mumbai_journeys.py` (compares against [mum
 | `O_DADAR_W -> F_H_TB` | `BEST 212` dir 1 (`BEST_nclVShQJ -> BEST_wscrkrKB`, 5 segments) | `2.6458` | `13.5000` | `5.7000` (`342 s`) | `7.9093` | `29.7551` | `29.7552` | `0.0001` |
 
 - **Rounding explanation (Journey 2):** `build_mumbai_study.py` rounds each ride edge to 4 decimal places (`141/60 = 2.3500`, `61/60 -> 1.0167`, `42/60 = 0.7000`, `49/60 -> 0.8167`, `49/60 -> 0.8167`), summing to `5.7001 min` vs `5.7000 min` unrounded (`+0.0001 min`). On Journey 1, the `+1/30000` and `-1/30000` rounding residuals across 6 segments cancel to `0.0000 min`.
-- See [CLEAN_REPLAY_AND_DEMO_PREP.md](CLEAN_REPLAY_AND_DEMO_PREP.md) for clean-install troubleshooting, missing `README.md` items for Soham, and Sachin's opening/closing narration drafts.
+- See [CLEAN_REPLAY_AND_DEMO_PREP.md](CLEAN_REPLAY_AND_DEMO_PREP.md) for clean-install results, troubleshooting, and Sachin's opening/closing narration drafts.
 
 ### Proposed data notice for review
 

@@ -63,7 +63,10 @@ SKIP_DIR_NAMES = frozenset({
 SKIP_REL_PREFIXES = ("data/raw", "data/derived", "runs")
 SKIP_FILENAMES = frozenset({"AGENTS.md", "SKYDIVE_HANDOFF.md"})
 FULL_REPO_DIRS = ("nirbadh", "tests", "backend", "frontend/src", "data/studies")
-FULL_REPO_FILES = ("frontend/index.html", "frontend/package.json", "README.md")
+FULL_REPO_FILES = (
+    "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
+    "frontend/tsconfig.json", "frontend/vite.config.ts", "README.md",
+)
 TEXT_SUFFIXES = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".css", ".html", ".json", ".md", ".txt", ".yml", ".yaml"})
 
 
@@ -116,8 +119,9 @@ def repo_scan_files(full_repo: bool = False) -> list[Path]:
     return sorted(seen.values(), key=lambda p: p.relative_to(REPO_ROOT).as_posix())
 
 
-def check_mumbai_study(path: Path) -> None:
+def check_mumbai_study(path: Path, response: Path | None = None) -> None:
     from scripts.check_v1_reconciliation import CASES_PATH, CROSSWALK_PATH, REGISTER_PATH, digest, verify_freeze
+    from scripts.check_v1_reconciliation import verify_study_response
     from scripts.validate_study import validate_contract_a, verify_engine_runs
 
     # Match the service's UTF-8 loader, including rejection of UTF-16 or a BOM.
@@ -127,6 +131,9 @@ def check_mumbai_study(path: Path) -> None:
     if fingerprint != register["study_canonical_sha256"]:
         raise ValueError("Mumbai study does not match the frozen canonical SHA-256")
     verify_freeze(data, json.loads(CASES_PATH.read_bytes()), json.loads(CROSSWALK_PATH.read_bytes()), register)
+    if response is not None:
+        verify_study_response(data, json.loads(response.read_text(encoding="utf-8-sig")))
+        print("GET /study matches the supplied frozen study, including case aliases and map features.")
     study, cases, actions = validate_contract_a(data)
     verify_engine_runs(study, cases, actions, data["criticality_targets"])
     print(f"MUMBAI BUNDLE PASS: {fingerprint}, {len(data['features']['features'])} embedded features, "
@@ -136,12 +143,15 @@ def check_mumbai_study(path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mumbai-study", type=Path, help="Check a supplied frozen v1 study, without source downloads")
+    parser.add_argument("--study-response", type=Path, help="Compare a saved GET /study response to --mumbai-study")
     parser.add_argument(
         "--full-repo",
         action="store_true",
         help="Expand email and local-path leak scan to backend/, frontend/src/, nirbadh/, tests/, README.md, data/studies/, and root Markdown docs (excludes .venv/, node_modules/, dist/, data/raw/, data/derived/, and AGENTS.md).",
     )
     args = parser.parse_args()
+    if args.study_response and not args.mumbai_study:
+        parser.error("--study-response requires --mumbai-study")
     issues: list[str] = []
     files = repo_scan_files(full_repo=args.full_repo)
     self_path = Path(__file__).resolve()
@@ -188,7 +198,7 @@ def main() -> None:
 
     if args.mumbai_study:
         try:
-            check_mumbai_study(args.mumbai_study)
+            check_mumbai_study(args.mumbai_study, args.study_response)
         except (OSError, ValueError, KeyError) as exc:
             issues.append(f"Mumbai study: {exc}")
 

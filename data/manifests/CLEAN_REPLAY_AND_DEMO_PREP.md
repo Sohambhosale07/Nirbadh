@@ -1,11 +1,23 @@
 # Clean-Install Reproducibility Guide & Sachin's Demo Narration (`P5-T1` / `P5-T3` Prep)
 
-**Owner:** Sachin · **Branch:** `sachin/p4-t1-final-v1-validation` · **Base Revision:** `2a7ba1c` (includes PRs #9–#12)  
+**Owner:** Sachin | **Replay branch:** `sachin/final-validation` | **Base:** `08bdde2` (PR #16)
 **Study:** `mumbai-dadar-best212`, `v1`, canonical JSON SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972` (locked under Decision **D2** with Srushti)
 
-> **Status:** Preparation and offline rehearsals only. Final `P5-T1` remains **Pending** until a fresh clone reproduces the project solely from Soham's frozen `README.md` (`P4-T3`). This document does not modify Soham's `README.md` or Om's demo files.
+## PR 16 replay
 
----
+**Candidate:** `08bdde2fa8f93140f8b4930cd8021fb69e41a952`, 30 December 2026. **P5-T1 passed using the README source rebuild.** This replaces the earlier conditional PR #14 rehearsal. Source acquisition and initial setup need internet access. Only subsequent launches are offline.
+
+| Check | Evidence |
+|---|---|
+| Starting point | Independent checkout from a local Git bundle of fetched `origin/main`. No copied environment, node_modules, dist, raw archives, study or OSM cache. This checks source reproducibility separately from signed-out GitHub access. |
+| Installation | Sachin ran the README setup in Windows PowerShell using a fresh Python 3.12 environment, the backend and intake requirements and npm ci. Package caches were allowed. pip check passed. Vite 5.4.21 built 40 modules in 2.44 seconds. npm reported two advisories (one moderate, one critical). Review with Om before release. |
+| Data inputs | Downloaded GTFS (18,548,845 bytes) and the western OSM extract (226,027,011 bytes). Both passed the pinned size, MD5 and SHA-256 checks. Use the README source build. Avoid relying on the dated URLs permanently. Direct redistribution remains subject to D3 review. |
+| Mumbai rebuild | The rebuilt study, display GeoJSON and OSM corridor cache matched the previous files byte for byte. No tracked files changed in the clean copy. All 26 live reconciliation checks passed. The expanded validator in the working checkout also verified the saved response and scanned 88 files. |
+| Production dashboard | At 1280 x 720 with local layers, BOTH and one slot produced `run-28741f46665a6afb` in both the browser and the live demo test. The dashboard showed 24, 21 and 24 reachable category pairs out of 24, four closure badges, both credits and the Sewree scope warning. Reset returned to BOTH, zero slots and Baseline. |
+| Hand fixture | The standard build served the hand study on a separate loopback port. A to M took 7, 13 and 13 minutes. C to H took 11 minutes, had no disrupted path and recovered to 17 minutes. The recommended sets were R and R+U at one and two slots. |
+| Regression checks | 55 project tests and 29 script tests passed without skips in the working checkout. The restricted runner used an in-memory temporary-directory factory because Windows denied access to folders created with the default factory. No test expectations changed. Both validators, the 80-run hand replay, Mumbai replay and live demo assertions passed. |
+
+The standard build leaves `frontend/tsconfig.tsbuildinfo` untracked. Exclude it from commits. Use the exact local study path when launching. For a supplied file, replace the example path if it differs.
 
 ## Part 1 — Clean-Install & Reproducibility Preparation (`P5-T1` Handoff for Soham)
 
@@ -52,7 +64,7 @@ npm --prefix frontend run build
 ### 4. Standalone Frozen Bundle Check (No `data/raw/` or `data/derived/` Required)
 
 ```powershell
-python -S scripts/check_clean_replay.py --mumbai-study <PATH_TO_STUDY_JSON>
+python -S scripts/check_clean_replay.py --mumbai-study data/derived/mumbai/study.json
 ```
 
 Verifies canonical JSON SHA-256 against `data/manifests/mumbai_action_register.json`, freeze consistency, embedded GeoJSON features, Contract A validation, and all three cases (`STREET`, `TRANSIT`, `BOTH`) at `0`, `1` and `2` slots without requiring installed third-party packages or raw archives.
@@ -93,7 +105,7 @@ Verifies canonical JSON SHA-256 against `data/manifests/mumbai_action_register.j
 ### 6. Offline Launch Considerations
 
 - Once dependencies are installed, `frontend/` is built (`npm --prefix frontend run build`), and the frozen study is present locally, the single-process server (`python -m backend --study <path> --frontend-dist frontend/dist --host 127.0.0.1 --port 8000`) serves both the API and built UI locally with remote tiles defaulting to `Off (Local)`.
-- End-to-end offline browser launch, `V7` accessibility walkthrough, and `V8` cold-start/Apply/route latency measurements remain pending on Soham (`P4-T3`) and Om (`P4-T4`).
+- Soham records V6 and V8 in SOHAM.md at PR #14. Om owns the V7 walkthrough.
 
 ### 7. Common Windows Troubleshooting
 
@@ -108,15 +120,16 @@ Verifies canonical JSON SHA-256 against `data/manifests/mumbai_action_register.j
 | Missing standalone `display.geojson` | Bundle supplied as single `study.json` | Omit `--geojson`; `study.json` embeds all `6,673` features and `check_clean_replay.py --mumbai-study` verifies them. |
 | `ModuleNotFoundError: nirbadh` on case-mismatched Windows folder | Folder casing mismatch on older checkouts | Run with `$env:PYTHONCASEOK = '1'` or rename directory to lowercase `nirbadh`. |
 
-### 8. Missing Setup Steps to Include in Soham's `README.md` (`P4-T3`)
+### 8. Compare the supplied file with the server
 
-1. Explicitly instruct Windows users to create a Python 3.12 virtual environment (`py -3.12 -m venv .venv`) before installing dependencies.
-2. Document `python -m pip install -r backend/requirements.txt` before running `python -m unittest discover -v`, because root discovery imports `backend/`.
-3. Clearly separate the judge/reviewer launch path (frozen study bundle, pending Decision D3) from the maintainer rebuild path (`scripts/requirements-intake.txt` → `fetch_mumbai_data.py` → `build_mumbai_study.py`).
-4. State that canonical SHA-256 is invariant to line endings and note `data/manifests/NOTICE_PROPOSED.txt` (pending Decision D3) for attribution/redistribution.
-5. Document exact offline restart and `Reset` steps after frontend integration (`P3-T5`, `P4-T3`).
+The `--study-response` option for `check_clean_replay.py` requires this validation branch or a later revision containing it. After launch, run these commands from the repository root in a second PowerShell window. Save the response outside Git. This comparison needs neither public archives nor the generated OSM cache. It validates the response against the frozen file, including map features, case identifiers, compatibility fields and service directions. The independent source audit still requires the archives.
 
----
+```powershell
+$response = Join-Path $env:TEMP "nirbadh-study-response.json"
+Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8000/study -OutFile $response -ErrorAction Stop
+.\.venv\Scripts\python.exe -S scripts/check_clean_replay.py --full-repo --mumbai-study data/derived/mumbai/study.json --study-response $response
+.\.venv\Scripts\python.exe -m tests.demo_evidence
+```
 
 ## Part 2 — Sachin's Round 2 Demo Narration (`VALIDATION_AND_DEMO.md` §4)
 
@@ -128,7 +141,9 @@ Verifies canonical JSON SHA-256 against `data/manifests/mumbai_action_register.j
 
 ### Closing (`3:30–4:00` · ~76 words · ~30 s)
 
-> *[Click Reset.]* "Nirbadh makes the trade-off transparent: restoring access versus saving travel time, reproducible from frozen study `mumbai-dadar-best212` `v1`, Git revision `<frozen-commit>`, and `README.md`. *(Say 'and runs offline after setup' only once `V8` confirms it.)* We stay honest about limits: bus paths are schematic because `mdb-3138` lacks shapes, all 19 facilities are routing proxies without verified physical entrances, the corridor is bounded, and locations carry equal weight. Next steps: verified entrances, route shapes, and credible occupancy data."
+> *[Click Reset.]* "Reopening the Sewree connector restored access to each service category for all eight locations. Tata Memorial was still unreachable. These locations have equal weight, so we cannot infer how many people were affected. The bus links are schematic and physical entrances have not been verified. We tested Mumbai v1 on revision 08bdde2. The README explains how to rebuild the study and run it locally after setup."
+
+Use the actual tested revision if the recording candidate changes.
 
 ### Verified `v1` Demo Anchor Numbers (`SRUSHTI.md`, PR #10/#12)
 
