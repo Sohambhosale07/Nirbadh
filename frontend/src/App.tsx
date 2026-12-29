@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ContractCError,
-  fetchStudy,
-  nextRequestId,
-  postCompare,
-  postRoute,
-} from "./api/client";
+import { ContractCError, fetchStudy, nextRequestId, postCompare, postRoute } from "./api/client";
 import { ComparisonStrip } from "./components/ComparisonStrip";
 import { DecisionPanel } from "./components/DecisionPanel";
 import { NetworkMap } from "./components/NetworkMap";
@@ -18,7 +12,67 @@ import type {
   RouteResponse,
   StudyResponse,
 } from "./types/contractC";
-import { planIdsToSetId } from "./utils/coords";
+import {
+  BookOpen,
+  CircleHelp,
+  FlaskConical,
+  Maximize,
+  Minimize,
+  Play,
+  RotateCcw,
+  Route,
+  X,
+} from "lucide-react";
+import { isMumbaiStudy, planIdsToSetId } from "./utils/coords";
+
+const steps = [
+  [
+    "Start with the network",
+    "Before disruption shows the normal network. Pick any location and facility to explore a trip.",
+  ],
+  [
+    "Choose a disruption",
+    "Simulate street closures, a bus suspension or both. The map marks closures with dashed lines and crosses.",
+  ],
+  [
+    "Set the reopening budget",
+    "Zero shows the damage without repairs. One or two slots let you compare possible reopenings.",
+  ],
+  [
+    "Compare the options",
+    "Run analysis. Compare the recommendation with the repair used by the most baseline journeys and with taking no action.",
+  ],
+  [
+    "Check who regains access",
+    "Switch to After recovery and inspect the same trip. The impact overview shows which services return and what stays out of reach.",
+  ],
+  [
+    "Try a one-slot recovery",
+    "Run the combined scenario with one reopening. This replaces your current selection. Use Reset at any time to return to the original network.",
+  ],
+];
+
+function caseName(id: string) {
+  const labels: Record<string, string> = {
+    BOTH: "Street + bus disruption",
+    STREET: "Street and access closures",
+    TRANSIT: "Bus service suspension",
+  };
+  return labels[id] ?? id;
+}
+
+function windowLabel(value?: string) {
+  const [start, end] = value?.split("/") ?? [];
+  if (!start || !end || !/^\d{4}-\d\d-\d\dT/.test(start)) return value;
+  const day = new Date(start.slice(0, 10) + "T00:00Z").toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return day + ", " + start.slice(11, 16) + "–" + end.slice(11, 16) + " IST";
+}
 
 interface UiError {
   status: number;
@@ -41,6 +95,15 @@ function defaultOriginFacility(study: StudyResponse): [string, string] {
 }
 
 export function App() {
+  const info = useRef<HTMLDialogElement>(null);
+  const [guide, setGuide] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [focusTrip, setFocusTrip] = useState(0);
+  useEffect(() => {
+    const update = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
   const [study, setStudy] = useState<StudyResponse | null>(null);
   const [loadingStudy, setLoadingStudy] = useState(true);
 
@@ -68,8 +131,7 @@ export function App() {
   const latestRouteReqRef = useRef<string>("");
 
   const isPending =
-    study !== null &&
-    (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots);
+    study !== null && (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots);
 
   const runCompare = useCallback(
     async (
@@ -257,9 +319,7 @@ export function App() {
         setUiError({
           status: 0,
           message:
-            err instanceof Error
-              ? err.message
-              : "Could not reach local Nirbadh backend (/study)",
+            err instanceof Error ? err.message : "Could not reach local Nirbadh backend (/study)",
           field: null,
           requestId: null,
           retryKind: "study",
@@ -329,7 +389,7 @@ export function App() {
     return (
       <div style={{ padding: 24 }}>
         <h1>Nirbadh</h1>
-        <p>Loading study from local backend (<code>GET /study</code>)…</p>
+        <p>Loading the transport network…</p>
       </div>
     );
   }
@@ -347,12 +407,31 @@ export function App() {
             </div>
           )}
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => void loadStudyAndBootstrap()}>
-          Retry GET /study
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => void loadStudyAndBootstrap()}
+        >
+          Retry
         </button>
       </div>
     );
   }
+
+  const demo = async () => {
+    const scenario = defaultCaseId(study);
+    setDraftCaseId(scenario);
+    setDraftSlots(1);
+    if (
+      isMumbaiStudy(study) &&
+      study.origins.some((o) => o.id === "O_SEWREE_NAKA") &&
+      study.facilities.some((f) => f.id === "F_H_WADIA")
+    ) {
+      setSelectedOriginId("O_SEWREE_NAKA");
+      setSelectedFacilityId("F_H_WADIA");
+    }
+    await runCompare(study, scenario, 1, "recovered");
+  };
 
   const hasSyntheticFailures =
     study.manifest.layer_status?.failures === "synthetic" ||
@@ -361,86 +440,199 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <div className="header-left">
-          <div className="header-title-row">
-            <h1>Nirbadh · {study.manifest.area_label ?? study.study_id}</h1>
-            {hasSyntheticFailures && <span className="pill pill-syn">SYNTHETIC FAILURES</span>}
-            <span className="pill pill-unit">
-              {compare?.weight_profile_label ?? "equal locations"}
-            </span>
-            {compare && (
-              <span className="pill pill-exec">
-                {compare.execution_mode.toUpperCase()} · {compare.compute_ms.toFixed(0)} ms
-              </span>
-            )}
-          </div>
-          <div className="header-meta-row">
-            <span>
-              Study: <code>{study.study_id}</code> ({study.revision})
-            </span>
-            {study.manifest.service_window && (
-              <span>· Window: {study.manifest.service_window}</span>
-            )}
-            {compare && (
-              <span>
-                · Run: <code>{compare.run_id}</code>
-              </span>
-            )}
-          </div>
+        <div className="brand">
+          <Route size={24} />
+          <h1>Nirbadh</h1>
         </div>
-
-        <div className="header-controls" aria-label="Scenario controls">
+        <div className="location">
+          <strong>
+            {isMumbaiStudy(study) && "Mumbai / "}
+            {study.manifest.area_label ?? study.study_id}
+          </strong>
+          <span>
+            {windowLabel(study.manifest.service_window)}
+            <span>{compare?.weight_profile_label ?? "Equal locations"}</span>
+          </span>
+        </div>
+        <div className="header-actions">
+          {hasSyntheticFailures && (
+            <span className="simulation">
+              <FlaskConical />
+              Synthetic disruptions
+            </span>
+          )}
+          <button
+            className="header-btn"
+            onClick={() => {
+              setGuide(0);
+              info.current?.showModal();
+            }}
+          >
+            <BookOpen />
+            Guide
+          </button>
+          <button
+            className="header-btn"
+            onClick={() => {
+              setGuide(-1);
+              info.current?.showModal();
+            }}
+          >
+            <CircleHelp />
+            Help
+          </button>
+          {document.fullscreenEnabled && (
+            <button
+              aria-label={fullscreen ? "Exit presentation" : "Present fullscreen"}
+              title="Presentation mode"
+              className="header-btn"
+              onClick={() =>
+                void (
+                  document.fullscreenElement
+                    ? document.exitFullscreen()
+                    : document.documentElement.requestFullscreen()
+                ).catch(() => setFullscreen(Boolean(document.fullscreenElement)))
+              }
+            >
+              {fullscreen ? <Minimize /> : <Maximize />}
+            </button>
+          )}
+        </div>
+      </header>
+      <dialog ref={info} aria-labelledby="help-heading" className="info-dialog">
+        <button
+          className="icon-button close"
+          aria-label="Close"
+          onClick={() => info.current?.close()}
+        >
+          <X />
+        </button>
+        {guide >= 0 ? (
+          <>
+            <span className="muted">
+              Guide {guide + 1} of {steps.length}
+            </span>
+            <h2 id="help-heading">{steps[guide][0]}</h2>
+            <p>{steps[guide][1]}</p>
+            <div className="actions">
+              <button className="btn" onClick={() => info.current?.close()}>
+                Skip guide
+              </button>
+              {guide > 0 && (
+                <button className="btn" onClick={() => setGuide(guide - 1)}>
+                  Back
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                disabled={comparing}
+                onClick={() => {
+                  if (guide < steps.length - 1) {
+                    setGuide(guide + 1);
+                    return;
+                  }
+                  info.current?.close();
+                  void demo();
+                }}
+              >
+                {guide === steps.length - 1 ? "Run one-slot demo" : "Next"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 id="help-heading">How to read this map</h2>
+            <p>
+              Pick a starting point and destination on the map or in Trip Explorer. Switch views to
+              compare the same trip before, during and after a disruption.
+            </p>
+            <p>
+              Each budget slot allows one reopening. Locations count equally. A plan can restore
+              access to a type of service while a particular site stays out of reach.
+            </p>
+            <p>
+              Automatic plans retain at least 70% of the best available critical access gain. Plans
+              from 60% to under 70% need review. Below 60% they are restricted. If no critical gain
+              is possible, the percentage does not apply.
+            </p>
+            <h3>Study details</h3>
+            <p>
+              {study.study_id} ({study.revision})<br />
+              {study.manifest.service_window}
+            </p>
+            {compare && (
+              <p>
+                Standard {compare.policy_version} / {compare.execution_mode.replace("_", " ")} /{" "}
+                {compare.compute_ms.toFixed(0)} ms
+                <br />
+                <code>{compare.run_id}</code>
+              </p>
+            )}
+            <p className="muted">
+              Synthetic scenarios for planning. Facility points are routing proxies. Actual
+              entrances and walking conditions are unverified.
+            </p>
+          </>
+        )}
+      </dialog>
+      <div>
+        <div className="header-controls" role="group" aria-label="Scenario controls">
           <div className="ctrl-group">
-            <label htmlFor="case-select">Case</label>
+            <label htmlFor="case-select">
+              <b>1</b> Disruption scenario
+            </label>
             <select
               id="case-select"
               className="ctrl-select"
               value={draftCaseId}
-              title={
-                study.cases.find((c) => c.case_id === draftCaseId)?.label ?? draftCaseId
-              }
               onChange={(e) => setDraftCaseId(e.target.value)}
             >
               {study.cases.map((c) => (
                 <option key={c.case_id} value={c.case_id}>
-                  {c.case_id}
+                  {caseName(c.case_id)}
                 </option>
               ))}
             </select>
           </div>
-
           <div className="ctrl-group">
-            <span>Slots</span>
-            <div className="slot-group" role="group" aria-label="Reopening slot allowance">
-              {([0, 1, 2] as const).map((s) => (
+            <span>
+              <b>2</b> Reopening budget
+            </span>
+            <div className="slot-group" role="group" aria-label="Reopening budget">
+              {([0, 1, 2] as const).map((n) => (
                 <button
-                  key={s}
-                  type="button"
+                  key={n}
                   className="slot-btn"
-                  aria-pressed={draftSlots === s}
-                  onClick={() => setDraftSlots(s)}
+                  aria-pressed={draftSlots === n}
+                  aria-label={n + (n === 1 ? " reopening" : " reopenings")}
+                  onClick={() => setDraftSlots(n)}
                 >
-                  {s}
+                  {n}
                 </button>
               ))}
             </div>
           </div>
-
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={comparing}
-            onClick={handleApply}
-          >
-            {comparing ? "Applying…" : "Apply"}
-          </button>
-          <button type="button" className="btn btn-dark" onClick={handleReset}>
-            Reset
-          </button>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={comparing || loadingStudy}
+              onClick={handleApply}
+            >
+              <Play />
+              {comparing ? "Analyzing…" : "Run analysis"}
+            </button>
+            <button className="btn btn-dark" onClick={handleReset}>
+              <RotateCcw />
+              Reset
+            </button>
+          </div>
+          {compare && (
+            <span className="run-meta" title={compare.run_id}>
+              {compare.execution_mode.replace("_", " ")} / {compare.compute_ms.toFixed(0)} ms
+            </span>
+          )}
         </div>
-      </header>
-
-      <div>
         {uiError && (
           <div className="status-banner status-error" role="alert">
             <span>
@@ -454,15 +646,14 @@ export function App() {
           </div>
         )}
 
-        {!uiError && isPending && (
+        {!uiError && compare && isPending && !comparing && (
           <div className="status-banner status-pending" role="status" aria-live="polite">
             <span>
-              <strong>Pending — click Apply</strong> to run case <code>{draftCaseId}</code> with{" "}
-              <strong>{draftSlots}</strong> slot{draftSlots === 1 ? "" : "s"} (currently showing{" "}
-              <code>{appliedCaseId}</code>, {appliedSlots} slot{appliedSlots === 1 ? "" : "s"}).
+              <strong>Settings changed.</strong> Showing {caseName(appliedCaseId).toLowerCase()}{" "}
+              with {appliedSlots} reopening{appliedSlots === 1 ? "" : "s"}. Run analysis to update.
             </span>
             <button type="button" className="btn btn-primary" onClick={handleApply}>
-              Apply now
+              Update
             </button>
           </div>
         )}
@@ -470,6 +661,7 @@ export function App() {
 
       <main className="workspace">
         <NetworkMap
+          focusTrip={focusTrip}
           study={study}
           compare={compare}
           selectedRow={selectedRow}
@@ -486,6 +678,7 @@ export function App() {
 
         <aside className="right-panel" aria-label="Decision and route inspection">
           <DecisionPanel
+            onDemo={demo}
             study={study}
             compare={compare}
             selectedSetId={selectedSetId}
@@ -497,6 +690,8 @@ export function App() {
           />
 
           <TravelInspector
+            onView={setActiveTab}
+            onFocus={() => setFocusTrip((n) => n + 1)}
             study={study}
             activeTab={activeTab}
             selectedOriginId={selectedOriginId}

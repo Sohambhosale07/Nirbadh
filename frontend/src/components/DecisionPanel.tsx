@@ -1,31 +1,30 @@
 import { useState } from "react";
-import type {
-  CompareResponse,
-  PlanRow,
-  SafeguardStatus,
-  StudyResponse,
-} from "../types/contractC";
+import {
+  ArrowRight,
+  BadgeCheck,
+  ChevronDown,
+  CircleAlert,
+  LockKeyhole,
+  Signpost,
+  TriangleAlert,
+} from "lucide-react";
+import type { CompareResponse, PlanRow, StudyResponse } from "../types/contractC";
 import { fmtNum, fmtPct, formatActionList, planIdsToSetId } from "../utils/coords";
 
 interface DecisionPanelProps {
+  onDemo: () => void;
   study: StudyResponse;
   compare: CompareResponse | null;
   selectedSetId: string;
-  onSelectSetId: (setId: string) => void;
+  onSelectSetId: (id: string) => void;
   isPending: boolean;
 }
 
-function StatusBadge({ status, maxCasZero }: { status: SafeguardStatus; maxCasZero: boolean }) {
-  if (maxCasZero) {
-    return <span className="pill pill-na">N/A · No critical gain</span>;
-  }
-  if (status === "automatic") {
-    return <span className="pill pill-auto">✓ Automatic</span>;
-  }
-  if (status === "review") {
-    return <span className="pill pill-review">! Review</span>;
-  }
-  return <span className="pill pill-restricted">⊘ Restricted</span>;
+function planName(row: PlanRow, study: StudyResponse) {
+  if (!row.action_ids.length) return "No action";
+  return formatActionList(row.action_ids, study.actions)
+    .replace("Reopen Tilak Bridge carriageway", "Reopen Tilak Bridge walking links")
+    .replace("Reopen Sewree Naka local access", "Reopen Sewree Naka access");
 }
 
 export function DecisionPanel({
@@ -34,272 +33,247 @@ export function DecisionPanel({
   selectedSetId,
   onSelectSetId,
   isPending,
+  onDemo,
 }: DecisionPanelProps) {
-  const [showBreakdown, setShowBreakdown] = useState(false);
-
-  if (!compare) {
+  const [details, setDetails] = useState(false);
+  if (!compare || compare.blocked_reason || !compare.rows.length)
     return (
-      <section className="card" aria-label="Recovery decision panel">
-        <div className="card-header">
-          <span>V1.0 Decision Panel</span>
-          <span className="pill pill-na">Loading</span>
-        </div>
-        <div className="card-body muted">Loading comparison from local service…</div>
-      </section>
-    );
-  }
-
-  // Blocked coverage (e.g., missing hospital or market inventory)
-  if (compare.blocked_reason) {
-    return (
-      <section className="card" aria-label="Recovery decision panel">
-        <div className="card-header">
-          <span>V1.0 Decision Panel</span>
-          <span className="pill pill-restricted">Ranking unavailable</span>
-        </div>
-        <div className="card-body">
-          <div className="callout callout-restricted">
-            <strong>Ranking unavailable:</strong> {compare.blocked_reason}
-          </div>
-          <p className="muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
-            Baseline and Disrupted impact views remain active. Recovered ranking is withheld until
-            required hospital and market evidence is present.
+      <section className="card decision" role="status">
+        <h2>{compare ? "Ranking unavailable" : "Checking the network…"}</h2>
+        {compare && (
+          <p>
+            {compare.blocked_reason ?? "No feasible plans returned."} You can still explore the
+            original and disrupted network.
           </p>
-        </div>
+        )}
       </section>
     );
-  }
-
-  const rowBySetId = new Map<string, PlanRow>(compare.rows.map((r) => [r.set_id, r]));
-  const recSetIds = compare.roles.recommended.map(planIdsToSetId);
-  const rawSetIds = compare.roles.raw.map(planIdsToSetId);
-  const reviewSetIds = compare.roles.review.map(planIdsToSetId);
-  const usageSetIds = compare.roles.usage_first.map(planIdsToSetId);
-
-  const primaryRecId = recSetIds[0] ?? "none";
-  const primaryRawId = rawSetIds[0] ?? primaryRecId;
-  const primaryRecRow = rowBySetId.get(primaryRecId) ?? compare.rows[0];
-  const primaryRawRow = rowBySetId.get(primaryRawId);
-
-  const maxCasZero = compare.maximum_cas === 0;
-  const rawDiffersFromRec = primaryRawId !== primaryRecId && primaryRawRow !== undefined;
-  const unitLabel = compare.weight_profile_label; // "equal locations"
-
-  const selectedRow = rowBySetId.get(selectedSetId) ?? primaryRecRow;
-
-  // Build deduplicated comparison cards preserving distinct roles & ties
-  const roleCards: Array<{ roleLabel: string; setId: string; row: PlanRow }> = [];
-  const pushRole = (roleLabel: string, setId: string) => {
-    const r = rowBySetId.get(setId);
-    if (r) roleCards.push({ roleLabel, setId, row: r });
-  };
-
-  if (primaryRecRow) {
-    const tieSuffix = recSetIds.length > 1 ? ` (tied: ${recSetIds.join(", ")})` : "";
-    pushRole(`Recommended${tieSuffix}`, primaryRecId);
-  }
-  if (rawDiffersFromRec && primaryRawRow) {
-    pushRole("Raw score winner", primaryRawId);
-  }
-  for (const revId of reviewSetIds) {
-    if (revId !== primaryRecId && revId !== primaryRawId) {
-      pushRole("Review option", revId);
-    }
-  }
-  if (usageSetIds.length > 0) {
-    const usageLabel =
-      usageSetIds.length > 1
-        ? `Usage-first (tie: ${usageSetIds.join(", ")})`
-        : "Usage-first comparator";
-    pushRole(usageLabel, usageSetIds[0]);
-  }
-  if (primaryRecId !== "none") {
-    pushRole("No action baseline", "none");
-  }
-
-  const unaddressedEntries = Object.entries(compare.unaddressed);
-
+  const selected = compare.rows.find((r) => r.set_id === selectedSetId) ?? compare.rows[0];
+  const ids = (role: keyof CompareResponse["roles"]) => compare.roles[role].map(planIdsToSetId);
+  const recommended = ids("recommended");
+  const usage = ids("usage_first");
+  const raw = ids("raw");
+  const isRecommended = recommended.includes(selected.set_id);
+  const noBudget = compare.slots === 0;
+  const tied = recommended.length > 1;
+  const zero = compare.maximum_cas === 0;
+  const siteName = (id: string) => study.facilities.find((f) => f.id === id)?.name ?? id;
+  const location = (id: string) =>
+    study.origins.find((o) => o.id === id)?.label.split(" / ")[0] ?? id;
+  const restored = selected.change_from_disrupted.restored;
+  const cutOff = study.origins
+    .filter((o) => selected.recovered.isolation[o.id]?.complete)
+    .map((o) => location(o.id));
+  const gaps = selected.recovered.global_gaps.map(siteName);
+  const title = noBudget ? "No reopenings planned" : planName(selected, study);
+  const choices = Array.from(new Set([...recommended, ...usage, "none", ...raw, ...ids("review")]));
+  const role = (id: string) =>
+    id === "none"
+      ? "No action"
+      : recommended.includes(id)
+        ? "Recommended"
+        : usage.includes(id)
+          ? "Usage-first"
+          : raw.includes(id)
+            ? "Raw winner"
+            : "Review";
+  const Status =
+    selected.status === "automatic"
+      ? BadgeCheck
+      : selected.status === "review"
+        ? CircleAlert
+        : LockKeyhole;
+  const secondary = compare.rows.find((r) => usage.includes(r.set_id));
+  const rawWinner = compare.rows.find((r) => raw.includes(r.set_id));
   return (
-    <section
-      className={`card ${isPending ? "stale-dim" : ""}`}
-      aria-label="Recovery V1.0 decision panel"
-    >
-      <div className="card-header">
-        <span>V1.0 Decision ({compare.slots} slot{compare.slots === 1 ? "" : "s"})</span>
-        {primaryRecRow && <StatusBadge status={primaryRecRow.status} maxCasZero={maxCasZero} />}
+    <section className="card decision" aria-label="Recovery decision" aria-busy={isPending}>
+      <div className="section-title">
+        <h2>
+          <Signpost />
+          {noBudget ? "Recovery options" : isRecommended ? "Recommended action" : "Selected plan"}
+        </h2>
+        <span className={zero ? "badge" : "badge " + selected.status}>
+          {!zero && <Status />}
+          {noBudget
+            ? "0 slots"
+            : zero
+              ? "No critical gain"
+              : selected.status.charAt(0).toUpperCase() + selected.status.slice(1)}
+        </span>
       </div>
-
-      <div className="card-body">
-        {primaryRecRow ? (
-          <>
-            <p className="decision-line1">
-              {primaryRecRow.action_ids.length === 0
-                ? compare.slots === 0
-                  ? "No reopening allocated (0 slots)"
-                  : "No improvement within this allowance"
-                : formatActionList(primaryRecRow.action_ids, study.actions)}
-            </p>
-
-            <p className="decision-line2">
-              {primaryRecRow.beneficiaries.length > 0 ? (
-                <span>
-                  Helps <strong>{primaryRecRow.beneficiaries.length}</strong> measured{" "}
-                  {primaryRecRow.beneficiaries.length === 1 ? "location" : "locations"} (
-                  {unitLabel}): {primaryRecRow.beneficiaries.join(", ")}
-                </span>
-              ) : (
-                <span>{compare.decision_reason}</span>
-              )}
-            </p>
-
-            <div className="decision-line2">
-              <span>
-                <strong>Critical benefit retained:</strong>{" "}
-                {maxCasZero || primaryRecRow.retention === null
-                  ? `N/A (${primaryRecRow.retention_null_reason ?? "no critical gain possible"})`
-                  : `${fmtPct(primaryRecRow.retention * 100, 1)} (CAS ${fmtNum(primaryRecRow.cas)} / ${fmtNum(compare.maximum_cas)})`}
+      <div aria-live="polite">
+        <h3>{title}</h3>
+        {noBudget ? (
+          <p>Set a budget of 1 or 2 to compare reopenings.</p>
+        ) : restored.length ? (
+          <p>
+            {Array.from(new Set(restored.map((p) => p.origin_id))).map((id) => (
+              <span key={id}>
+                {location(id)} regains access to{" "}
+                {restored
+                  .filter((pair) => pair.origin_id === id)
+                  .map((pair) => pair.category)
+                  .join(", ")
+                  .replace(/, ([^,]+)$/, " and $1")}{" "}
+                services.{" "}
               </span>
-              <span>
-                · <strong>RB:</strong> {fmtNum(primaryRecRow.rb, 3)}
-              </span>
-            </div>
-          </>
+            ))}
+          </p>
         ) : (
-          <p className="muted">No feasible plans returned.</p>
+          <p>
+            {selected.ls > 0
+              ? "Saves " + fmtNum(selected.ls) + " weighted minutes on existing journeys."
+              : "No additional service categories become reachable."}
+          </p>
         )}
-
-        {rawDiffersFromRec && primaryRawRow && (
-          <div
-            className={`callout ${
-              primaryRawRow.status === "restricted" ? "callout-restricted" : "callout-review"
-            }`}
-          >
-            <strong>
-              Raw winner ({primaryRawRow.set_id}, RB {fmtNum(primaryRawRow.rb, 3)}) is{" "}
-              {primaryRawRow.status.toUpperCase()}:
-            </strong>{" "}
-            retains{" "}
-            {primaryRawRow.retention === null
-              ? "N/A"
-              : fmtPct(primaryRawRow.retention * 100, 1)}{" "}
-            of max CAS ({fmtNum(primaryRawRow.cas)} / {fmtNum(compare.maximum_cas)}), below the 70%
-            automatic safeguard threshold.
+        {!noBudget && selected.retention !== null && (
+          <div className="retention">
+            <span>
+              Critical gain retained{" "}
+              <strong>
+                {fmtPct(selected.retention * 100, Number.isInteger(selected.retention) ? 0 : 2)}
+              </strong>
+            </span>
+            <span>
+              Benefit <strong>{fmtNum(selected.rb, 3)} pts</strong>
+            </span>
+            <progress aria-label="Critical gain retained" max={1} value={selected.retention} />
           </div>
         )}
-
-        <div className="plan-list" role="group" aria-label="Compare candidate plans on map">
-          {roleCards.map(({ roleLabel, setId, row }, idx) => (
-            <button
-              key={`${roleLabel}-${setId}-${idx}`}
-              type="button"
-              className="plan-btn"
-              aria-pressed={selectedSetId === setId}
-              onClick={() => onSelectSetId(setId)}
-            >
-              <span>
-                <strong>{roleLabel}</strong> · <code>{setId}</code>
-                <span className="muted" style={{ display: "block", fontSize: 11 }}>
-                  RB {fmtNum(row.rb, 3)} · CAS {fmtNum(row.cas)} · ESC {fmtNum(row.esc)} · LS{" "}
-                  {fmtNum(row.ls)} · Ret{" "}
-                  {row.retention === null ? "N/A" : fmtPct(row.retention * 100, 1)}
-                </span>
-              </span>
-              <StatusBadge status={row.status} maxCasZero={maxCasZero} />
-            </button>
-          ))}
-        </div>
-
-        {selectedRow && (
-          <div className="callout callout-info" style={{ fontSize: 11.5 }}>
-            <strong>Remaining gaps ({selectedRow.set_id}):</strong>{" "}
-            {selectedRow.recovered.blocked_edges.length} blocked edges ·{" "}
-            {selectedRow.recovered.missing_pairs} missing category pairs · Global unreachable:{" "}
-            {selectedRow.recovered.global_gaps.length > 0
-              ? selectedRow.recovered.global_gaps.join(", ")
-              : "None"}
-            {unaddressedEntries.length > 0 && (
-              <div style={{ marginTop: 3 }}>
-                Unaddressed failures: {unaddressedEntries.map(([id]) => id).join(", ")}
-              </div>
-            )}
+        {tied && (
+          <p>
+            Joint top score.{" "}
+            {recommended
+              .map((id) => planName(compare.rows.find((r) => r.set_id === id)!, study))
+              .join(" and ")}{" "}
+            are tied.
+          </p>
+        )}
+        {rawWinner && !recommended.includes(rawWinner.set_id) && (
+          <p className="notice">
+            Highest score before safeguards — {planName(rawWinner, study)} (
+            {fmtNum(rawWinner.rb, 3)} points, {rawWinner.status}).
+          </p>
+        )}
+        {(cutOff.length > 0 || gaps.length > 0) && (
+          <div className="notice">
+            <TriangleAlert />
+            <span>
+              {noBudget && <strong>During disruption. </strong>}
+              {cutOff.length > 0 && <>{cutOff.join(", ")} isolated. </>}
+              {gaps.length > 0 && <>{gaps.join(", ")} unreachable from all locations.</>}
+            </span>
           </div>
         )}
-
+      </div>
+      <div className="decision-actions">
+        {noBudget ? (
+          <button className="text-button" disabled={isPending} onClick={onDemo}>
+            Try the one-slot demo <ArrowRight />
+          </button>
+        ) : (
+          <div className="plan-list" role="group" aria-label="Compare recovery plans">
+            {choices.map((id) => {
+              const row = compare.rows.find((r) => r.set_id === id);
+              if (!row) return null;
+              const label =
+                role(id) + (usage.includes(id) && recommended.includes(id) ? " / Usage-first" : "");
+              return (
+                <button
+                  key={id}
+                  aria-pressed={selectedSetId === id}
+                  title={planName(row, study)}
+                  onClick={() => onSelectSetId(id)}
+                >
+                  {label}
+                  {tied && id !== "none" ? " (" + planName(row, study) + ")" : ""}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <button
-          type="button"
-          className="btn"
-          style={{ width: "100%", marginTop: 4 }}
-          aria-expanded={showBreakdown}
-          onClick={() => setShowBreakdown((v) => !v)}
+          className="text-button"
+          aria-expanded={details}
+          onClick={() => setDetails((v) => !v)}
         >
-          {showBreakdown
-            ? "Hide full score breakdown"
-            : `Expand score breakdown (${compare.rows.length} sets)`}
+          {details ? "Hide scores" : noBudget ? "Scores" : "Why?"}
+          <ChevronDown />
         </button>
-
-        {showBreakdown && (
-          <div style={{ marginTop: 6, overflowX: "auto" }}>
+      </div>
+      {details && (
+        <div className="scores">
+          <p>
+            {compare.decision_reason}.{" "}
+            {secondary && (
+              <>
+                Usage-first counts baseline journeys using a repair target. Its leading option has{" "}
+                {secondary.uses} uses.{" "}
+              </>
+            )}
+            Critical access (CAS) and essential service coverage (ESC) are points. Time saved (LS)
+            is in weighted minutes. Benefit (RB) combines them under {compare.policy_version}.
+          </p>
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="All feasible plans">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Set</th>
-                  <th className="num">Slots</th>
-                  <th className="num">CAS</th>
-                  <th className="num">ESC</th>
-                  <th className="num">LS</th>
-                  <th className="num">RB</th>
-                  <th className="num">Ret%</th>
-                  <th>Status</th>
+                  <th>Plan</th>
+                  <th>Slots</th>
+                  <th>CAS</th>
+                  <th>ESC</th>
+                  <th>LS</th>
+                  <th>RB</th>
+                  <th>Retained</th>
+                  <th>Eligibility</th>
                 </tr>
               </thead>
               <tbody>
                 {compare.rows.map((r) => (
-                  <tr
-                    key={r.set_id}
-                    tabIndex={0}
-                    role="button"
-                    aria-pressed={r.set_id === selectedSetId}
-                    aria-label={`Select plan ${r.set_id}, RB ${fmtNum(r.rb, 3)}, status ${r.status}`}
-                    style={{
-                      background: r.set_id === selectedSetId ? "#f0f9ff" : undefined,
-                      cursor: "pointer",
-                    }}
-                    onClick={() => onSelectSetId(r.set_id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        onSelectSetId(r.set_id);
-                      }
-                    }}
-                  >
+                  <tr key={r.set_id}>
                     <td>
-                      <code>{r.set_id}</code>
+                      <button
+                        className="text-button"
+                        title={r.set_id}
+                        aria-pressed={selectedSetId === r.set_id}
+                        onClick={() => onSelectSetId(r.set_id)}
+                      >
+                        {planName(r, study)}
+                      </button>
                     </td>
-                    <td className="num">{r.spend}</td>
-                    <td className="num">{fmtNum(r.cas)}</td>
-                    <td className="num">{fmtNum(r.esc)}</td>
-                    <td className="num">{fmtNum(r.ls)}</td>
-                    <td className="num">{fmtNum(r.rb, 3)}</td>
-                    <td className="num">
-                      {r.retention === null ? "N/A" : fmtPct(r.retention * 100, 1)}
-                    </td>
+                    <td>{r.spend}</td>
+                    <td>{fmtNum(r.cas)}</td>
+                    <td>{fmtNum(r.esc)}</td>
+                    <td>{fmtNum(r.ls)}</td>
+                    <td>{fmtNum(r.rb, 3)}</td>
+                    <td>{r.retention === null ? "N/A" : fmtPct(r.retention * 100)}</td>
                     <td>{r.status}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {compare.excluded.length > 0 && (
-              <p className="muted" style={{ fontSize: 11, margin: "4px 0 0" }}>
-                Excluded plans: {compare.excluded.map((e) => `${e.set_id} (${e.reason})`).join("; ")}
-              </p>
-            )}
-            <p className="muted" style={{ fontSize: 11, margin: "4px 0 0" }}>
-              Unit basis: {unitLabel} · Policy {compare.policy_version} ({compare.mode}) ·{" "}
-              {compare.evaluations} evaluations
-            </p>
           </div>
-        )}
-      </div>
+          <p>
+            {selected.recovered.blocked_edges.length} blocked links /{" "}
+            {selected.recovered.missing_pairs} missing service pairs / {compare.evaluations}{" "}
+            evaluations / {compare.weight_profile_label}
+          </p>
+          {selected.beneficiaries.length > 0 && (
+            <p>Benefits {selected.beneficiaries.map(location).join(", ")}</p>
+          )}
+          {usage.length > 1 && <p>Usage-first tie: {usage.join(", ")}</p>}
+          {Object.entries(compare.unaddressed).map(([id, reason]) => (
+            <p key={id}>
+              {id} — {reason}
+            </p>
+          ))}
+          {compare.excluded.map((e) => (
+            <p key={e.set_id}>
+              {e.set_id} — {e.reason}
+            </p>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
