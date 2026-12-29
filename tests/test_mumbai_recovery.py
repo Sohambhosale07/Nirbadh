@@ -122,6 +122,23 @@ class MumbaiRecoveryTests(unittest.TestCase):
                         self.assertAlmostEqual(trip.minutes, expected, delta=0.0001, msg=context)
                         check_trip(state, o, f)
 
+    def test_tilak_reopening_restores_only_the_six_walking_links(self):
+        links = [edge for edge in self.study.edges if edge.asset == "STREET_TILAK_BRIDGE"]
+        self.assertEqual(len(links), 6)
+        self.assertEqual({edge.kind for edge in links}, {"walk"})
+        walking_ids = {edge.id for edge in links}
+        for case in ("STREET", "BOTH"):
+            with self.subTest(case=case):
+                run = self.runs[case]
+                before = run.disrupted.state
+                after = run.rows[(TILAK,)].recovered.state
+                self.assertEqual(after.active, before.active - {"closed-tilak-bridge"})
+                self.assertEqual(before.blocked.keys() - after.blocked.keys(), walking_ids)
+                self.assertEqual(after.blocked, {
+                    key: reasons for key, reasons in before.blocked.items()
+                    if key not in walking_ids
+                })
+
     def test_usage_and_independent_benefit_arithmetic(self):
         # Four hospital savings and two Tilak delays measured against D.
         hospital_ls = (0.3880 + 0.4591 + 2.4559 + 2.5753) / 2
