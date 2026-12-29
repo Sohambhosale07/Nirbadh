@@ -1,0 +1,549 @@
+{
+  "schema_version": "1.0",
+  "evidence_type": "supporting_v2_journey_traces",
+  "study_id": "mumbai-dadar-best212",
+  "revision": "v1",
+  "study_canonical_sha256": "51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972",
+  "gtfs_source": {
+    "snapshot_id": "mdb-3138-202612250028",
+    "file": "mdb-3138-202612250028.zip",
+    "bytes": 18548845,
+    "md5": "c533cdabad14445f01ef161a122c6b3c",
+    "sha256": "4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5"
+  },
+  "tolerance_min": 0.01,
+  "scope": "Supporting V2 evidence by Sachin for Srushti's review. GTFS wait and unrounded ride durations are recomputed directly from the pinned archive. Initial and final walking components are read from the frozen v1 graph edges. This check does not duplicate the routing or recovery engine and does not close Srushti's P4-T2.",
+  "journeys": [
+    {
+      "journey_id": "journey_1_dadar_east_to_tata",
+      "label": "Dadar East to Tata Memorial Hospital",
+      "origin_id": "O_DADAR_E",
+      "facility_id": "F_H_TATA",
+      "service_name": "BEST 67",
+      "asset_id": "BEST_67_DIR1",
+      "gtfs_independent_calculation": {
+        "agency_id": "BEST",
+        "route_id": "67-4",
+        "route_short_name": "67",
+        "direction_id": "1",
+        "service_date": "20261229",
+        "weekday": "tuesday",
+        "window_ist": "08:00:00-10:00:00",
+        "active_service_ids_matching_route": [
+          "1,2,3,4,5,6"
+        ],
+        "calendar_date_exceptions_count": 0,
+        "raw_trips_in_window": 5,
+        "dedup_trips_in_window": 5,
+        "exact_duplicates_dropped": 0,
+        "trip_ids_used": [
+          "best_trip_JNVvPoyA_28320",
+          "best_trip_JNVvPoyA_29640",
+          "best_trip_JNVvPoyA_30960",
+          "best_trip_JNVvPoyA_32280",
+          "best_trip_JNVvPoyA_33960"
+        ],
+        "pattern_stop_count": 16,
+        "first_stop_id": "BEST_iRyORIGc",
+        "first_stop_departures": [
+          "08:00:10",
+          "08:22:10",
+          "08:44:10",
+          "09:06:10",
+          "09:34:10"
+        ],
+        "consecutive_headways_min": [
+          22.0,
+          22.0,
+          22.0,
+          28.0
+        ],
+        "median_headway_min": 22.0,
+        "half_headway_wait_min": 11.0,
+        "board_stop": {
+          "stop_id": "BEST_VJWZhgpq",
+          "name": "Khodadad Circle Or Bhave Chowk",
+          "pattern_index": 6,
+          "stop_sequence_sample": 15,
+          "occurrences_in_pattern": [
+            {
+              "pattern_index": 6,
+              "stop_sequence": 15
+            }
+          ]
+        },
+        "alight_stop": {
+          "stop_id": "BEST_uGjCFcvm",
+          "name": "Tata Hospital",
+          "pattern_index": 12,
+          "stop_sequence_sample": 21,
+          "occurrences_in_pattern": [
+            {
+              "pattern_index": 12,
+              "stop_sequence": 21
+            }
+          ]
+        },
+        "ride_segments": [
+          {
+            "pattern_index": 6,
+            "from_stop_id": "BEST_VJWZhgpq",
+            "from_stop_name": "Khodadad Circle Or Bhave Chowk",
+            "to_stop_id": "BEST_fVsMRppM",
+            "to_stop_name": "Sharda Cinema",
+            "observed_seconds": [
+              61,
+              61,
+              61,
+              61,
+              61
+            ],
+            "median_seconds": 61.0,
+            "median_minutes_exact": 1.01666667,
+            "median_minutes_rounded_4dp": 1.0167,
+            "rounding_delta_min": 3.333e-05
+          },
+          {
+            "pattern_index": 7,
+            "from_stop_id": "BEST_fVsMRppM",
+            "from_stop_name": "Sharda Cinema",
+            "to_stop_id": "BEST_eZMRpRQb",
+            "to_stop_name": "Dadasaheb Sarfare Chowk",
+            "observed_seconds": [
+              41,
+              41,
+              41,
+              41,
+              41
+            ],
+            "median_seconds": 41.0,
+            "median_minutes_exact": 0.68333333,
+            "median_minutes_rounded_4dp": 0.6833,
+            "rounding_delta_min": -3.333e-05
+          },
+          {
+            "pattern_index": 8,
+            "from_stop_id": "BEST_eZMRpRQb",
+            "from_stop_name": "Dadasaheb Sarfare Chowk",
+            "to_stop_id": "BEST_JkSrIasN",
+            "to_stop_name": "Spring Mill",
+            "observed_seconds": [
+              50,
+              50,
+              50,
+              50,
+              50
+            ],
+            "median_seconds": 50.0,
+            "median_minutes_exact": 0.83333333,
+            "median_minutes_rounded_4dp": 0.8333,
+            "rounding_delta_min": -3.333e-05
+          },
+          {
+            "pattern_index": 9,
+            "from_stop_id": "BEST_JkSrIasN",
+            "from_stop_name": "Spring Mill",
+            "to_stop_id": "BEST_wscrkrKB",
+            "to_stop_name": "Naigaon Police Colony",
+            "observed_seconds": [
+              49,
+              49,
+              49,
+              49,
+              49
+            ],
+            "median_seconds": 49.0,
+            "median_minutes_exact": 0.81666667,
+            "median_minutes_rounded_4dp": 0.8167,
+            "rounding_delta_min": 3.333e-05
+          },
+          {
+            "pattern_index": 10,
+            "from_stop_id": "BEST_wscrkrKB",
+            "from_stop_name": "Naigaon Police Colony",
+            "to_stop_id": "BEST_msOKLyxj",
+            "to_stop_name": "Bhoiwada Or Mane Master Chowk",
+            "observed_seconds": [
+              59,
+              59,
+              59,
+              59,
+              59
+            ],
+            "median_seconds": 59.0,
+            "median_minutes_exact": 0.98333333,
+            "median_minutes_rounded_4dp": 0.9833,
+            "rounding_delta_min": -3.333e-05
+          },
+          {
+            "pattern_index": 11,
+            "from_stop_id": "BEST_msOKLyxj",
+            "from_stop_name": "Bhoiwada Or Mane Master Chowk",
+            "to_stop_id": "BEST_uGjCFcvm",
+            "to_stop_name": "Tata Hospital",
+            "observed_seconds": [
+              40,
+              40,
+              40,
+              40,
+              40
+            ],
+            "median_seconds": 40.0,
+            "median_minutes_exact": 0.66666667,
+            "median_minutes_rounded_4dp": 0.6667,
+            "rounding_delta_min": 3.333e-05
+          }
+        ],
+        "total_ride_seconds_unrounded": 300.0,
+        "total_ride_minutes_unrounded": 5.0,
+        "total_ride_minutes_sum_4dp_edges": 5.0,
+        "ride_rounding_delta_min": 0.0
+      },
+      "frozen_graph_components": {
+        "source": "frozen_v1_graph_walk_edges",
+        "initial_walk_edges": [
+          {
+            "edge_id": "attach_O_DADAR_E_out",
+            "asset": "ACCESS_O_DADAR_E",
+            "minutes": 0.1594
+          },
+          {
+            "edge_id": "stop_attach_BEST_VJWZhgpq_in",
+            "asset": "STOP_WALK_BEST_VJWZhgpq",
+            "minutes": 0.1541
+          }
+        ],
+        "initial_walk_minutes": 0.3135,
+        "final_walk_edges": [
+          {
+            "edge_id": "stop_attach_BEST_uGjCFcvm_out",
+            "asset": "STOP_WALK_BEST_uGjCFcvm",
+            "minutes": 0.1091
+          },
+          {
+            "edge_id": "w_01918",
+            "asset": "osm:way:618791588",
+            "minutes": 0.4101
+          },
+          {
+            "edge_id": "w_05959",
+            "asset": "osm:way:618791588",
+            "minutes": 0.4408
+          },
+          {
+            "edge_id": "w_05973",
+            "asset": "osm:way:1502746287",
+            "minutes": 0.3678
+          },
+          {
+            "edge_id": "entrance_F_H_TATA_in",
+            "asset": "APPROACH_F_H_TATA",
+            "minutes": 0.2625
+          }
+        ],
+        "final_walk_minutes": 1.5903,
+        "engine_board_edge_ids": [
+          "BEST_67_DIR1_s06_board"
+        ],
+        "engine_board_minutes": 11.0,
+        "engine_ride_edge_ids": [
+          "BEST_67_DIR1_s06_ride",
+          "BEST_67_DIR1_s07_ride",
+          "BEST_67_DIR1_s08_ride",
+          "BEST_67_DIR1_s09_ride",
+          "BEST_67_DIR1_s10_ride",
+          "BEST_67_DIR1_s11_ride"
+        ],
+        "engine_ride_minutes": 5.0,
+        "engine_alight_edge_ids": [
+          "BEST_67_DIR1_s12_exit"
+        ],
+        "engine_alight_minutes": 0.0
+      },
+      "comparison": {
+        "initial_walk_min_frozen": 0.3135,
+        "boarding_wait_min_gtfs": 11.0,
+        "ride_min_gtfs_unrounded": 5.0,
+        "ride_min_frozen_edges": 5.0,
+        "final_walk_min_frozen": 1.5903,
+        "independent_total_min": 17.9038,
+        "engine_total_min": 17.9038,
+        "abs_difference_min": 0.0,
+        "tolerance_min": 0.01,
+        "within_tolerance": true,
+        "rounding_explanation": "Exact match between unrounded GTFS segment sum and 4-decimal per-edge frozen graph sum."
+      }
+    },
+    {
+      "journey_id": "journey_2_dadar_west_to_tb",
+      "label": "Dadar West to Municipal TB Hospital",
+      "origin_id": "O_DADAR_W",
+      "facility_id": "F_H_TB",
+      "service_name": "BEST 212",
+      "asset_id": "BEST_212_DIR1",
+      "gtfs_independent_calculation": {
+        "agency_id": "BEST",
+        "route_id": "212-2",
+        "route_short_name": "212",
+        "direction_id": "1",
+        "service_date": "20261229",
+        "weekday": "tuesday",
+        "window_ist": "08:00:00-10:00:00",
+        "active_service_ids_matching_route": [
+          "1,2,3,4,5,6"
+        ],
+        "calendar_date_exceptions_count": 0,
+        "raw_trips_in_window": 5,
+        "dedup_trips_in_window": 5,
+        "exact_duplicates_dropped": 0,
+        "trip_ids_used": [
+          "best_trip_MfAIKCzs_28680",
+          "best_trip_MfAIKCzs_30300",
+          "best_trip_MfAIKCzs_31920",
+          "best_trip_MfAIKCzs_33540",
+          "best_trip_MfAIKCzs_35160"
+        ],
+        "pattern_stop_count": 16,
+        "first_stop_id": "BEST_JPQxydkK",
+        "first_stop_departures": [
+          "08:08:09",
+          "08:35:09",
+          "09:02:09",
+          "09:29:09",
+          "09:56:09"
+        ],
+        "consecutive_headways_min": [
+          27.0,
+          27.0,
+          27.0,
+          27.0
+        ],
+        "median_headway_min": 27.0,
+        "half_headway_wait_min": 13.5,
+        "board_stop": {
+          "stop_id": "BEST_nclVShQJ",
+          "name": "Veer Kotwal Udyan Plaza",
+          "pattern_index": 3,
+          "stop_sequence_sample": 14,
+          "occurrences_in_pattern": [
+            {
+              "pattern_index": 3,
+              "stop_sequence": 14
+            }
+          ]
+        },
+        "alight_stop": {
+          "stop_id": "BEST_wscrkrKB",
+          "name": "Naigaon Police Colony",
+          "pattern_index": 8,
+          "stop_sequence_sample": 19,
+          "occurrences_in_pattern": [
+            {
+              "pattern_index": 8,
+              "stop_sequence": 19
+            }
+          ]
+        },
+        "ride_segments": [
+          {
+            "pattern_index": 3,
+            "from_stop_id": "BEST_nclVShQJ",
+            "from_stop_name": "Veer Kotwal Udyan Plaza",
+            "to_stop_id": "BEST_VJWZhgpq",
+            "to_stop_name": "Khodadad Circle Or Bhave Chowk",
+            "observed_seconds": [
+              141,
+              141,
+              141,
+              141,
+              141
+            ],
+            "median_seconds": 141.0,
+            "median_minutes_exact": 2.35,
+            "median_minutes_rounded_4dp": 2.35,
+            "rounding_delta_min": 0.0
+          },
+          {
+            "pattern_index": 4,
+            "from_stop_id": "BEST_VJWZhgpq",
+            "from_stop_name": "Khodadad Circle Or Bhave Chowk",
+            "to_stop_id": "BEST_fVsMRppM",
+            "to_stop_name": "Sharda Cinema",
+            "observed_seconds": [
+              61,
+              61,
+              61,
+              61,
+              61
+            ],
+            "median_seconds": 61.0,
+            "median_minutes_exact": 1.01666667,
+            "median_minutes_rounded_4dp": 1.0167,
+            "rounding_delta_min": 3.333e-05
+          },
+          {
+            "pattern_index": 5,
+            "from_stop_id": "BEST_fVsMRppM",
+            "from_stop_name": "Sharda Cinema",
+            "to_stop_id": "BEST_eZMRpRQb",
+            "to_stop_name": "Dadasaheb Sarfare Chowk",
+            "observed_seconds": [
+              42,
+              42,
+              42,
+              42,
+              42
+            ],
+            "median_seconds": 42.0,
+            "median_minutes_exact": 0.7,
+            "median_minutes_rounded_4dp": 0.7,
+            "rounding_delta_min": 0.0
+          },
+          {
+            "pattern_index": 6,
+            "from_stop_id": "BEST_eZMRpRQb",
+            "from_stop_name": "Dadasaheb Sarfare Chowk",
+            "to_stop_id": "BEST_JkSrIasN",
+            "to_stop_name": "Spring Mill",
+            "observed_seconds": [
+              49,
+              49,
+              49,
+              49,
+              49
+            ],
+            "median_seconds": 49.0,
+            "median_minutes_exact": 0.81666667,
+            "median_minutes_rounded_4dp": 0.8167,
+            "rounding_delta_min": 3.333e-05
+          },
+          {
+            "pattern_index": 7,
+            "from_stop_id": "BEST_JkSrIasN",
+            "from_stop_name": "Spring Mill",
+            "to_stop_id": "BEST_wscrkrKB",
+            "to_stop_name": "Naigaon Police Colony",
+            "observed_seconds": [
+              49,
+              49,
+              49,
+              49,
+              49
+            ],
+            "median_seconds": 49.0,
+            "median_minutes_exact": 0.81666667,
+            "median_minutes_rounded_4dp": 0.8167,
+            "rounding_delta_min": 3.333e-05
+          }
+        ],
+        "total_ride_seconds_unrounded": 342.0,
+        "total_ride_minutes_unrounded": 5.7,
+        "total_ride_minutes_sum_4dp_edges": 5.7001,
+        "ride_rounding_delta_min": 0.0001
+      },
+      "frozen_graph_components": {
+        "source": "frozen_v1_graph_walk_edges",
+        "initial_walk_edges": [
+          {
+            "edge_id": "attach_O_DADAR_W_out",
+            "asset": "ACCESS_O_DADAR_W",
+            "minutes": 0.2107
+          },
+          {
+            "edge_id": "w_00646",
+            "asset": "osm:way:1235213726",
+            "minutes": 0.2875
+          },
+          {
+            "edge_id": "w_01544",
+            "asset": "osm:way:1139110530",
+            "minutes": 0.4476
+          },
+          {
+            "edge_id": "w_02353",
+            "asset": "osm:way:627262077",
+            "minutes": 0.133
+          },
+          {
+            "edge_id": "w_02349",
+            "asset": "osm:way:236236346",
+            "minutes": 1.1653
+          },
+          {
+            "edge_id": "w_02155",
+            "asset": "osm:way:236236346",
+            "minutes": 0.3139
+          },
+          {
+            "edge_id": "stop_attach_BEST_nclVShQJ_in",
+            "asset": "STOP_WALK_BEST_nclVShQJ",
+            "minutes": 0.0878
+          }
+        ],
+        "initial_walk_minutes": 2.6458,
+        "final_walk_edges": [
+          {
+            "edge_id": "stop_attach_BEST_wscrkrKB_out",
+            "asset": "STOP_WALK_BEST_wscrkrKB",
+            "minutes": 0.0743
+          },
+          {
+            "edge_id": "w_03838",
+            "asset": "osm:way:1253607119",
+            "minutes": 3.4
+          },
+          {
+            "edge_id": "w_02851",
+            "asset": "osm:way:55797446",
+            "minutes": 1.1148
+          },
+          {
+            "edge_id": "w_03626",
+            "asset": "osm:way:55797446",
+            "minutes": 0.3493
+          },
+          {
+            "edge_id": "w_01227",
+            "asset": "osm:way:609173257",
+            "minutes": 1.6636
+          },
+          {
+            "edge_id": "entrance_F_H_TB_in",
+            "asset": "APPROACH_F_H_TB",
+            "minutes": 1.3073
+          }
+        ],
+        "final_walk_minutes": 7.9093,
+        "engine_board_edge_ids": [
+          "BEST_212_DIR1_s03_board"
+        ],
+        "engine_board_minutes": 13.5,
+        "engine_ride_edge_ids": [
+          "BEST_212_DIR1_s03_ride",
+          "BEST_212_DIR1_s04_ride",
+          "BEST_212_DIR1_s05_ride",
+          "BEST_212_DIR1_s06_ride",
+          "BEST_212_DIR1_s07_ride"
+        ],
+        "engine_ride_minutes": 5.7001,
+        "engine_alight_edge_ids": [
+          "BEST_212_DIR1_s08_exit"
+        ],
+        "engine_alight_minutes": 0.0
+      },
+      "comparison": {
+        "initial_walk_min_frozen": 2.6458,
+        "boarding_wait_min_gtfs": 13.5,
+        "ride_min_gtfs_unrounded": 5.7,
+        "ride_min_frozen_edges": 5.7001,
+        "final_walk_min_frozen": 7.9093,
+        "independent_total_min": 29.7551,
+        "engine_total_min": 29.7552,
+        "abs_difference_min": 0.0001,
+        "tolerance_min": 0.01,
+        "within_tolerance": true,
+        "rounding_explanation": "Difference matches per-edge 4-decimal rounding in build_mumbai_study.py (sum_4dp - unrounded = +0.000100 min)."
+      }
+    }
+  ]
+}

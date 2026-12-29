@@ -1,0 +1,89 @@
+STATUS: PROPOSED NOTICE FOR TEAM REVIEW (DECISION D3)
+DO NOT PUBLISH OR COPY TO data/studies/mumbai/ UNTIL TEAM PSYCHOPAN AND SOHAM
+CONFIRM REDISTRIBUTION, CONTRIBUTOR PERMISSIONS AND PACKAGING.
+This notice accompanies the unchanged frozen v1 study bytes; no legal clearance is claimed.
+
+================================================================================
+NIRBADH — Mumbai Dadar–Parel–Matunga Corridor Study (v1)
+================================================================================
+
+Study ID: mumbai-dadar-best212
+Revision: v1
+Canonical JSON SHA-256 (sorted keys, compact separators, ASCII escaping):
+  51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972
+Service Window: Tuesday, 29 December 2026, 08:00–10:00 IST (Asia/Kolkata)
+Corridor Bounds (WGS84 [lon, lat]): [72.833, 18.995, 72.861, 19.033]
+Weight Basis: equal_locations (P = 1, V = 1; population = null)
+
+--------------------------------------------------------------------------------
+1. OpenStreetMap Data (Streets, Railway Barriers & Facility Locations)
+--------------------------------------------------------------------------------
+Attribution: © OpenStreetMap contributors
+Copyright & Licence Info: https://www.openstreetmap.org/copyright
+Source Extract: Geofabrik Western Zone — western-zone-261228.osm.pbf
+  URL: https://download.geofabrik.de/asia/india/western-zone/
+  Bytes: 226,027,011
+  MD5: f5f8311b6d5d9dac47154944e20a6179
+  SHA-256: f3106d6a0d4857bd3b7b8b740a0b4287630713a770abd7eb11f1a8487d9d289d
+  OSM Header Replication Timestamp: 2026-12-28T21:21:02Z (sequence 1903)
+  Generator: osmium/1.16.0
+Proposed Database Licence: Open Database License (ODbL) 1.0
+  Licence URI: https://opendatacommons.org/licenses/odbl/1-0/
+  OSMF Attribution Guidelines:
+    https://osmfoundation.org/wiki/Licence/Attribution_Guidelines
+
+Modifications by Team Psychopan (adapted derivative database):
+  - Filtered walkable street ways and railway barrier ways inside the corridor
+    bounding box [72.833, 18.995, 72.861, 19.033] (332 disconnected street nodes
+    excluded outside the main connected walkable component).
+  - Contracted degree-2 street nodes into directed walking edges at 80 m/min.
+  - Selected and deduplicated 19 essential facility proxies (6 hospitals,
+    5 markets, 8 schools); physical entrances are not independently verified.
+  - Derived 8 equal-location origin anchors and barrier-screened walking
+    attachments (<= 150 m, zero 2D railway intersections).
+
+--------------------------------------------------------------------------------
+2. Public Transit Schedule Data (BEST Bus Routes & Stops)
+--------------------------------------------------------------------------------
+Attribution: BLRTransit Mumbai GTFS (mdb-3138-202612250028)
+Mobility Database Catalogue: https://mobilitydatabase.org/feeds/gtfs/mdb-3138
+Producer Repository: https://github.com/croyla/mumbai-gtfs
+Publisher (from feed_info.txt): BLRTransit (https://blrtransit.com)
+Feed Snapshot: mdb-3138-202612250028.zip (scheduled range 2026-12-20 to 2027-06-18)
+  Bytes: 18,548,845
+  MD5: c533cdabad14445f01ef161a122c6b3c
+  SHA-256: 4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5
+Licence Stated by Producer Repository: MIT No Attribution (MIT-0)
+  Licence URI: https://spdx.org/licenses/MIT-0.html
+  Archive Note: The downloaded zip contains 7 GTFS txt files and no embedded
+  licence file; preserve producer repository attribution and snapshot ID.
+
+Modifications & Geometry Note:
+  - Filtered to agency BEST, active Tuesday 2026-12-29, 08:00–10:00 IST,
+    covering routes 212-2, 67-4 and C-40 in both directions (57 distinct stops).
+  - shapes.txt is absent in mdb-3138-202612250028; all transit geometry is
+    derived_schematic and carries no inferred road-to-bus dependencies.
+
+--------------------------------------------------------------------------------
+3. Team-Authored Synthetic Scenarios & Limitations
+--------------------------------------------------------------------------------
+All disruption scenarios (STREET, TRANSIT, BOTH), asset closures and four
+1-slot recovery actions are synthetic planning inputs authored by Team Psychopan.
+The dataset models equal-location access under static representative waits.
+It does NOT represent live traffic, real incidents, resident counts, emergency
+dispatch instructions, or verified safe/step-free physical routes.
+
+--------------------------------------------------------------------------------
+4. Machine-Readable Access & Attribution Notes (For Review Before Release)
+--------------------------------------------------------------------------------
+- Under ODbL 1.0 §§4.2–4.6, public conveyance or public use of a derivative
+  database (or a produced work derived from it) requires keeping notices intact,
+  linking/including the ODbL 1.0 URI, placing attribution on produced maps and
+  videos, and offering machine-readable access to the derivative database or
+  complete alterations.
+- This frozen v1 study JSON contains licence names and attribution text but lacks
+  the ODbL 1.0 URI; this adjacent notice supplies the URI without altering the
+  frozen v1 bytes.
+- For offline, print, or video use where clickable links are unavailable, show
+  the plain-text URL https://www.openstreetmap.org/copyright alongside
+  "© OpenStreetMap contributors" and "BLRTransit Mumbai GTFS (mdb-3138, MIT-0)".

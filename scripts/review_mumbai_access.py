@@ -4,6 +4,7 @@ import json
 import sys
 from collections import defaultdict
 from dataclasses import replace
+from itertools import combinations
 from pathlib import Path
 
 import osmium
@@ -15,7 +16,7 @@ from nirbadh.impact import difference, snapshot
 from nirbadh.mumbai import check_trip
 from nirbadh.routing import Facility, Failure, Origin, Study, evaluate
 from scripts import build_mumbai_study as build
-from scripts.check_mumbai_network import named_delays, read, require, street_layer, TOLERANCE
+from scripts.check_mumbai_network import named_delays, read, require, street_layer, SEWREE, TOLERANCE
 from scripts.check_v1_reconciliation import REGISTER_PATH, digest, run_checks
 from scripts.validate_study import validate_contract_a
 
@@ -34,7 +35,7 @@ def objects(entity, selection):
             .with_filter(selection))
 
 
-def nearby_gates(facilities):
+def nearby_gates(facilities, main_nodes):
     """Check gate nodes *and* their parent ways, including private service roads."""
     tracker = osmium.IdTracker()
     gates, nearby = {}, defaultdict(list)
@@ -77,9 +78,14 @@ def nearby_gates(facilities):
                                "parent_ways": sorted(wid for wid, _ in parents[nid]),
                                "parent_names": sorted({t["name"] for _, t in parents[nid] if "name" in t})})
         rows[f["id"]] = {"unconfirmed": review, "excluded": excluded}
+    # Test the original OSM vertex IDs before street contraction. A nearby
+    # parallel street or a same-name building is insufficient evidence.
+    linked = [{"facility": fid, "node": row["node"]} for fid, site in rows.items()
+              for row in site["unconfirmed"] if row["node"] in main_nodes]
     return {"radius_m": build.ATTACHMENT_RADIUS_M, "unique_nodes": len(gates),
             "excluded_pairs": sum(len(v["excluded"]) for v in rows.values()),
             "unconfirmed_pairs": sum(len(v["unconfirmed"]) for v in rows.values()),
+            "unconfirmed_on_main_walk_component": linked,
             "scope": "Nearby candidates only. All 19 sites remain proxies. No gates automatically attached.",
             "sites": rows}
 
@@ -107,13 +113,41 @@ def walk_screen(study, coords):
     return evaluate(graph)
 
 
-def transfer_review(data, study, ways, cases):
+def crossing_screen(coords, flagged_stops, main_nodes):
+    """Look for shared OSM vertices, without connecting nearby roads or stops."""
+    crossings = {n.id: (n.location.lon, n.location.lat)
+                 for n in objects(osmium.osm.NODE, osmium.filter.TagFilter(("highway", "crossing")))
+                 if n.location.valid() and build.in_bbox((n.location.lon, n.location.lat), build.OSM_SCAN_BBOX)}
+    rows = {}
+    for stop in sorted(flagged_stops):
+        nearby = sorted(nid for nid, xy in crossings.items()
+                        if build.haversine_m(*xy, *coords[stop]) <= build.ATTACHMENT_RADIUS_M)
+        rows[stop] = {"nearby_crossing_nodes": nearby,
+                      "on_main_walk_component": [nid for nid in nearby if nid in main_nodes]}
+    return rows
+
+
+def stop_usage(state, flagged_stops):
+    """Count trips once, even if both ends of a ride use flagged stops."""
+    nearest = {(origin, site) for (origin, _), site in snapshot(state).nearest.items()}
+    reachable, used = 0, set()
+    for origin, row in state.trips.items():
+        for site, trip in row.items():
+            if trip.minutes is None:
+                continue
+            reachable += 1
+            if any((edge.kind == "board" and edge.start in flagged_stops) or
+                   (edge.kind == "alight" and edge.end in flagged_stops) for edge in trip.edges):
+                used.add((origin, site))
+    return {"reachable_named": reachable, "named_using_flagged_stops": len(used),
+            "reachable_nearest": len(nearest), "nearest_using_flagged_stops": len(used & nearest)}
+
+
+def transfer_review(data, study, ways, cases, osm, main_nodes):
     coords = {n["id"]: n["coords"] for n in data["nodes"] if n["kind"] == "stop"}
     crossing, tags = ways[CROSSING]
     require(tags.get("footway") == "crossing", "Check the Bhave crossing tag")
     # Test stop-to-stop walks using only the frozen walk edges.
-    osm = read(build.OSM_CACHE)
-    require(digest(osm) == read(REGISTER_PATH)["osm_cache_canonical_sha256"], "Unexpected OSM cache")
     _, wide_segments, _ = build.walk_segments(osm, build.OSM_SCAN_BBOX)
     state = walk_screen(study, coords)
     wider = walk_screen(street_layer(study, wide_segments), coords)
@@ -130,9 +164,11 @@ def transfer_review(data, study, ways, cases):
         if minutes > 5 or abs(minutes - outside) > TOLERANCE:
             flagged.append({"from": a, "to": b, "direct_m": round(build.haversine_m(*coords[a], *coords[b]), 2),
                             "walk_min": round(minutes, 4), "wider_walk_min": round(outside, 4)})
-    transfers = {}
+    flagged_stops = {row[key] for row in flagged for key in ("from", "to")}
+    transfers, usage = {}, {}
     for name, active in {"baseline": (), **cases}.items():
         routes = evaluate(study, active)
+        usage[name] = stop_usage(routes, flagged_stops)
         transfers[name] = sum(sum(e.kind == "board" for e in trip.edges) > 1
                               for row in routes.trips.values() for trip in row.values())
     rows = []
@@ -153,7 +189,11 @@ def transfer_review(data, study, ways, cases):
                       "includes_second_stop_junction": int(rows[0]["last_street_node"].removeprefix("osm_n_")) in nodes})
     return {"nearby_stop_screen": {"radius_m": build.ATTACHMENT_RADIUS_M, "directed_pairs": len(close),
                                    "review_over_min": 5, "boundary_tolerance_min": TOLERANCE,
-                                   "flagged_walks": flagged, "named_trips_with_multiple_boardings": transfers},
+                                   "flagged_walks": flagged, "named_trips_with_multiple_boardings": transfers,
+                                   "boarding_or_alighting": usage,
+                                   "crossings": crossing_screen(coords, flagged_stops, main_nodes),
+                                   "scope": "Nearby highway=crossing nodes and main component membership before "
+                                            "contraction. Neither proximity nor stop use proves a crossing was used."},
             "air_distance_m": round(build.haversine_m(*coords[BHAVE[0]], *coords[BHAVE[1]]), 2),
             "walks": rows, "crossing_way": CROSSING, "trunk_intersections": links,
             "review": "Verify continuous pedestrian access from the mapped crossing to the south-west stop."}
@@ -203,6 +243,7 @@ def sensitivity(study, cases):
     # Independently remove the legs to check the mask, including overlapping failures.
     pruned = replace(study, edges=tuple(e for e in study.edges if e.id not in cuts))
     results = {}
+    comparisons = 0
     for name, active in {"tilak_only": ("closed-tilak-bridge",),
                          "STREET": cases["STREET"], "BOTH": cases["BOTH"]}.items():
         before = evaluate(variant, active)
@@ -219,6 +260,7 @@ def sensitivity(study, cases):
                 require((old.status, old.minutes) == (ref.status, ref.minutes),
                         f"{name} inactive probe changed trip {pair}")
                 require(new == control.route(*pair), f"{name} removal disagrees for {pair}")
+                comparisons += 1
                 if new.minutes is not None:
                     require(old.minutes is not None and new.minutes >= old.minutes - 1e-8,
                             f"{name} closure improved trip {pair}")
@@ -232,19 +274,80 @@ def sensitivity(study, cases):
                          "additional_named_delays": len(slow),
                          "largest_named_delay": max(slow, key=lambda x: x["delay_min"], default=None)}
     return {"scope": "Synthetic sensitivity vs the same v1 walking closure. No recovery ranking or dependency change.",
-            "ride_edges_removed": sorted(cuts), "results": results}
+            "ride_edges_removed": sorted(cuts), "independent_trip_comparisons": comparisons, "results": results}
+
+
+def hospital_omissions(osm, main_nodes):
+    """Check the mapped campus itself, including ways omitted by the amenity filter."""
+    grounds, building = 113561413, 113570526
+    ways = {w.id: {n.ref for n in w.nodes}
+            for w in objects(osmium.osm.WAY, osmium.filter.IdFilter([grounds, building]))}
+    vertices = ways[grounds] | ways[building]
+    points = {n.id: (n.location.lon, n.location.lat)
+              for n in objects(osmium.osm.NODE, osmium.filter.IdFilter(sorted(vertices)))}
+    xs, ys = zip(*(points[i] for i in ways[grounds]))
+    # A small margin (roughly 50 m) catches nearby gates without assigning them to KEM.
+    margin = 0.00045
+    bounds = (min(xs) - margin, min(ys) - margin, max(xs) + margin, max(ys) + margin)
+    gates = []
+    for n in objects(osmium.osm.NODE, osmium.filter.KeyFilter("entrance", "barrier")):
+        if not n.location.valid() or not build.in_bbox((n.location.lon, n.location.lat), bounds):
+            continue
+        if n.tags.get("entrance") or n.tags.get("barrier") in {"gate", "lift_gate", "swing_gate"}:
+            gates.append({"node": n.id, "access": n.tags.get("access"),
+                          "campus_or_building_vertex": n.id in vertices, "on_main_walk": n.id in main_nodes})
+    others = [{"ref": w["ref"], "name": w["name"], "intake_point": w["coords"],
+               "inside_corridor": build.in_bbox(w["coords"], build.CORRIDOR_BBOX)}
+              for w in osm["poi_ways"] if w["ref"] in {"way/113716578", "way/152244251"}]
+    return {"kem_grounds_way": grounds, "kem_building_way": building, "unique_vertices": len(vertices),
+            "vertices_on_main_walk": sorted(vertices & main_nodes), "gate_search_bounds": [round(v, 8) for v in bounds],
+            "nearby_candidates": gates, "other_omitted_hospitals": others,
+            "scope": "KEM access remains unverified. Intake point bounds do not describe a whole hospital campus."}
+
+
+def junction_review(study, osm):
+    """Remove individual raw street arms in both directions, retaining the v1 connector."""
+    node = 13664066136
+    x, y = osm["nodes_coords"][str(node)]
+    result = {"node": node, "metres_from_southern_boundary": round(build.haversine_m(x, y, x, build.CORRIDOR_BBOX[1]), 2),
+              "scope": "Synthetic segment removals only. All transit and attachments stay fixed."}
+    for name, box in (("corridor", build.CORRIDOR_BBOX), ("wider", build.OSM_SCAN_BBOX)):
+        _, segments, _ = build.walk_segments(osm, box)
+        arms = sorted((v, ref, round(m, 2)) for u, v, _, ref, m, _ in segments if u == node)
+        neighbours = [v for v, _, _ in arms]
+        reverse = sorted(u for u, v, *_ in segments if v == node)
+        require(len(set(neighbours)) == 3 and neighbours == reverse, "Recheck the three two-way Sewree arms")
+        details = [{"to": v, "source": ref, "length_m": m} for v, ref, m in arms]
+        require(result.setdefault("arms", details) == details, "Wider extract changed the Sewree junction")
+        counts = []
+        for size in range(len(arms) + 1):
+            for cut in combinations(neighbours, size):
+                remaining = [s for s in segments if not ((s[0] == node and s[1] in cut)
+                                                         or (s[1] == node and s[0] in cut))]
+                require(len(segments) - len(remaining) == 2 * size, "Unexpected directed cut size")
+                state = evaluate(street_layer(study, remaining))
+                counts.append({"closed_to": list(cut),
+                               "reachable_sites": sum(t.minutes is not None for t in state.trips[SEWREE].values())})
+        result[name] = counts
+    return result
 
 
 def review():
     run_checks()
     data = read(build.STUDY_OUT)
     study, cases, _ = validate_contract_a(data)
+    osm = read(build.OSM_CACHE)
+    require(digest(osm) == read(REGISTER_PATH)["osm_cache_canonical_sha256"], "Unexpected OSM cache")
+    adjacency, _, _ = build.walk_segments(osm, build.CORRIDOR_BBOX)
+    main_nodes = build.largest_component(adjacency)
     records, ways = transport_sources()
     return {"study_id": data["manifest"]["study_id"], "revision": data["manifest"]["revision"],
             "study_canonical_sha256": digest(data), "source_status": "derived",
             "attribution": data["manifest"]["attribution"],
-            "gates": nearby_gates(read(build.SERVICE_REGISTER)["facilities"]),
-            "bhave": transfer_review(data, study, ways, cases),
+            "gates": nearby_gates(read(build.SERVICE_REGISTER)["facilities"], main_nodes),
+            "hospital_omissions": hospital_omissions(osm, main_nodes),
+            "sewree_junction": junction_review(study, osm),
+            "bhave": transfer_review(data, study, ways, cases, osm, main_nodes),
             "bus_alignment": bus_review(data, records, ways),
             "tilak_sensitivity": sensitivity(study, cases)}
 
@@ -259,4 +362,10 @@ if __name__ == "__main__":
         print(f"Wrote {args.write_report}")
     else:
         require(actual == read(REPORT), "Access evidence changed. Review a separate --write-report before accepting.")
-        print("PASS: source review reproduced. No physical entrance or bus dependency inferred.")
+        screen = actual["bhave"]["nearby_stop_screen"]
+        trips = sum(row["reachable_named"] for row in screen["boarding_or_alighting"].values())
+        comparisons = actual["tilak_sensitivity"]["independent_trip_comparisons"]
+        print(f"PASS: {screen['directed_pairs']} directed stop pairs, {len(screen['flagged_walks'])} flagged. "
+              f"Reviewed {trips} reachable named trips across baseline and three cases. "
+              f"{comparisons} independent bus closure comparisons. "
+              "No physical entrance or bus dependency inferred.")

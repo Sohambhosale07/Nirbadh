@@ -89,7 +89,70 @@ def hash_file(path: Path) -> tuple[int, str, str]:
     return size, md5.hexdigest(), sha.hexdigest()
 
 
-def run_checks() -> dict:
+def verify_study_response(study: dict, response: dict) -> None:
+    """Check a saved GET /study response against Contract A, independent of UI rendering."""
+    manifest = study["manifest"]
+    if not isinstance(response, dict):
+        raise ValueError("GET /study must return a JSON object")
+    for field in ("study_id", "revision"):
+        if response.get(field) != manifest[field]:
+            raise ValueError(f"GET /study has the wrong {field}")
+    if response.get("study_sha256") != digest(study):
+        raise ValueError("GET /study has the wrong canonical study_sha256")
+    returned = response.get("manifest")
+    for field, value in manifest.items():
+        if not isinstance(returned, dict) or field not in returned or returned[field] != value:
+            raise ValueError(f"GET /study differs at manifest.{field}")
+    if response.get("absent") != study["absent"] or response.get("gaps") != []:
+        raise ValueError("GET /study coverage differs from the reviewed Mumbai inventory")
+
+    # These are the fields shared by Contracts A and C. Record order is immaterial.
+    def compare_rows(name, rows, expected, key, fields):
+        if not isinstance(rows, list) or len(rows) != len(expected):
+            raise ValueError(f"GET /study has the wrong number of {name}")
+        indexed = {row[key]: row for row in rows if isinstance(row, dict) and isinstance(row.get(key), str)}
+        if len(indexed) != len(rows):
+            raise ValueError(f"GET /study contains missing or duplicate {name} IDs")
+        for reference in expected:
+            identifier = reference[key]
+            actual = indexed.get(identifier, {})
+            for field in fields:
+                if (field not in actual or actual[field] != reference[field]
+                        or type(actual[field]) is not type(reference[field])):
+                    raise ValueError(f"GET /study differs at {name}[{identifier}].{field}")
+
+    for name, key, fields in (
+        ("origins", "id", ("zone", "label", "coords")),
+        ("facilities", "id", ("name", "category", "available", "coords")),
+        ("cases", "case_id", ("label", "level", "failure_ids")),
+        ("actions", "id", ("label", "effort", "clears", "requires", "conflicts")),
+        ("failures", "id", ("label", "target", "cause", "persistent")),
+    ):
+        compare_rows(name, response.get(name), study[name], key, fields)
+    if response.get("proof_trips") != study.get("proof_trips", []):
+        raise ValueError("GET /study differs at proof_trips")
+    # Check map target identity and label presence only. Srushti verifies the harm values.
+    targets = response.get("criticality")
+    if (not isinstance(targets, list)
+            or any(not isinstance(row, dict) or not isinstance(row.get("target"), str)
+                   or not isinstance(row.get("label"), str) or not row["label"].strip() for row in targets)
+            or sorted(row["target"] for row in targets) != sorted(study["criticality_targets"])):
+        raise ValueError("GET /study is missing or misidentifying labelled criticality targets")
+    # Boarding and alighting edges share stop points, so the mapping is many-to-one.
+    mapping = response.get("edge_feature_map")
+    if not isinstance(mapping, dict) or len(mapping) != len(study["edges"]):
+        raise ValueError("GET /study has an incomplete or extended edge_feature_map")
+    for edge in study["edges"]:
+        if mapping.get(edge["id"]) != edge["feature_id"]:
+            raise ValueError(f"GET /study differs at edge_feature_map[{edge['id']}]")
+    collection = response.get("features")
+    if not isinstance(collection, dict) or collection.get("type") != "FeatureCollection":
+        raise ValueError("GET /study is missing its GeoJSON FeatureCollection")
+    compare_rows("features", collection.get("features"), study["features"]["features"],
+                 "id", ("type", "properties", "geometry"))
+
+
+def run_checks(study_response: Path | None = None) -> dict:
     checks: list[dict] = []
 
     def record(name: str, ok: bool, detail: str) -> None:
@@ -240,6 +303,12 @@ def run_checks() -> dict:
         geojson == study["features"],
         f"features={len(geojson.get('features', []))}",
     )
+    if study_response is not None:
+        response = json.loads(study_response.read_text(encoding="utf-8-sig"))
+        verify_study_response(study, response)
+        record("study_response_parity", True,
+               f"Canonical SHA-256 {response['study_sha256']}, {len(response['edge_feature_map'])} edge mappings. "
+               "Rendered credits and proxy labels require visual review.")
 
     return {
         "schema_version": "1.0",
@@ -261,11 +330,12 @@ def run_checks() -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run automated V1 reconciliation prechecks on Mumbai study.")
     parser.add_argument("--write-report", type=Path, default=None, help="Optional JSON report path to write")
+    parser.add_argument("--study-response", type=Path, help="Also compare a saved GET /study JSON response")
     args = parser.parse_args()
 
     try:
-        report = run_checks()
-    except (AssertionError, ValueError) as exc:
+        report = run_checks(args.study_response)
+    except (AssertionError, ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)
         sys.exit(1)
 

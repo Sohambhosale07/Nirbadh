@@ -12,6 +12,7 @@ import hashlib
 import json
 import sys
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,20 +57,43 @@ def md5_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def download_file(url: str, dest: Path, force: bool = False) -> tuple[bool, str]:
+def verify_archive(path: Path, src: dict) -> tuple[int, str, str]:
+    size = path.stat().st_size
+    if size != src["expected_bytes"]:
+        raise RuntimeError(f"Size mismatch for {src['id']}: got {size}, expected {src['expected_bytes']}")
+    digest = sha256_file(path)
+    if digest != src["expected_sha256"]:
+        raise RuntimeError(f"SHA-256 mismatch for {src['id']}: got {digest}, expected {src['expected_sha256']}")
+    md5 = md5_file(path)
+    if md5 != src["expected_md5"]:
+        raise RuntimeError(f"MD5 mismatch for {src['id']}: got {md5}, expected {src['expected_md5']}")
+    return size, digest, md5
+
+
+def fetch_archive(src: dict, force: bool = False) -> tuple[bool, str, int, str, str]:
+    """Publish only verified downloads. Keep any previous file on failure."""
+    dest = src["dest"]
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and not force:
-        return False, datetime.fromtimestamp(dest.stat().st_mtime, tz=timezone.utc).isoformat()
-    tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "Nirbadh-Round2-Intake/1.0"})
-    with urllib.request.urlopen(req, timeout=180) as resp, tmp.open("wb") as out:
-        while True:
-            chunk = resp.read(1024 * 1024)
-            if not chunk:
-                break
-            out.write(chunk)
-    tmp.replace(dest)
-    return True, datetime.now(tz=timezone.utc).isoformat()
+        timestamp = datetime.fromtimestamp(dest.stat().st_mtime, tz=timezone.utc)
+        return False, timestamp.isoformat(), *verify_archive(dest, src)
+
+    req = urllib.request.Request(src["url"], headers={"User-Agent": "Nirbadh-Round2-Intake/1.0"})
+    candidate = dest.with_name(f"{dest.name}.{uuid.uuid4().hex}.part")
+    stream = candidate.open("xb")
+    try:
+        with stream as out, urllib.request.urlopen(req, timeout=180) as resp:
+            received = 0
+            while chunk := resp.read(1024 * 1024):
+                received += len(chunk)
+                if received > src["expected_bytes"]:
+                    raise RuntimeError(f"Size exceeds pinned length for {src['id']}")
+                out.write(chunk)
+        verified = verify_archive(candidate, src)
+        candidate.replace(dest)
+    finally:
+        candidate.unlink(missing_ok=True)
+    return True, datetime.now(tz=timezone.utc).isoformat(), *verified
 
 
 def main() -> None:
@@ -84,22 +108,7 @@ def main() -> None:
             continue
         dest: Path = src["dest"]
         print(f"Fetching {src['id']} -> {dest.relative_to(REPO_ROOT)} ...", flush=True)
-        downloaded, ts_utc = download_file(src["url"], dest, force=args.force)
-        size = dest.stat().st_size
-        if src["expected_bytes"] is not None and size != src["expected_bytes"]:
-            raise RuntimeError(
-                f"Size mismatch for {src['id']}: got {size} bytes, expected {src['expected_bytes']}"
-            )
-        digest = sha256_file(dest)
-        md5 = md5_file(dest)
-        if src["expected_md5"] and md5 != src["expected_md5"]:
-            raise RuntimeError(
-                f"MD5 mismatch for {src['id']}: got {md5}, expected {src['expected_md5']}"
-            )
-        if src["expected_sha256"] and digest != src["expected_sha256"]:
-            raise RuntimeError(
-                f"SHA-256 mismatch for {src['id']}: got {digest}, expected {src['expected_sha256']}"
-            )
+        downloaded, ts_utc, size, digest, md5 = fetch_archive(src, force=args.force)
         rec = {
             "id": src["id"],
             "snapshot_id": src["snapshot_id"],

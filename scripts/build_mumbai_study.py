@@ -1,24 +1,13 @@
 #!/usr/bin/env python3
-"""Build Contract A Mumbai Dadar-Parel-Matunga corridor bundle (P2-T1).
+"""Reproduce the frozen Mumbai v1 study from the two pinned public archives.
 
-Inputs (gitignored local raw archives + cached OSM corridor):
-  - data/raw/mdb-3138-202612250028/mdb-3138-202612250028.zip
-  - data/raw/geofabrik/western-zone-261228.osm.pbf
-  - data/derived/mumbai/osm_corridor_cache.json (built by inspect_mumbai_osm.py)
-
-Outputs:
-  - Gitignored Contract A bundle:
-      data/derived/mumbai/study.json
-      data/derived/mumbai/display.geojson
-  - Tracked registers & manifest updates (under data/manifests/):
-      data/manifests/round2_intake_manifest.json
-      data/manifests/mumbai_origin_register.json
-      data/manifests/mumbai_service_register.json
-      data/manifests/mumbai_cases_draft.json
+Read the reviewed registers in data/manifests/ without rewriting them. Only
+the OSM cache, study and display GeoJSON under data/derived/mumbai/ are built.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
 import json
@@ -27,7 +16,6 @@ import sys
 import time
 import zipfile
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
 from pathlib import Path
 from statistics import median
 
@@ -35,12 +23,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from nirbadh.impact import difference, matched_means, snapshot
-from nirbadh.recovery import Action, compare, criticality
+from nirbadh.impact import difference, snapshot
+from nirbadh.recovery import Action, compare
 from nirbadh.routing import Edge, Facility, Failure, Origin, Study, evaluate
+from scripts.check_v1_reconciliation import REGISTER_PATH, digest, verify_freeze
+from scripts.fetch_mumbai_data import SOURCES, verify_archive
 
-GTFS_ZIP = REPO_ROOT / "data" / "raw" / "mdb-3138-202612250028" / "mdb-3138-202612250028.zip"
-OSM_PBF = REPO_ROOT / "data" / "raw" / "geofabrik" / "western-zone-261228.osm.pbf"
+ARCHIVES = {s["id"]: s["dest"] for s in SOURCES}
+GTFS_ZIP = ARCHIVES["mumbai-gtfs-mdb-3138"]
+OSM_PBF = ARCHIVES["osm-western-zone-261228"]
 OSM_CACHE = REPO_ROOT / "data" / "derived" / "mumbai" / "osm_corridor_cache.json"
 
 OUT_DIR = REPO_ROOT / "data" / "derived" / "mumbai"
@@ -66,20 +57,6 @@ TARGET_DATE = "20261229"
 TARGET_WEEKDAY = "tuesday"
 WINDOW_START_SEC = 8 * 3600
 WINDOW_END_SEC = 10 * 3600
-
-# Verified pinned checksums from fetch_mumbai_data.py
-GTFS_META = {
-    "size_bytes": 18548845,
-    "sha256": "4eb61ca5aa3448ccfaaafc6026844ae26dd1180fca2a8165995089c4b6c558b5",
-    "md5": "c533cdabad14445f01ef161a122c6b3c",
-    "retrieved_at_utc": "2026-12-29T12:48:02.882787+00:00",
-}
-OSM_META = {
-    "size_bytes": 226027011,
-    "sha256": "f3106d6a0d4857bd3b7b8b740a0b4287630713a770abd7eb11f1a8487d9d289d",
-    "md5": "f5f8311b6d5d9dac47154944e20a6179",
-    "retrieved_at_utc": "2026-12-29T12:49:13.818793+00:00",
-}
 
 # Selected BEST routes active in the Dadar-Parel-Matunga corridor on Tue 2026-12-29 08:00-10:00 IST
 SELECTED_ROUTES = [
@@ -499,8 +476,47 @@ def walk_segments(osm: dict, bounds: tuple[float, float, float, float]) -> tuple
     return raw_adj, raw_segs, way_count_in_bbox
 
 
-def main() -> None:
+def verified_sources() -> dict:
+    """Use original retrieval metadata only after checking the actual inputs."""
+    intake = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))
+    sources = intake["mumbai_intake_scope"]["sources"]
+    records = {s["id"]: s for s in sources}
+    if len(sources) != len(records) or set(records) != {s["id"] for s in SOURCES}:
+        raise ValueError("Mumbai source inventory differs from the pinned downloads")
+    for pin in SOURCES:
+        src = records[pin["id"]]
+        path = pin["dest"]
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing {path.name}. Run scripts/fetch_mumbai_data.py first.")
+        size, sha, md5 = verify_archive(path, pin)
+        if (src["snapshot_id"] != pin["snapshot_id"] or src["url"] != pin["url"]
+                or src["local_raw_path_gitignored"] != path.relative_to(REPO_ROOT).as_posix()
+                or src["file"] != path.name or src["actual_size_bytes"] != size
+                or src["checksum_sha256"] != sha or src["checksum_md5"] != md5):
+            raise ValueError(f"Intake metadata differs from the pinned archive {path.name}")
+    by_layer = {s["layer"]: s for s in sources}
+    if set(by_layer) != {"transit", "streets_and_facilities"}:
+        raise ValueError("Unexpected Mumbai intake layers")
+    return by_layer
+
+
+def check_register(path: Path, generated: dict) -> None:
+    """Compare the replay in memory. Only the measured durations vary by run."""
+    reviewed = json.loads(path.read_text(encoding="utf-8"))
+    if path == CASES_DRAFT:
+        for case, row in reviewed["smoke_results"].items():
+            for key in ("compare_1slot_ms", "compare_2slot_ms"):
+                if key in row and key in generated["smoke_results"].get(case, {}):
+                    row[key] = generated["smoke_results"][case][key]
+    if generated != reviewed:
+        raise ValueError(f"Rebuild differs from {path.name}. Review the v1 inputs before replacing outputs.")
+
+
+def main(*, study_only: bool = False) -> None:
     t_start = time.perf_counter()
+    sources = verified_sources()
+    gtfs_src, osm_src = sources["transit"], sources["streets_and_facilities"]
+    register = json.loads(REGISTER_PATH.read_text(encoding="utf-8"))
     if not OSM_CACHE.exists():
         print(f"Cache missing at {OSM_CACHE}; auto-extracting from {OSM_PBF} ...")
         try:
@@ -513,15 +529,11 @@ def main() -> None:
                 "osmium is required to auto-extract OSM corridor cache from raw PBF. "
                 "Install scripts/requirements-intake.txt inside a Python 3.12 .venv and re-run."
             ) from exc
-        if not OSM_PBF.exists():
-            raise FileNotFoundError(
-                f"Missing {OSM_PBF}. Run scripts/fetch_mumbai_data.py first."
-            )
-        extracted = inspect_mumbai_osm.extract_corridor(OSM_PBF, OSM_SCAN_BBOX)
-        OSM_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        OSM_CACHE.write_text(json.dumps(extracted), encoding="utf-8")
-        print(f"Auto-cached corridor -> {OSM_CACHE} ({OSM_CACHE.stat().st_size:,} bytes)")
-    osm = json.loads(OSM_CACHE.read_text(encoding="utf-8"))
+        osm = inspect_mumbai_osm.extract_corridor(OSM_PBF, OSM_SCAN_BBOX)
+    else:
+        osm = json.loads(OSM_CACHE.read_text(encoding="utf-8"))
+    if digest(osm) != register["osm_cache_canonical_sha256"]:
+        raise ValueError("OSM cache differs from v1. Run python scripts/inspect_mumbai_osm.py --refresh.")
     nodes_coords_raw: dict[str, list[float]] = osm["nodes_coords"]
 
     if tuple(osm["bbox"]) != OSM_SCAN_BBOX or osm["source_pbf"] != OSM_PBF.name:
@@ -1218,24 +1230,24 @@ def main() -> None:
                     "layer": "transit",
                     "source_status": "public",
                     "provider": "Mobility Database / BLRTransit (croyla/mumbai-gtfs)",
-                    "snapshot_id": "mdb-3138-202612250028",
-                    "file": "mdb-3138-202612250028.zip",
-                    "url": "https://files.mobilitydatabase.org/mdb-3138/mdb-3138-202612250028/mdb-3138-202612250028.zip",
-                    "checksum_sha256": GTFS_META["sha256"],
-                    "checksum_md5": GTFS_META["md5"],
-                    "retrieved_at_utc": GTFS_META["retrieved_at_utc"],
+                    "snapshot_id": gtfs_src["snapshot_id"],
+                    "file": gtfs_src["file"],
+                    "url": gtfs_src["url"],
+                    "checksum_sha256": gtfs_src["checksum_sha256"],
+                    "checksum_md5": gtfs_src["checksum_md5"],
+                    "retrieved_at_utc": gtfs_src["retrieved_at_utc"],
                     "redistribution_note": "MIT-0 license (croyla/mumbai-gtfs); raw archive stays in gitignored data/raw/.",
                 },
                 {
                     "layer": "streets_and_facilities",
                     "source_status": "public",
                     "provider": "OpenStreetMap via Geofabrik",
-                    "snapshot_id": "western-zone-261228",
-                    "file": "western-zone-261228.osm.pbf",
-                    "url": "https://download.geofabrik.de/asia/india/western-zone/western-zone-261228.osm.pbf",
-                    "checksum_sha256": OSM_META["sha256"],
-                    "checksum_md5": OSM_META["md5"],
-                    "retrieved_at_utc": OSM_META["retrieved_at_utc"],
+                    "snapshot_id": osm_src["snapshot_id"],
+                    "file": osm_src["file"],
+                    "url": osm_src["url"],
+                    "checksum_sha256": osm_src["checksum_sha256"],
+                    "checksum_md5": osm_src["checksum_md5"],
+                    "retrieved_at_utc": osm_src["retrieved_at_utc"],
                     "redistribution_note": "ODbL 1.0 (© OpenStreetMap contributors); credit required and derived archive stays local/gitignored unless ODbL share-alike distribution is prepared.",
                 },
             ],
@@ -1284,10 +1296,6 @@ def main() -> None:
         "criticality_targets": criticality_targets,
         "features": feature_collection,
     }
-
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    STUDY_OUT.write_text(json.dumps(study, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
-    GEOJSON_OUT.write_text(json.dumps(feature_collection, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 
     # Quick nirbadh smoke check & timing directly on the generated Contract B graph
     b_study = Study(
@@ -1367,66 +1375,30 @@ def main() -> None:
     tilak_only = snapshot(evaluate(b_study, ("closed-tilak-bridge",)))
     tilak_diff = difference(base_snap, tilak_only)
 
-    # Update tracked manifests under data/manifests/
-    intake = json.loads(INTAKE_MANIFEST.read_text(encoding="utf-8"))
-    for src in intake["mumbai_intake_scope"]["sources"]:
-        if src["id"] == "mumbai-gtfs-mdb-3138":
-            src["retrieval_status"] = "retrieved_and_verified"
-            src["retrieved_at_utc"] = GTFS_META["retrieved_at_utc"]
-            src["checksum_sha256"] = GTFS_META["sha256"]
-            src["checksum_md5"] = GTFS_META["md5"]
-            src["actual_size_bytes"] = GTFS_META["size_bytes"]
-            src["file"] = "mdb-3138-202612250028.zip"
-            src["local_raw_path_gitignored"] = "data/raw/mdb-3138-202612250028/mdb-3138-202612250028.zip"
-            src["url"] = "https://files.mobilitydatabase.org/mdb-3138/mdb-3138-202612250028/mdb-3138-202612250028.zip"
-            src["licence_and_terms"] = "MIT-0 license verified from croyla/mumbai-gtfs repository; raw zip stays in gitignored data/raw/."
-        elif src["id"] == "osm-western-zone-261228":
-            src["retrieval_status"] = "retrieved_and_verified"
-            src["retrieved_at_utc"] = OSM_META["retrieved_at_utc"]
-            src["checksum_sha256"] = OSM_META["sha256"]
-            src["checksum_md5"] = OSM_META["md5"]
-            src["actual_size_bytes"] = OSM_META["size_bytes"]
-            src["url"] = "https://download.geofabrik.de/asia/india/western-zone/western-zone-261228.osm.pbf"
-            src["licence_and_terms"] = "ODbL 1.0 verified (© OpenStreetMap contributors); MD5 matches Geofabrik official .md5. Derived outputs stay in gitignored data/derived/."
-    intake["p2_t1_status"] = "complete_draft_for_p2_t2_review"
-    intake["p2_t1_updated_at_utc"] = datetime.now(tz=timezone.utc).isoformat()
-    INTAKE_MANIFEST.write_text(json.dumps(intake, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-    ORIGIN_REGISTER.write_text(
-        json.dumps(
-            {
-                "study_id": "mumbai-dadar-best212",
-                "revision": "v1",
-                "source_status": "derived",
-                "weight_basis": "equal_locations",
-                "attachment_radius_m": ATTACHMENT_RADIUS_M,
-                "origins": origin_records,
-            },
-            indent=2,
-            ensure_ascii=False,
-        ) + "\n",
-        encoding="utf-8",
-    )
+    # Keep reviewed inputs read-only, even when a local rebuild disagrees.
+    origins = {
+        "study_id": "mumbai-dadar-best212",
+        "revision": "v1",
+        "source_status": "derived",
+        "weight_basis": "equal_locations",
+        "attachment_radius_m": ATTACHMENT_RADIUS_M,
+        "origins": origin_records,
+    }
+    check_register(ORIGIN_REGISTER, origins)
 
     stop_separation_audit = audit_gtfs_named_stops(set(stop_attachments.keys()))
 
-    SERVICE_REGISTER.write_text(
-        json.dumps(
-            {
-                "study_id": "mumbai-dadar-best212",
-                "revision": "v1",
-                "source_status": "public",
-                "deduplication_note": "Tata Memorial Hospital node/7052388277 and way/113570522 merged into one facility ID F_H_TATA; kept separate from BEST bus stops BEST_kqHHVcSp and BEST_uGjCFcvm.",
-                "khodadad_circle_osm_separation_m": khodadad_osm_sep_m,
-                "stop_and_entrance_separation_audit": stop_separation_audit,
-                "facilities": facility_records,
-                "rejected_facilities": [e for e in exclusions if e["type"] == "rejected_facility_attachment"],
-            },
-            indent=2,
-            ensure_ascii=False,
-        ) + "\n",
-        encoding="utf-8",
-    )
+    services = {
+        "study_id": "mumbai-dadar-best212",
+        "revision": "v1",
+        "source_status": "public",
+        "deduplication_note": "Tata Memorial Hospital node/7052388277 and way/113570522 merged into one facility ID F_H_TATA; kept separate from BEST bus stops BEST_kqHHVcSp and BEST_uGjCFcvm.",
+        "khodadad_circle_osm_separation_m": khodadad_osm_sep_m,
+        "stop_and_entrance_separation_audit": stop_separation_audit,
+        "facilities": facility_records,
+        "rejected_facilities": [e for e in exclusions if e["type"] == "rejected_facility_attachment"],
+    }
+    check_register(SERVICE_REGISTER, services)
 
     # Keep the original crosswalk path for existing consumers.
     edges_by_asset: dict[str, list[dict]] = defaultdict(list)
@@ -1479,78 +1451,75 @@ def main() -> None:
             ],
         })
 
-    CROSSWALK_DRAFT.write_text(
-        json.dumps(
+    crosswalk = {
+        "study_id": "mumbai-dadar-best212",
+        "revision": "v1",
+        "status": "generated_crosswalk",
+        "note": "Generated edge inventory. Check against mumbai_action_register.json before use.",
+        "assets": crosswalk_assets,
+        "draft_proof_and_detour_pairs": [
             {
-                "study_id": "mumbai-dadar-best212",
-                "revision": "v1",
-                "status": "generated_crosswalk",
-                "note": "Generated edge inventory. Check against mumbai_action_register.json before use.",
-                "assets": crosswalk_assets,
-                "draft_proof_and_detour_pairs": [
-                    {
-                        "role": "lost_named_destination",
-                        "origin_id": "O_DADAR_E",
-                        "facility_id": "F_H_TATA",
-                        "baseline_min": sample_trips["O_DADAR_E->F_H_TATA"]["baseline_min"],
-                        "disrupted_both_status": sample_trips["O_DADAR_E->F_H_TATA"]["disrupted_both_status"],
-                    },
-                    {
-                        "role": "surviving_substitute_hospital",
-                        "origin_id": "O_DADAR_E",
-                        "facility_id": "F_H_WADIA",
-                        "baseline_min": sample_trips["O_DADAR_E->F_H_WADIA"]["baseline_min"],
-                        "disrupted_both_min": sample_trips["O_DADAR_E->F_H_WADIA"]["disrupted_both_min"],
-                    },
-                    {
-                        "role": "surviving_corridor_trip",
-                        "origin_id": "O_DADAR_W",
-                        "facility_id": "F_S_ORION",
-                        "baseline_min": sample_trips["O_DADAR_W->F_S_ORION"]["baseline_min"],
-                        "disrupted_both_min": sample_trips["O_DADAR_W->F_S_ORION"]["disrupted_both_min"],
-                    },
-                ],
-                "explicit_exclusions": exclusions,
+                "role": "lost_named_destination",
+                "origin_id": "O_DADAR_E",
+                "facility_id": "F_H_TATA",
+                "baseline_min": sample_trips["O_DADAR_E->F_H_TATA"]["baseline_min"],
+                "disrupted_both_status": sample_trips["O_DADAR_E->F_H_TATA"]["disrupted_both_status"],
             },
-            indent=2,
-            ensure_ascii=False,
-        ) + "\n",
-        encoding="utf-8",
-    )
-
-    CASES_DRAFT.write_text(
-        json.dumps(
             {
-                "study_id": "mumbai-dadar-best212",
-                "revision": "v1",
-                "status": "generated_scenarios",
-                "source_status": "synthetic",
-                "gtfs_patterns_included": [
-                    {k: v for k, v in p.items() if k != "stops"} | {"stops_count": len(p["stops"])}
-                    for p in gtfs["patterns"]
-                ],
-                "failures": [{**f, "affected_edges": asset_counts[f["target"]]} for f in failures],
-                "cases": cases,
-                "actions": actions,
-                "criticality_targets": criticality_targets,
-                "single_cause_observations": {
-                    "tilak_bridge_only_lost_pairs": len(tilak_diff["lost_pairs"]),
-                    "tilak_bridge_only_delayed_pairs": len(tilak_diff["delays"]),
-                    "best_212_dir1_only_lost_pairs": len(transit_diff["lost_pairs"]),
-                    "best_212_dir1_only_delayed_pairs": len(transit_diff["delays"]),
-                },
-                "smoke_results": smoke,
-                "sample_trips": sample_trips,
-                "exclusions": exclusions,
+                "role": "surviving_substitute_hospital",
+                "origin_id": "O_DADAR_E",
+                "facility_id": "F_H_WADIA",
+                "baseline_min": sample_trips["O_DADAR_E->F_H_WADIA"]["baseline_min"],
+                "disrupted_both_min": sample_trips["O_DADAR_E->F_H_WADIA"]["disrupted_both_min"],
             },
-            indent=2,
-            ensure_ascii=False,
-        ) + "\n",
-        encoding="utf-8",
-    )
+            {
+                "role": "surviving_corridor_trip",
+                "origin_id": "O_DADAR_W",
+                "facility_id": "F_S_ORION",
+                "baseline_min": sample_trips["O_DADAR_W->F_S_ORION"]["baseline_min"],
+                "disrupted_both_min": sample_trips["O_DADAR_W->F_S_ORION"]["disrupted_both_min"],
+            },
+        ],
+        "explicit_exclusions": exclusions,
+    }
+    check_register(CROSSWALK_DRAFT, crosswalk)
 
+    draft = {
+        "study_id": "mumbai-dadar-best212",
+        "revision": "v1",
+        "status": "generated_scenarios",
+        "source_status": "synthetic",
+        "gtfs_patterns_included": [
+            {k: v for k, v in p.items() if k != "stops"} | {"stops_count": len(p["stops"])}
+            for p in gtfs["patterns"]
+        ],
+        "failures": [{**f, "affected_edges": asset_counts[f["target"]]} for f in failures],
+        "cases": cases,
+        "actions": actions,
+        "criticality_targets": criticality_targets,
+        "single_cause_observations": {
+            "tilak_bridge_only_lost_pairs": len(tilak_diff["lost_pairs"]),
+            "tilak_bridge_only_delayed_pairs": len(tilak_diff["delays"]),
+            "best_212_dir1_only_lost_pairs": len(transit_diff["lost_pairs"]),
+            "best_212_dir1_only_delayed_pairs": len(transit_diff["delays"]),
+        },
+        "smoke_results": smoke,
+        "sample_trips": sample_trips,
+        "exclusions": exclusions,
+    }
+    check_register(CASES_DRAFT, draft)
+
+    verify_freeze(study, draft, crosswalk, register)
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    if not study_only and not OSM_CACHE.exists():
+        OSM_CACHE.write_text(json.dumps(osm), encoding="utf-8")
+    STUDY_OUT.write_text(json.dumps(study, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    if not study_only:
+        GEOJSON_OUT.write_text(json.dumps(feature_collection, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     elapsed = time.perf_counter() - t_start
     print(f"BUILT {STUDY_OUT.relative_to(REPO_ROOT)} ({STUDY_OUT.stat().st_size:,} bytes) in {elapsed:.2f}s")
+    print(f"Canonical study SHA-256: {register['study_canonical_sha256']}")
     print(f"Counts: {json.dumps(study['manifest']['counts'])}")
     print(f"Smoke: {json.dumps(smoke, indent=2)}")
     print(f"Sample trips: {json.dumps(sample_trips, indent=2)}")
@@ -1559,4 +1528,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--study-only", action="store_true",
+                        help="Write only study.json with embedded GeoJSON. Leave the cache and standalone map untouched.")
+    main(study_only=parser.parse_args().study_only)

@@ -6,13 +6,16 @@ Verifies:
    data/fixtures/hand/, data/manifests/, scripts/, or SACHIN.md.
 2. Python scripts under scripts/ never reference gitignored reference files.
 3. scripts/build_hand_fixture.py reproduces data/fixtures/hand/study.json and
-   display.geojson byte-for-byte in memory with zero ignored files.
+   display.geojson after newline normalization with zero ignored files.
 4. scripts/fetch_mumbai_data.py pins non-null byte sizes, MD5, and SHA-256
    digests for both Mumbai archives.
+5. Optionally verify a supplied Mumbai study against the freeze and run the
+   engine without an OSM cache, standalone display file or raw archives.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
@@ -57,7 +60,27 @@ def owned_files() -> list[Path]:
     return paths
 
 
+def check_mumbai_study(path: Path) -> None:
+    from scripts.check_v1_reconciliation import CASES_PATH, CROSSWALK_PATH, REGISTER_PATH, digest, verify_freeze
+    from scripts.validate_study import validate_contract_a, verify_engine_runs
+
+    # Match the service's UTF-8 loader, including rejection of UTF-16 or a BOM.
+    data = json.loads(path.read_text(encoding="utf-8"))
+    register = json.loads(REGISTER_PATH.read_bytes())
+    fingerprint = digest(data)
+    if fingerprint != register["study_canonical_sha256"]:
+        raise ValueError("Mumbai study does not match the frozen canonical SHA-256")
+    verify_freeze(data, json.loads(CASES_PATH.read_bytes()), json.loads(CROSSWALK_PATH.read_bytes()), register)
+    study, cases, actions = validate_contract_a(data)
+    verify_engine_runs(study, cases, actions, data["criticality_targets"])
+    print(f"MUMBAI BUNDLE PASS: {fingerprint}, {len(data['features']['features'])} embedded features, "
+          f"{len(cases)} cases at 0, 1 and 2 slots.")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mumbai-study", type=Path, help="Check a supplied frozen v1 study, without source downloads")
+    args = parser.parse_args()
     issues: list[str] = []
     files = owned_files()
     self_path = Path(__file__).resolve()
@@ -78,7 +101,7 @@ def main() -> None:
                 if tok in text:
                     issues.append(f"{rel}: references gitignored local file token {tok!r}")
 
-    # Byte-for-byte reproducibility of hand-case fixture
+    # read_text normalizes checkout-specific CRLF and LF line endings.
     study = build_hand_study()
     expected_study = json.dumps(study, indent=2, ensure_ascii=False) + "\n"
     expected_geo = json.dumps(study["features"], indent=2, ensure_ascii=False) + "\n"
@@ -86,9 +109,9 @@ def main() -> None:
     actual_study = (REPO_ROOT / "data" / "fixtures" / "hand" / "study.json").read_text(encoding="utf-8")
     actual_geo = (REPO_ROOT / "data" / "fixtures" / "hand" / "display.geojson").read_text(encoding="utf-8")
     if actual_study != expected_study:
-        issues.append("data/fixtures/hand/study.json does not match build_hand_fixture.py byte-for-byte")
+        issues.append("data/fixtures/hand/study.json differs from build_hand_fixture.py")
     if actual_geo != expected_geo:
-        issues.append("data/fixtures/hand/display.geojson does not match build_hand_fixture.py byte-for-byte")
+        issues.append("data/fixtures/hand/display.geojson differs from build_hand_fixture.py")
 
     # Verify fetch_mumbai_data.py pins all checksums and sizes
     if len(fetch_mumbai_data.SOURCES) != 2:
@@ -98,14 +121,20 @@ def main() -> None:
             if not src.get(field):
                 issues.append(f"fetch_mumbai_data.py source {src['id']} missing pinned {field}")
 
+    if args.mumbai_study:
+        try:
+            check_mumbai_study(args.mumbai_study)
+        except (OSError, ValueError, KeyError) as exc:
+            issues.append(f"Mumbai study: {exc}")
+
     if issues:
         for item in issues:
             print(f"ISSUE: {item}", file=sys.stderr)
         sys.exit(1)
 
     print(
-        f"CLEAN REPLAY CHECK PASS: scanned {len(files)} owned files, "
-        f"hand fixture byte-identical, {len(fetch_mumbai_data.SOURCES)} Mumbai sources fully pinned."
+        f"CLEAN REPLAY CHECK PASS: scanned {len(files) - 1} owned files (excludes this checker), "
+        f"hand fixture matches after newline normalization, {len(fetch_mumbai_data.SOURCES)} sources pinned."
     )
 
 
