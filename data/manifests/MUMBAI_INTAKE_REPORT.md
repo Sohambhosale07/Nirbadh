@@ -1,8 +1,8 @@
 # Mumbai Dadar–Parel–Matunga Corridor Intake Report (`P2-T1`)
 
-**Owner:** Sachin · **Intake Branch:** `sachin/mumbai-corridor-data` *(audit updates on `sachin/p4-t1-final-v1-validation`, base `2a7ba1c`)* · **Study ID / Revision:** `mumbai-dadar-best212` / `v1`  
+**Owner:** Sachin · **Intake Branch:** `sachin/mumbai-corridor-data` *(final audit merged through PR #17, `8c58750`)* · **Study ID / Revision:** `mumbai-dadar-best212` / `v1`  
 **Service Window:** Tuesday **29 December 2026, 08:00–10:00 IST** (`Asia/Kolkata`) · **Weight Basis:** `equal_locations` (`population: null`)  
-**Status** - The [P3-T2 register](mumbai_action_register.json) freezes the synthetic v1 shortlist following the routing review by Srushti. Physical access and displayed credits remain under review.
+**Status** - The [P3-T2 register](mumbai_action_register.json) freezes the synthetic v1 shortlist following the routing review by Srushti. Displayed credits and labels passed [P4-T1](#final-map-check) at `08bdde2`; all 19 physical entrances remain unverified routing proxies.
 
 ---
 

@@ -20,10 +20,10 @@
   - `P1-T1` (**Done**) — Contract A hand-case fixture (`data/fixtures/hand/study.json` + `data/fixtures/hand/display.geojson`), stdlib builder/validator (`scripts/build_hand_fixture.py`, `scripts/validate_study.py`) and Mumbai column-mapping notes (`data/manifests/MUMBAI_COLUMN_MAPPING.md`) verified against `nirbadh/` and `tests/hand_case.py`. Unblocks Soham (`P1-T3`).
   - `P2-T1` (**Done**) — Downloaded and verified Mumbai GTFS (`mdb-3138-202612250028.zip`, MIT-0) & OSM (`western-zone-261228.osm.pbf`, ODbL 1.0) into gitignored `data/raw/`; built Contract A Mumbai bundle (`data/derived/mumbai/study.json` + `display.geojson`, `2,592` nodes / `6,775` edges / `8` origins / `19` facilities / `57` distinct GTFS stops / `0` rejected attachments) and tracked registers + `data/manifests/MUMBAI_INTAKE_REPORT.md`. Unblocks Srushti (`P2-T2`) and Soham (`P2-T3`).
   - `P3-T2` (**Done**) - Four synthetic actions frozen against the reviewed v1 study. Published in c99e271 with validation evidence in 722d81f.
-- **Validation on `sachin/final-validation`, based on `08bdde2`**
+- **Validation merged in PR #17 (`8c58750`, tested code base `08bdde2`)**
   - `P4-T1` passed. [Rendered map review](data/manifests/MUMBAI_INTAKE_REPORT.md#final-map-check) covers C1, B1-B5, attribution and proxy limitations.
   - `P5-T1` passed using the README source rebuild. See the [PR #16 replay](data/manifests/CLEAN_REPLAY_AND_DEMO_PREP.md#pr-16-replay) for the standard install, source retrieval, build and run evidence.
-  - `P5-T5` [package audit](data/manifests/ROUND2_SUBMISSION_DRAFT.md) prepared. The final video, access verification and actual submission confirmation are outstanding. Srushti's recording check has been rerun on PR #16.
+  - `P5-T5` [package audit & sign-off sheet](data/manifests/ROUND2_SUBMISSION_DRAFT.md) prepared with read-only D4 history and npm advisory pre-audits. **Cannot close yet:** awaiting Om's `P4-T4`/`P5-T3` final video URL, Soham's `P5-T4`/D4 non-owner access & consent sign-off (repo still returns HTTP `404` signed out), and the actual Unstop submission receipt.
 
 ---
 
@@ -153,3 +153,31 @@ This rehearsal reused local archives and dependencies. Final sign-off still requ
 - **Sachin:** Close `P4-T1` after `C1` + visual check, run `P5-T1` clean-clone replay solely from Soham's frozen `README.md`, and complete final Unstop audit (`P5-T5`).
 
 **Key reproduction commands (from repo root, `.venv` Python 3.12.10):** `python -m unittest discover -v`, `python -m unittest discover -s scripts -v`, `python -m tests.mumbai_replay`, `python scripts/check_v1_reconciliation.py`, `python scripts/check_mumbai_network.py`, `python scripts/review_mumbai_access.py`, `python scripts/verify_mumbai_journeys.py`, `python scripts/check_clean_replay.py --mumbai-study data/derived/mumbai/study.json`, `python scripts/check_clean_replay.py --full-repo`.
+
+---
+
+### Current State at `main` (`8c58750`, PR #17 merged — `P5-T5` Pre-Audit Ready)
+
+All unblocked Sachin work (`P0-T1`, `P1-T1`, `P2-T1`, `P3-T2`, `P4-T1`, `P5-T1`) is merged on `main`. The table below records the fresh verification run against `08bdde2` + PR #17 (`8c58750`) using `.venv` Python 3.12.10 (default Windows temp directory; zero skips, failures, or errors):
+
+| Check on `8c58750` / `08bdde2` | Discovered | Passed | Skipped | Failures | Errors |
+|---|---:|---:|---:|---:|---:|
+| `python -m unittest discover -v` (root: `tests/` + `backend/`) | 55 | 55 | 0 | 0 | 0 |
+| `python -m unittest discover -s scripts -v` | 29 | 29 | 0 | 0 | 0 |
+| `python -m tests.mumbai_replay` | — | PASS | 0 | 0 | 0 |
+| `validate_study.py` hand (`--check-hand-parity --self-test`) & Mumbai (`--self-test`) | — | PASS | 0 | 0 | 0 |
+| `check_v1_reconciliation.py` (local / live `GET /study`) | 25 / 26 | 25 / 26 | 0 | 0 | 0 |
+| `check_clean_replay.py --full-repo --mumbai-study --study-response` | 88 files | PASS | 0 | 0 | 0 |
+| `verify_mumbai_journeys.py` (`0.0000` / `0.0001 min` diff) | 2 | 2 | 0 | 0 | 0 |
+| `python -m tests.demo_evidence -v` (live port `8000`, `run-28741f46665a6afb`) | 1 | 1 | 0 | 0 | 0 |
+| `python -m pip check` | — | PASS | 0 | 0 | 0 |
+
+- **Read-only `P5-T5` pre-audit findings logged in [ROUND2_SUBMISSION_DRAFT.md](data/manifests/ROUND2_SUBMISSION_DRAFT.md):**
+  - **Repository visibility:** Unauthenticated check of `https://github.com/Sohambhosale07/Nirbadh` returned **HTTP `404`** (still private/inaccessible signed out).
+  - **D4 Git history & current tree:** `44` commits, `4` unique non-noreply personal author emails (`0` GitHub no-reply), `18` files in initial commit `d987779` (including retired PDF/PPTX/DOCX/MD/HTML reference drafts), and `0` tracked sensitive/raw/generated or email-pattern files at `8c58750`.
+  - **Frontend npm advisories (read-only):** `npm --prefix frontend audit --omit=dev` = **`0` runtime vulnerabilities**; the 1 critical (`vite`) + 1 moderate (`esbuild`) advisories are dev/build-time only (major upgrade `vite@8.4.6`).
+- **Remaining external gates before `P5-T5` can close (do NOT mark Done until confirmed):**
+  1. **Om (`P4-T4` + `P5-T3`):** Complete `V7` walkthrough & Experiment 19 reading test, review dev-only `vite`/`esbuild` advisories, record and share the final 3–5 min demo video URL matching the frozen commit.
+  2. **Soham (`P5-T4` / D4 + contributors):** Complete consent/history review of `d987779` & author emails (or publish a clean authorized public snapshot), verify signed-out and second-device access/playback.
+  3. **Srushti (`P5-T2` commit sync):** Re-confirm candidate commit SHA in `SRUSHTI.md` if the final recording commit moves past `b7a7195`.
+  4. **Sachin + Team Leader (`P5-T5`):** Watch the entire shared video URL, complete the [Sign-Off Sheet](data/manifests/ROUND2_SUBMISSION_DRAFT.md#4-p5-t5-sign-off-sheet-validation_and_demomd-5), submit on Unstop (target **9:00 PM IST**, cutoff **31 Dec 2026, 11:59 PM IST**), and record receipt & timestamp **only** after confirmation.
