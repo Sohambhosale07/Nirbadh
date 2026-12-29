@@ -7,6 +7,7 @@
 > - **Owned Directories / Files:** `frontend/`, `DESIGN.md`, `OM.md`
 > - **Feature Branch Pattern:** `om/<topic>`
 > - **Second Reviewer & Backup:** Srushti (labels & metric meaning); Soham (backup live operator)
+> - **Agent Git Rule:** Never commit or push automatically. Run `git commit` and `git push` **only** when Om explicitly says **`"commit and push"`** (only on Om's feature branch, never directly to `main`).
 
 [Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture & Contract C](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Team Rules](TEAM_RULES.md) · [Validation (`V6`, `V7`, `V9`)](VALIDATION_AND_DEMO.md)
 
@@ -30,12 +31,12 @@
 
 | Phase | Task ID | Deliverable | Mode | Depends On | Blocks | Status | Acceptance Check |
 |---|---|---|---|---|---|---|---|
-| Phase 0 · Kickoff | `P0-T4` | Confirm `DESIGN.md` layout (`1280×720`), colour-blind-safe symbology, two proof trips & UI state flow with mock Contract C JSON (`OM0`). | Independent | — | `P1-T4` | Pending | Every visible widget maps to a Contract C field; raw-vs-automatic restriction is legible on layout. |
-| Phase 1 · Hand Case | `P1-T4` | Build React/TS + Leaflet UI (`frontend/`) for the hand fixture wired to live `P1-T3`; show `B/D` states, named trip & `no path` (`OM1`). | Dependent *(scaffold starts immediately on mock JSON)* | `P0-T4`, `P1-T3` | `P2-T4` | Pending | Live clicks recalculate B/D rows and highlight path/`no path` without hardcoded outputs. |
-| Phase 2 · Mumbai | `P2-T4` | Render Mumbai local GeoJSON fit-to-bounds with schematic `BEST 212` labels, affected list ↔ map sync, closed assets, pinned `(origin_id, facility_id)` & surviving detour (`OM2`). | Dependent | `P1-T4`, `P2-T3` | `P3-T5` | Pending | Works with remote tiles blocked; distinguishes lost site, partial loss and full isolation. |
-| Phase 3 · Recovery | `P3-T5` | Wire Decision Panel (recommendation, raw winner, review/restricted badge, retention %, breakdown, usage-first, no action), persistent `B/D/R` strip & `Reset` (`OM3`). | Dependent *(early shell build on Contract C)* | `P2-T4`, `P3-T4` | `P4-T3`, `P4-T4` | Pending | Rapid slot/trip switching clears stale paths; pinned trip stays fixed through `B/D/R`. |
-| Phase 4 · Verify | `P4-T4` | Complete `V7`: `1280×720` keyboard-only & colour-independent walkthrough, Exp 19 reading test, empty/error/retry/offline-tile states & video readability (`OM4`). | Dependent | `P3-T5` | `P5-T3` | Pending | Unfamiliar teammate answers "Who lost access, what reopens, who stays cut off?" from screen labels alone. |
-| Phase 5 · Package | `P5-T3` | Rehearse 4-minute sequence twice from reset (`V9`), record final **3–5 minute** working prototype video (no personal info/accounts) & verify full playback (`OM5`, `OM6`). | Dependent | `P4-T4`, `P5-T1`, `P5-T2` | `P5-T4` | Pending | Exported video is 3:00–5:00, crisp/audible, matches frozen GitHub revision & cue sheet. |
+| Phase 0 · Kickoff | `P0-T4` | Confirm `DESIGN.md` layout (`1280×720`), colour-blind-safe symbology, two proof trips & UI state flow with mock Contract C JSON. | Independent | — | `P1-T4` | Pending | Every visible widget maps to a Contract C field; raw-vs-automatic restriction is legible on layout. |
+| Phase 1 · Hand Case | `P1-T4` | Build React/TS + Leaflet UI (`frontend/`) for the hand fixture wired to live `P1-T3`; show `B/D` states, named trip & `no path` *(UI scaffold starts immediately on `P0-T4` mock JSON)*. | Dependent | `P0-T4`, `P1-T3` | `P2-T4` | Pending | Live clicks recalculate B/D rows and highlight path/`no path` without hardcoded outputs. |
+| Phase 2 · Mumbai | `P2-T4` | Render Mumbai local GeoJSON fit-to-bounds with schematic `BEST 212` labels, affected list ↔ map sync, closed assets, pinned `(origin_id, facility_id)` & surviving detour. | Dependent | `P1-T4`, `P2-T3` | `P3-T5` | Pending | Works with remote tiles blocked; distinguishes lost site, partial loss and full isolation. |
+| Phase 3 · Recovery | `P3-T5` | Wire Decision Panel (recommendation, raw winner, review/restricted badge, retention %, breakdown, usage-first, no action), persistent `B/D/R` strip & `Reset` *(UI shell starts early on Contract C schema)*. | Dependent | `P2-T4`, `P3-T4` | `P4-T3`, `P4-T4` | Pending | Rapid slot/trip switching clears stale paths; pinned trip stays fixed through `B/D/R`. |
+| Phase 4 · Verify | `P4-T4` | Complete `V7`: `1280×720` keyboard-only & colour-independent walkthrough, Exp 19 reading test, empty/error/retry/offline-tile states & video readability. | Dependent | `P3-T5` | `P5-T3` | Pending | Unfamiliar teammate answers "Who lost access, what reopens, who stays cut off?" from screen labels alone. |
+| Phase 5 · Package | `P5-T3` | Rehearse 4-minute sequence twice from reset (`V9`), record final **3–5 minute** working prototype video (no personal info/accounts) & verify full playback. | Dependent | `P4-T4`, `P5-T1`, `P5-T2` | `P5-T4` | Pending | Exported video is 3:00–5:00, crisp/audible, matches frozen GitHub revision & cue sheet. |
 
 ---
 

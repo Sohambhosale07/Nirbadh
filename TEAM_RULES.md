@@ -16,6 +16,8 @@
 
 **Exception rule:** If an owner is unavailable or a bug crosses two directories, pair on the boundary or record an explicit handoff reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md) first. Never silently overwrite a teammate's work, force push, or push directly to `main`.
 
+**Mandatory Agent Git Rule (All Members):** No AI agent or assistant may run `git commit` or `git push` automatically. For every member (Sachin, Srushti, Soham, Om), an agent may commit and push **only** after that member explicitly instructs **`"commit and push"`** — and even then only after tests pass, onto that member's assigned feature branch, never directly to `main`/`master`, and never staging ignored or unrelated files.
+
 ---
 
 ## 2. What Every Handoff Must Communicate
@@ -66,6 +68,6 @@ A diagram, screenshot, exit code `0` or mock response alone cannot close a calcu
 | **Track in Git** | The 12 root Markdown docs listed in [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md), `README.md` (when created in `P4-T3`), `nirbadh/`, `backend/`, `frontend/`, `scripts/`, `tests/`, `data/fixtures/hand/`, `data/manifests/`, `Nirbadh_Recovery_Experiments_V1.docx`, `.gitignore`. |
 | **Keep local (gitignored)** | `/AGENTS.md`, `/.local/`, `/SKYDIVE_HANDOFF.md`, `/Incursion2027_Track5_Survival_City.pdf`, `/Nirbadh.pptx`, `/Nirbadh_Submission_Answers.docx`, the two HTML reference sketches, `/data/raw/`, `/data/derived/`, `/runs/`, `.env*` (keep `.env.example`), virtualenvs, `node_modules/`, caches and build outputs. |
 
-Always inspect `git status` and `git diff --cached --stat` before committing. Keep `/AGENTS.md` in `.gitignore`. Confirm data redistribution terms before making any repo or derived archive public.
+Always inspect `git status` and `git diff --cached --stat` before committing. Keep `/AGENTS.md` in `.gitignore`. No AI agent runs `git commit` or `git push` until the owning member explicitly says **`"commit and push"`**. Confirm data redistribution terms before making any repo or derived archive public.
 
 **Round 2 reproducibility:** A clean clone (without any ignored local file) must be able to follow `README.md` to obtain/prepare permitted inputs and reproduce the selected Mumbai case. Review Git history and non-owner link access before final submission.

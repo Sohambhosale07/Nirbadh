@@ -7,6 +7,7 @@
 > - **Owned Directories / Files:** `backend/`, `README.md`, `SOHAM.md`
 > - **Feature Branch Pattern:** `soham/<topic>`
 > - **Second Reviewer & Backup:** Om (response usability); Sachin (clean-copy `README.md` replay)
+> - **Agent Git Rule:** Never commit or push automatically. Run `git commit` and `git push` **only** when Soham explicitly says **`"commit and push"`** (only on Soham's feature branch, never directly to `main`).
 
 [Main File & Phases](MASTER_TASK_BOARD.md) · [Architecture & Contract C](ARCHITECTURE.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Team Rules](TEAM_RULES.md) · [Validation (`V6`, `V8`)](VALIDATION_AND_DEMO.md)
 
@@ -30,12 +31,12 @@
 
 | Phase | Task ID | Deliverable | Mode | Depends On | Blocks | Status | Acceptance Check |
 |---|---|---|---|---|---|---|---|
-| Phase 0 · Kickoff | `P0-T3` | Freeze Contract C API spec (`GET /study`, `POST /compare`, `POST /route`), error codes, `run_id`/`request_id` isolation & `backend/` scaffold (`SO0`). | Independent | — | `P1-T3` | Pending | Exact JSON schemas published in `ARCHITECTURE.md`; Om & Srushti confirm field names. |
-| Phase 1 · Hand Case | `P1-T3` | Build local FastAPI service (`backend/`) wrapping `nirbadh/` for `GET /study`, `POST /compare` (B/D + 0/1 slot) and `POST /route` on the hand fixture (`SO1`). | Dependent *(prototype now on `tests/hand_case.py`)* | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | Pending | Returns real `A → M` (`7 → 13`), `C → H` (`11 → null`), `404`/`409`/`422` errors and first timing log. |
-| Phase 2 · Mumbai | `P2-T3` | Load versioned Mumbai study in `backend/`, enforce target/revision validation, expose provenance/warnings/gaps & structured errors (`SO2`). | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | Pending | UI joins exact Mumbai IDs; missing `hospital`/`market` blocks ranking cleanly; stale revision returns `409`. |
-| Phase 3 · Recovery | `P3-T4` | Relay full Contract C comparison rows, roles, `steps`, `joint_restorations`, `unaddressed`, `excluded`, set-scoped `/route` & memoization (`SO3`). | Dependent *(early start on `P3-T1`)* | `P2-T3`, `P3-T3` | `P3-T5` | Pending | `0 → 1 → 2 → 0` swaps never leak stale routes; `execution_mode` exposed; zero duplicate scoring in `backend/`. |
-| Phase 4 · Verify | `P4-T3` | Complete `V6` & `V8`: stale/invalid/replay checks, cold start (`≤10 s`), Apply (`p95 ≤3 s`), route (`p95 ≤1 s`), offline start & draft setup `README.md` (`SO4`, `SO5` draft). | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | Pending | 20-sample timings (median/p95/max + laptop specs) logged; `README.md` needs no ignored local files. |
-| Phase 5 · Package | `P5-T4` | Verify every external link (GitHub source, `README.md`, video URL, data instructions, optional live URL) in a non-owner session & finalize offline restart note (`SO5`, `SO6`). | Dependent | `P5-T3` | `P5-T5` | Pending | Non-owner session opens repo & plays full video cleanly; broken links fixed or omitted. |
+| Phase 0 · Kickoff | `P0-T3` | Freeze Contract C API spec (`GET /study`, `POST /compare`, `POST /route`), error codes, `run_id`/`request_id` isolation & `backend/` scaffold. | Independent | — | `P1-T3` | Pending | Exact JSON schemas published in `ARCHITECTURE.md`; Om & Srushti confirm field names. |
+| Phase 1 · Hand Case | `P1-T3` | Build local FastAPI service (`backend/`) wrapping `nirbadh/` for `GET /study`, `POST /compare` (B/D + 0/1 slot) and `POST /route` on the hand fixture *(can prototype early on `tests/hand_case.py`)*. | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | Pending | Returns real `A → M` (`7 → 13`), `C → H` (`11 → null`), `404`/`409`/`422` errors and first timing log. |
+| Phase 2 · Mumbai | `P2-T3` | Load versioned Mumbai study in `backend/`, enforce target/revision validation, expose provenance/warnings/gaps & structured errors. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | Pending | UI joins exact Mumbai IDs; missing `hospital`/`market` blocks ranking cleanly; stale revision returns `409`. |
+| Phase 3 · Recovery | `P3-T4` | Relay full Contract C comparison rows, roles, `steps`, `joint_restorations`, `unaddressed`, `excluded`, set-scoped `/route` & memoization *(can prototype early on `P3-T1` hand case)*. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | Pending | `0 → 1 → 2 → 0` swaps never leak stale routes; `execution_mode` exposed; zero duplicate scoring in `backend/`. |
+| Phase 4 · Verify | `P4-T3` | Complete `V6` & `V8`: stale/invalid/replay checks, cold start (`≤10 s`), Apply (`p95 ≤3 s`), route (`p95 ≤1 s`), offline start & draft setup `README.md`. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | Pending | 20-sample timings (median/p95/max + laptop specs) logged; `README.md` needs no ignored local files. |
+| Phase 5 · Package | `P5-T4` | Verify every external link (GitHub source, `README.md`, video URL, data instructions, optional live URL) in a non-owner session & finalize offline restart note. | Dependent | `P5-T3` | `P5-T5` | Pending | Non-owner session opens repo & plays full video cleanly; broken links fixed or omitted. |
 
 ---
 
