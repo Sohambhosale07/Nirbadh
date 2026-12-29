@@ -1,3 +1,13 @@
+import {
+  Cross,
+  GraduationCap,
+  ShoppingBasket,
+  Layers,
+  ListFilter,
+  Maximize2,
+  Minimize2,
+  Scan,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -18,6 +28,7 @@ import {
 } from "../utils/coords";
 
 interface NetworkMapProps {
+  focusTrip: number;
   study: StudyResponse;
   compare: CompareResponse | null;
   selectedRow: PlanRow | null;
@@ -50,52 +61,35 @@ function getActiveSnapshot(
   return selectedRow ? selectedRow.recovered : compare.disrupted;
 }
 
-function makeOriginIcon(
-  label: string,
-  state: "connected" | "partial" | "isolated",
-  pinned: boolean,
-): L.DivIcon {
-  const symbol = state === "isolated" ? "◆" : state === "partial" ? "△" : "●";
-  const color = state === "isolated" ? "#991B1B" : state === "partial" ? "#B45309" : "#1E3A8A";
-  const ring = pinned ? "box-shadow:0 0 0 3px #0284C7;" : "";
+function makeOriginIcon(state: "connected" | "partial" | "isolated", pinned: boolean): L.DivIcon {
   return L.divIcon({
-    className: "nirbadh-origin-icon",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#fff;border:2.5px solid ${color};color:${color};font-size:13px;font-weight:800;${ring}" title="${label}">${symbol}</div>`,
-    iconSize: [24, 24],
-    iconAnchor: [12, 12],
+    className: "point origin " + state + (pinned ? " pinned" : ""),
+    html: "<span></span>",
+    iconSize: [20, 20],
+    iconAnchor: [10, 10],
   });
 }
+
+const symbols: Record<string, string> = {
+  hospital: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z",
+  market: "M3 10h18l-2 10H5ZM7 10l3-6m7 6-3-6M10 14v2m4-2v2",
+  school: "m2 9 10-5 10 5-10 5Zm4 3v5l6 3 6-3v-5m4-3v7",
+  lost: "M5 5l14 14M5 19 19 5",
+  closed: "M5 19 19 5M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+};
 
 function makeFacilityIcon(
   category: string,
   state: "reachable" | "origin_lost" | "global_gap" | "site_closed",
   pinned: boolean,
 ): L.DivIcon {
-  const catChar = category.charAt(0).toUpperCase() || "F";
-  const symbol =
-    state === "global_gap" || state === "site_closed"
-      ? "⊘"
-      : state === "origin_lost"
-        ? "☒"
-        : catChar;
-  const color =
-    state === "global_gap" || state === "site_closed"
-      ? "#374151"
-      : state === "origin_lost"
-        ? "#A21CAF"
-        : "#047857";
-  const bg =
-    state === "global_gap" || state === "site_closed"
-      ? "#E5E7EB"
-      : state === "origin_lost"
-        ? "#FDF4FF"
-        : "#ECFDF5";
-  const ring = pinned ? "box-shadow:0 0 0 3px #0284C7;" : "";
+  const key = state === "reachable" ? category : state === "origin_lost" ? "lost" : "closed";
+  const path = symbols[key] ?? "M4 4h16v16H4Z";
   return L.divIcon({
-    className: "nirbadh-facility-icon",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:${bg};border:2px solid ${color};color:${color};font-size:12px;font-weight:800;${ring}">${symbol}</div>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    className: "point facility " + state + (pinned ? " pinned" : ""),
+    html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>',
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
   });
 }
 
@@ -118,6 +112,7 @@ function midpointOfLine(coords: unknown): [number, number] | null {
 }
 
 export function NetworkMap({
+  focusTrip,
   study,
   compare,
   selectedRow,
@@ -136,10 +131,12 @@ export function NetworkMap({
   const canvasRef = useRef<L.Canvas | null>(null);
   const baseLayerRef = useRef<L.LayerGroup | null>(null);
   const overlayLayerRef = useRef<L.LayerGroup | null>(null);
+  // Badges share the same collision layout as stops and facilities.
+  const badges = useRef<Array<{ latlng: [number, number]; tip: string; reopened: boolean }>>([]);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
 
-  const [showLegend, setShowLegend] = useState(true);
+  const [showLegend, setShowLegend] = useState(false);
   const [remoteTiles, setRemoteTiles] = useState(false);
   const [tileFailed, setTileFailed] = useState(false);
 
@@ -166,6 +163,13 @@ export function NetworkMap({
     const canvas = L.canvas({ padding: 0.5 });
     const map = L.map(hostRef.current, {
       zoomControl: true,
+      // The observer below handles window, panel and presentation-size changes.
+      trackResize: false,
+      zoomSnap: 0.1,
+      zoomDelta: 0.5,
+      zoomAnimation: false,
+      fadeAnimation: false,
+      markerZoomAnimation: false,
       attributionControl: false, // Rendered explicitly in always-visible offline-safe bar
       preferCanvas: true,
     });
@@ -174,12 +178,71 @@ export function NetworkMap({
     overlayLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    map.on("zoomend", () => setMapZoom(map.getZoom()));
+    L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+      if (study.manifest.bounds?.length === 4) {
+        map.fitBounds(boundsToLeaflet(study.manifest.bounds), {
+          padding: [16, 20],
+          animate: false,
+        });
+      }
+    });
+    observer.observe(hostRef.current);
 
     return () => {
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
     };
-  }, []);
+  }, [study]);
+
+  const [expanded, setExpanded] = useState(false);
+  const [mapZoom, setMapZoom] = useState(0);
+  const lastFocus = useRef(0);
+  useEffect(() => {
+    if (!expanded) return;
+    const shell = hostRef.current?.closest(".app-shell");
+    const siblings = Array.from(
+      shell?.querySelectorAll<HTMLElement>(":scope > :not(.workspace), .right-panel") ?? [],
+    );
+    const enabled = siblings.filter((element) => !element.inert);
+    enabled.forEach((element) => {
+      element.inert = true;
+    });
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpanded(false);
+    };
+    document.addEventListener("keydown", close);
+    return () => {
+      enabled.forEach((element) => {
+        element.inert = false;
+      });
+      document.removeEventListener("keydown", close);
+    };
+  }, [expanded]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !routeData || !focusTrip || lastFocus.current === focusTrip) return;
+    const trip = routeData[activeTab];
+    const points: L.LatLngTuple[] = [];
+    for (const edge of trip?.edges ?? []) {
+      const geometry = featureById.get(edge.feature_id)?.geometry;
+      if (geometry?.type === "LineString") {
+        points.push(...(geometry.coordinates as [number, number][]).map(lonLatToLatLng));
+      }
+    }
+    const start = study.origins.find((o) => o.id === selectedOriginId);
+    const end = study.facilities.find((f) => f.id === selectedFacilityId);
+    if (start && end) points.push(lonLatToLatLng(start.coords), lonLatToLatLng(end.coords));
+    if (points.length) {
+      lastFocus.current = focusTrip;
+      map.fitBounds(points, { padding: [52, 48], maxZoom: 17, animate: false });
+      hostRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [focusTrip, routeData, activeTab, featureById, selectedOriginId, selectedFacilityId, study]);
 
   // Optional remote OSM basemap tiles (defaults to OFF for instant offline clarity)
   useEffect(() => {
@@ -238,8 +301,8 @@ export function NetworkMap({
         {
           style: {
             color: "#64748B",
-            weight: mumbai ? 1.4 : 2.5,
-            opacity: mumbai ? 0.72 : 0.85,
+            weight: mumbai ? 1.1 : 2.5,
+            opacity: mumbai ? 0.42 : 0.85,
           },
           onEachFeature: (feat, layer) => {
             const p = (feat.properties ?? {}) as Record<string, unknown>;
@@ -256,11 +319,14 @@ export function NetworkMap({
 
     if (transitFeatures.length > 0) {
       L.geoJSON(
-        { type: "FeatureCollection", features: transitFeatures } as unknown as GeoJSON.GeoJsonObject,
+        {
+          type: "FeatureCollection",
+          features: transitFeatures,
+        } as unknown as GeoJSON.GeoJsonObject,
         {
           style: {
             color: "#4338CA",
-            weight: 2.6,
+            weight: 2,
             dashArray: "3, 6",
             opacity: 0.9,
           },
@@ -282,7 +348,7 @@ export function NetworkMap({
       const lbl = String(p.label ?? p.node_id ?? "Stop");
       L.circleMarker(lonLatToLatLng(coords), {
         renderer: canvas,
-        radius: 3,
+        radius: 2.5,
         color: "#4338CA",
         fillColor: "#FFFFFF",
         fillOpacity: 1,
@@ -293,7 +359,7 @@ export function NetworkMap({
     }
 
     if (study.manifest.bounds && study.manifest.bounds.length === 4) {
-      map.fitBounds(boundsToLeaflet(study.manifest.bounds), { padding: [24, 24] });
+      map.fitBounds(boundsToLeaflet(study.manifest.bounds), { padding: [16, 20], animate: false });
     }
   }, [study, mumbai, proxyFacilities]);
 
@@ -344,9 +410,7 @@ export function NetworkMap({
         (asset === "APPROACH_F_H_TATA" ||
           title.toLowerCase().includes("entrance walk") ||
           asset === "ACCESS_O_SEWREE_NAKA");
-      const proxySuffix = isProxyConnector
-        ? " (derived proxy connector — gate unverified)"
-        : "";
+      const proxySuffix = isProxyConnector ? " (derived proxy connector — gate unverified)" : "";
 
       L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
         style: {
@@ -374,12 +438,6 @@ export function NetworkMap({
       }
     }
 
-    for (const b of closedBadgeCoords) {
-      L.marker(b.latlng, { icon: makeBadgeIcon("×", "#DC2626", "#7F1D1D"), interactive: true })
-        .bindTooltip(b.tip, { direction: "top" })
-        .addTo(overlayGroup);
-    }
-
     // Draw reopened features in Recovered state (one ✓ badge per reopened asset)
     const reopenedFeaturesDrawn = new Set<string>();
     const reopenedBadgeAssets = new Set<string>();
@@ -399,9 +457,7 @@ export function NetworkMap({
         (asset === "APPROACH_F_H_TATA" ||
           title.toLowerCase().includes("entrance walk") ||
           asset === "ACCESS_O_SEWREE_NAKA");
-      const proxySuffix = isProxyConnector
-        ? " (derived proxy connector — gate unverified)"
-        : "";
+      const proxySuffix = isProxyConnector ? " (derived proxy connector — gate unverified)" : "";
       L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
         style: {
           color: "#059669",
@@ -421,21 +477,19 @@ export function NetworkMap({
       }
     }
 
-    for (const b of reopenedBadges) {
-      L.marker(b.latlng, { icon: makeBadgeIcon("✓", "#059669", "#064E3B"), interactive: true })
-        .bindTooltip(b.tip, { direction: "top" })
-        .addTo(overlayGroup);
-    }
+    badges.current = [
+      ...reopenedBadges.map((b) => ({ ...b, reopened: true })),
+      ...closedBadgeCoords.map((b) => ({ ...b, reopened: false })),
+    ];
 
     // Draw active pinned trip edges
-    const activeTrip =
-      !routeData
-        ? null
-        : activeTab === "baseline"
-          ? routeData.baseline
-          : activeTab === "disrupted"
-            ? routeData.disrupted
-            : routeData.recovered;
+    const activeTrip = !routeData
+      ? null
+      : activeTab === "baseline"
+        ? routeData.baseline
+        : activeTab === "disrupted"
+          ? routeData.disrupted
+          : routeData.recovered;
 
     if (activeTrip && activeTrip.status === "reachable") {
       const isDetour =
@@ -467,7 +521,16 @@ export function NetworkMap({
           .addTo(overlayGroup);
       }
     }
-  }, [study, compare, selectedRow, routeData, activeTab, featureById, failureById, proxyFacilities]);
+  }, [
+    study,
+    compare,
+    selectedRow,
+    routeData,
+    activeTab,
+    featureById,
+    failureById,
+    proxyFacilities,
+  ]);
 
   // Render Origin & Facility markers synced with selection & isolation status
   useEffect(() => {
@@ -476,9 +539,7 @@ export function NetworkMap({
     markerGroup.clearLayers();
 
     const activeSnap = getActiveSnapshot(activeTab, compare, selectedRow);
-    const partialSet = new Set<string>(
-      Object.values(activeSnap?.partial_zones ?? {}).flat(),
-    );
+    const partialSet = new Set<string>(Object.values(activeSnap?.partial_zones ?? {}).flat());
     const globalGaps = new Set<string>(activeSnap?.global_gaps ?? []);
     const lostFromPinnedOrigin = new Set<string>(
       activeTab === "baseline"
@@ -487,6 +548,62 @@ export function NetworkMap({
           ? (compare?.impact_from_baseline.lost_sites[selectedOriginId] ?? [])
           : (selectedRow?.residual_from_baseline.lost_sites[selectedOriginId] ?? []),
     );
+
+    // Separate close markers in screen space. Leader lines retain the precise
+    // anchor position and shrink back to zero as the user zooms in.
+    const map = mapRef.current;
+    if (!map) return;
+    const occupied: L.Point[] = [];
+    function place(coords: [number, number], pinned: boolean): L.LatLng {
+      const anchor = L.latLng(lonLatToLatLng(coords));
+      const p = map!.latLngToLayerPoint(anchor);
+      for (const radius of [0, 16, 28, 40, 56]) {
+        for (let i = 0; i < (radius ? 12 : 1); i++) {
+          const angle = (Math.PI * i) / 6;
+          const q = p.add([Math.cos(angle) * radius, Math.sin(angle) * radius]);
+          if (occupied.some((point) => point.distanceTo(q) < (pinned ? 32 : 26))) continue;
+          occupied.push(q);
+          const pos = map!.layerPointToLatLng(q);
+          if (radius)
+            L.polyline([anchor, pos], { color: "#475569", weight: 1, interactive: false }).addTo(
+              markerGroup!,
+            );
+          return pos;
+        }
+      }
+      return anchor;
+    }
+    const pinnedSite = study.facilities.find((f) => f.id === selectedFacilityId);
+    const sitePosition = pinnedSite && place(pinnedSite.coords, true);
+    const pinnedOrigin = study.origins.find((o) => o.id === selectedOriginId);
+    const startPosition = pinnedOrigin && place(pinnedOrigin.coords, true);
+    for (const {
+      latlng: [lat, lon],
+      tip,
+      reopened,
+    } of badges.current) {
+      const icon = reopened
+        ? makeBadgeIcon("✓", "#059669", "#064E3B")
+        : makeBadgeIcon("×", "#DC2626", "#7F1D1D");
+      L.marker(place([lon, lat], false), { icon, title: tip, zIndexOffset: 350 })
+        .bindTooltip(tip, { direction: "top" })
+        .addTo(markerGroup);
+    }
+    function pinLabel(marker: L.Marker, text: string, right: boolean) {
+      const node = document.createElement("span");
+      node.textContent = text.replace(/\s*\(proxy\)$/i, "").split(" / ")[0];
+      L.tooltip({
+        permanent: true,
+        pane: "shadowPane",
+        direction: right ? "right" : "left",
+        className: "pin-label",
+        opacity: 1,
+        offset: [right ? 84 : -84, 0],
+      })
+        .setLatLng(marker.getLatLng())
+        .setContent(node)
+        .addTo(markerGroup!);
+    }
 
     for (const o of study.origins) {
       const iso = activeSnap?.isolation[o.id];
@@ -509,14 +626,15 @@ export function NetworkMap({
           ? "Partial zone loss"
           : "Connected";
 
-      const m = L.marker(lonLatToLatLng(o.coords), {
-        icon: makeOriginIcon(o.label, state, pinned),
+      const m = L.marker(pinned && startPosition ? startPosition : place(o.coords, false), {
+        title: o.label,
+        icon: makeOriginIcon(state, pinned),
         zIndexOffset: pinned ? 500 : 200,
       });
-      m.bindTooltip(
-        `<strong>${o.label}</strong><br/>Origin (${o.id}) · ${statusText}`,
-        { direction: "top" },
-      );
+      m.bindTooltip(`<strong>${o.label}</strong><br/>Origin (${o.id}) · ${statusText}`, {
+        direction: "top",
+      });
+      if (pinned) pinLabel(m, o.label, true);
       m.on("click", () => onSelectOrigin(o.id));
       m.addTo(markerGroup);
     }
@@ -543,14 +661,15 @@ export function NetworkMap({
         ? "<br/><em>Routing proxy — physical entrance unverified</em>"
         : "";
 
-      const m = L.marker(lonLatToLatLng(f.coords), {
+      const m = L.marker(pinned && sitePosition ? sitePosition : place(f.coords, false), {
+        title: f.name,
         icon: makeFacilityIcon(f.category, state, pinned),
         zIndexOffset: pinned ? 500 : 180,
       });
-      m.bindTooltip(
-        `<strong>${f.name}</strong> (${f.category})<br/>${statusText}${proxyTag}`,
-        { direction: "top" },
-      );
+      m.bindTooltip(`<strong>${f.name}</strong> (${f.category})<br/>${statusText}${proxyTag}`, {
+        direction: "top",
+      });
+      if (pinned) pinLabel(m, f.name, false);
       m.on("click", () => onSelectFacility(f.id));
       m.addTo(markerGroup);
     }
@@ -563,96 +682,132 @@ export function NetworkMap({
     selectedFacilityId,
     onSelectOrigin,
     onSelectFacility,
+    mapZoom,
     proxyFacilities,
   ]);
 
   const handleFitBounds = () => {
     if (mapRef.current && study.manifest.bounds && study.manifest.bounds.length === 4) {
-      mapRef.current.fitBounds(boundsToLeaflet(study.manifest.bounds), { padding: [24, 24] });
+      mapRef.current.fitBounds(boundsToLeaflet(study.manifest.bounds), {
+        padding: [16, 20],
+        animate: false,
+      });
     }
   };
 
   return (
-    <section className="map-panel" aria-label="Interactive 2D network map">
+    <section
+      className={"map-panel" + (expanded ? " enlarged" : "")}
+      aria-busy={isPending}
+      aria-label="Interactive 2D network map"
+    >
       <div className="map-toolbar">
-        <div className="state-tabs" role="tablist" aria-label="Simulation state">
-          <button
-            type="button"
-            role="tab"
-            className="state-tab"
-            aria-selected={activeTab === "baseline"}
-            onClick={() => onChangeTab("baseline")}
-          >
-            Baseline
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="state-tab"
-            aria-selected={activeTab === "disrupted"}
-            onClick={() => onChangeTab("disrupted")}
-          >
-            Disrupted
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="state-tab"
-            aria-selected={activeTab === "recovered"}
-            disabled={recoveredDisabled}
-            title={
-              recoveredDisabled
-                ? "Recovered hidden while ranking is blocked"
-                : "Show Recovered state for selected plan"
-            }
-            onClick={() => onChangeTab("recovered")}
-          >
-            Recovered
-          </button>
+        <div className="state-tabs" role="group" aria-label="Map view">
+          {(["baseline", "disrupted", "recovered"] as const).map((tab, i) => (
+            <button
+              key={tab}
+              type="button"
+              className="state-tab"
+              aria-pressed={activeTab === tab}
+              disabled={recoveredDisabled && tab === "recovered"}
+              onClick={() => onChangeTab(tab)}
+            >
+              <span className="view-full">
+                {["Before disruption", "During disruption", "After recovery"][i]}
+              </span>
+              <span className="view-short">{["Before", "Disrupted", "Recovered"][i]}</span>
+            </button>
+          ))}
         </div>
-
         <div className="map-toolbar-right">
-          <span className="pill pill-na" aria-live="polite">
-            {activeTab.toUpperCase()}
-            {isPending ? " · PENDING" : ""}
-          </span>
-          <button type="button" className="btn" onClick={handleFitBounds}>
-            Fit bounds
+          <button
+            className="icon-button"
+            title="Fit study area"
+            aria-label="Fit study area"
+            onClick={handleFitBounds}
+          >
+            <Scan />
           </button>
           <button
-            type="button"
-            className="btn"
+            className="icon-button"
             aria-pressed={remoteTiles}
             onClick={() => setRemoteTiles((v) => !v)}
-            title="Toggle optional remote OSM tiles; local GeoJSON always stays active offline"
+            title="Toggle online OpenStreetMap background"
+            aria-label="Online map tiles"
           >
-            Tiles: {remoteTiles ? (tileFailed ? "Offline fallback" : "On") : "Off (Local)"}
+            <Layers />
           </button>
           <button
-            type="button"
-            className="btn"
+            className="icon-button"
+            title="Map legend"
+            aria-label="Map legend"
             aria-expanded={showLegend}
             onClick={() => setShowLegend((v) => !v)}
           >
-            {showLegend ? "Hide legend" : "Legend"}
+            <ListFilter />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={expanded ? "Exit large map" : "Enlarge map"}
+            title={expanded ? "Exit large map" : "Enlarge map"}
+            onClick={() => setExpanded((v) => !v)}
+          >
+            {expanded ? <Minimize2 /> : <Maximize2 />}
           </button>
         </div>
       </div>
-
-      <div className="map-container-wrap">
+      <div className={"map-container-wrap" + (remoteTiles && !tileFailed ? " online" : "")}>
         <div
           ref={hostRef}
           className="leaflet-host"
           role="region"
-          aria-label="Interactive study network map (use Affected list in the drawer for full keyboard selection)"
+          aria-label="Study network map. Use Trip Explorer or Detailed comparison to select locations with the keyboard."
         />
 
+        <div className="north" aria-hidden="true">
+          N
+          <svg viewBox="0 0 20 24">
+            <path d="M10 1 19 22 10 18 1 22Z" fill="currentColor" />
+            <path d="M10 5 16 19 10 16Z" fill="white" />
+          </svg>
+        </div>
+        {!showLegend && (
+          <button
+            className="mini-key"
+            onClick={() => setShowLegend(true)}
+            aria-label="Open map key"
+          >
+            <span>
+              <i />
+              Origin
+            </span>
+            <span>
+              <Cross />
+              Hospital
+            </span>
+            <span>
+              <ShoppingBasket />
+              Market
+            </span>
+            <span>
+              <GraduationCap />
+              School
+            </span>
+          </button>
+        )}
         {showLegend && (
           <div className="map-legend" aria-label="Map symbology legend">
-            <strong>Legend (colour + pattern)</strong>
+            <button
+              className="icon-button close"
+              onClick={() => setShowLegend(false)}
+              aria-label="Close map key"
+            >
+              ×
+            </button>
+            <strong>Map key</strong>
             <div className="map-legend-row">
               <span className="swatch-line" style={{ borderTop: "2px solid #64748B" }} />
-              <span>Walkable streets (local GeoJSON)</span>
+              <span>Walking network</span>
             </div>
             <div className="map-legend-row">
               <span className="swatch-line" style={{ borderTop: "2.5px dashed #4338CA" }} />
@@ -660,27 +815,36 @@ export function NetworkMap({
             </div>
             <div className="map-legend-row">
               <span className="swatch-line" style={{ borderTop: "4px dashed #DC2626" }} />
-              <span>× Closed / failed asset</span>
+              <span>Closed</span>
             </div>
             <div className="map-legend-row">
               <span className="swatch-line" style={{ borderTop: "4px solid #059669" }} />
-              <span>✓ Reopened asset (Recovered)</span>
+              <span>Reopened</span>
             </div>
             <div className="map-legend-row">
               <span className="swatch-line" style={{ borderTop: "4px solid #0284C7" }} />
-              <span>Selected trip (walk / detour teal)</span>
+              <span>Walk or detour</span>
             </div>
             <div className="map-legend-row">
               <span className="swatch-line" style={{ borderTop: "4px dashed #D97706" }} />
-              <span>Selected trip (transit leg)</span>
+              <span>Bus ride</span>
             </div>
             <div className="map-legend-row">
-              <span>● Connected · △ Partial · ◆ Isolated</span>
+              <span>● Origin / ◆ Isolated / △ Partial</span>
+            </div>
+            {proxyFacilities && (
+              <div className="map-legend-row">{study.facilities.length} facilities are routing proxies</div>
+            )}
+            <div className="map-legend-row places">
+              <Cross />
+              Hospital
+              <ShoppingBasket />
+              Market
+              <GraduationCap />
+              School
             </div>
             <div className="map-legend-row">
-              <span>
-                ■ H/M/S {proxyFacilities ? "(19 routing proxies)" : ""} · ☒ Lost · ⊘ All/Closed
-              </span>
+              <span>☒ Lost / ⊘ Closed or unreachable</span>
             </div>
           </div>
         )}
@@ -689,22 +853,14 @@ export function NetworkMap({
           <span>
             {mumbai ? (
               <>
-                <a
-                  href="https://www.openstreetmap.org/copyright"
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
                   © OpenStreetMap contributors
                 </a>{" "}
-                (ODbL, https://www.openstreetmap.org/copyright) ·{" "}
-                <a
-                  href="https://github.com/croyla/mumbai-gtfs"
-                  target="_blank"
-                  rel="noreferrer"
-                >
+                (ODbL) /{" "}
+                <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">
                   BLRTransit Mumbai GTFS (mdb-3138, MIT-0)
                 </a>{" "}
-                · 19 facilities = routing proxies · BEST bus paths = schematic
+                / Public data / Derived origins / Proxy sites / Schematic buses
               </>
             ) : (
               <span>{study.manifest.attribution ?? "Local study geometry"}</span>
@@ -712,8 +868,10 @@ export function NetworkMap({
           </span>
           <span className="map-offline-pill">
             {!remoteTiles || tileFailed
-              ? "Offline map mode — local study layers active"
-              : "Remote OSM tiles active"}
+              ? tileFailed
+                ? "Tiles unavailable • Local map"
+                : "Local map"
+              : "Online tiles"}
           </span>
         </div>
       </div>

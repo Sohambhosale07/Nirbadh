@@ -1,11 +1,14 @@
-import { useState } from "react";
-import type {
-  ActiveTab,
-  CompareResponse,
-  PlanRow,
-  StudyResponse,
-} from "../types/contractC";
-import { fmtMin, fmtPct, fmtSigned, isMumbaiStudy, isProxyFacilityStudy } from "../utils/coords";
+import { ArrowRight, ChevronUp, Clock3, Hospital, MapPin, Network, Unplug, X } from "lucide-react";
+import { useRef, useState } from "react";
+import type { ActiveTab, CompareResponse, PlanRow, StudyResponse } from "../types/contractC";
+import {
+  formatActionList,
+  fmtMin,
+  fmtPct,
+  fmtSigned,
+  isMumbaiStudy,
+  isProxyFacilityStudy,
+} from "../utils/coords";
 
 interface ComparisonStripProps {
   study: StudyResponse;
@@ -32,7 +35,7 @@ export function ComparisonStrip({
   onSelectFacility,
   isPending,
 }: ComparisonStripProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const panel = useRef<HTMLDialogElement>(null);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("affected");
 
   const b = compare?.baseline ?? null;
@@ -50,9 +53,14 @@ export function ComparisonStrip({
     ? `${fmtSigned(diff.isolated_zone_change.complete ?? 0, "", 0)} / ${fmtSigned(diff.isolated_zone_change.critical ?? 0, "", 0)} / ${fmtSigned(diff.isolated_zone_change.medical ?? 0, "", 0)}`
     : "—";
 
-  const activeSnap =
-    activeTab === "baseline" ? b : activeTab === "disrupted" ? d : (r ?? d);
+  const activeSnap = activeTab === "baseline" ? b : activeTab === "disrupted" ? d : (r ?? d);
 
+  const lost =
+    activeTab === "disrupted"
+      ? compare?.impact_from_baseline.lost_sites
+      : activeTab === "recovered"
+        ? selectedRow?.residual_from_baseline.lost_sites
+        : null;
   const mumbai = isMumbaiStudy(study);
   const proxyStudy = isProxyFacilityStudy(study);
 
@@ -62,165 +70,243 @@ export function ComparisonStrip({
       aria-label="Baseline, Disrupted and Recovered comparison strip"
     >
       <div className="strip-top">
-        <strong>
-          Persistent B / D / Recovered Comparison
-          {selectedRow && !compare?.blocked_reason ? ` (Set: ${selectedRow.set_id})` : ""}
-        </strong>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span className="muted" style={{ fontSize: 11.5 }}>
-            No "better" arrow on unmatched mean — compare matched mean ({matched?.common_count ?? 0}{" "}
-            common pairs).
-          </span>
+        <h2>Impact overview</h2>
+        <span className="muted">
+          Disrupted <ArrowRight /> {r ? "After recovery" : "Recovery unavailable"}
+        </span>
+        <button className="text-button" onClick={() => panel.current?.showModal()}>
+          Detailed comparison <ChevronUp />
+        </button>
+      </div>
+      <div className="metrics">
+        {[
+          {
+            label: "Connected locations",
+            Icon: MapPin,
+            before: b && b.connected + "/" + b.total_origins,
+            from: d && d.connected + "/" + d.total_origins,
+            to: r && r.connected + "/" + r.total_origins,
+          },
+          {
+            label: "Isolated zones",
+            Icon: Unplug,
+            before: b?.isolated_zones.complete.length,
+            from: d?.isolated_zones.complete.length,
+            to: r?.isolated_zones.complete.length,
+          },
+          {
+            label: "Reachable service pairs",
+            Icon: Hospital,
+            before: b && b.reachable_pairs + "/" + b.total_pairs,
+            from: d && d.reachable_pairs + "/" + d.total_pairs,
+            to: r && r.reachable_pairs + "/" + r.total_pairs,
+          },
+          {
+            label: "Network connectivity",
+            Icon: Network,
+            before: b && fmtPct(b.connectivity_pct),
+            from: d && fmtPct(d.connectivity_pct),
+            to: r && fmtPct(r.connectivity_pct),
+          },
+          {
+            label: "Matched trip time",
+            Icon: Clock3,
+            before: matched && fmtMin(matched.baseline),
+            from: matched && fmtMin(matched.disrupted),
+            to: matched && fmtMin(matched.recovered),
+          },
+        ].map(({ label, Icon, before, from, to }, i) => (
+          <section key={label} className="metric">
+            <div>
+              <Icon />
+              {label}
+            </div>
+            <div className="metric-values">
+              <span>{from ?? "—"}</span>
+              <ArrowRight />
+              <strong className={to != null && from !== to && i < 4 ? "changed" : ""}>
+                {to ?? "—"}
+              </strong>
+            </div>
+            <small>
+              Before {before ?? "—"}
+              {i === 4 && matched && " / " + matched.common_count + " pairs"}
+            </small>
+          </section>
+        ))}
+      </div>
+      <dialog ref={panel} className="detail-dialog" aria-labelledby="compare-title">
+        <div className="section-title">
+          <h2 id="compare-title">Detailed comparison</h2>
           <button
-            type="button"
-            className="btn"
-            aria-expanded={drawerOpen}
-            onClick={() => setDrawerOpen((v) => !v)}
+            className="icon-button"
+            aria-label="Close details"
+            onClick={() => panel.current?.close()}
           >
-            {drawerOpen
-              ? "Hide details drawer"
-              : "Expand: Affected list · Criticality · Data gaps & attribution"}
+            <X />
           </button>
         </div>
-      </div>
-
-      <div style={{ overflowX: "auto" }}>
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Metric</th>
-              <th>Baseline</th>
-              <th>Disrupted</th>
-              <th>Recovered</th>
-              <th>R − D</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Connected locations</td>
-              <td>{b ? `${b.connected}/${b.total_origins} (${fmtPct(b.connected_pct)})` : "—"}</td>
-              <td>{d ? `${d.connected}/${d.total_origins} (${fmtPct(d.connected_pct)})` : "—"}</td>
-              <td>{r ? `${r.connected}/${r.total_origins} (${fmtPct(r.connected_pct)})` : "—"}</td>
-              <td>{diff ? fmtSigned(diff.connected_pp, " pp") : "—"}</td>
-              <td className="muted">{compare?.weight_profile_label ?? "equal locations"}</td>
-            </tr>
-            <tr>
-              <td>Isolated zones (C / Cr / M)</td>
-              <td>{isoStr(b)}</td>
-              <td>{isoStr(d)}</td>
-              <td>{isoStr(r)}</td>
-              <td>{isoDeltaStr}</td>
-              <td className="muted">Overlaps — never sum</td>
-            </tr>
-            <tr>
-              <td>Reachable pairs (missing)</td>
-              <td>{b ? `${b.reachable_pairs}/${b.total_pairs} (${b.missing_pairs} miss)` : "—"}</td>
-              <td>{d ? `${d.reachable_pairs}/${d.total_pairs} (${d.missing_pairs} miss)` : "—"}</td>
-              <td>{r ? `${r.reachable_pairs}/${r.total_pairs} (${r.missing_pairs} miss)` : "—"}</td>
-              <td>{diff ? fmtSigned(diff.reachable_pairs, " pairs", 0) : "—"}</td>
-              <td className="muted">Fixed O × C</td>
-            </tr>
-            <tr>
-              <td>Mean min (n) | Matched</td>
-              <td>
-                {b
-                  ? `${b.mean_minutes === null ? "No reachable pairs" : fmtMin(b.mean_minutes)} (n=${b.reachable_pairs})`
-                  : "—"}
-                {matched && matched.baseline !== null ? ` | M: ${fmtMin(matched.baseline)}` : ""}
-              </td>
-              <td>
-                {d
-                  ? `${d.mean_minutes === null ? "No reachable pairs" : fmtMin(d.mean_minutes)} (n=${d.reachable_pairs})`
-                  : "—"}
-                {matched && matched.disrupted !== null ? ` | M: ${fmtMin(matched.disrupted)}` : ""}
-              </td>
-              <td>
-                {r
-                  ? `${r.mean_minutes === null ? "No reachable pairs" : fmtMin(r.mean_minutes)} (n=${r.reachable_pairs})`
-                  : "—"}
-                {matched && matched.recovered !== null ? ` | M: ${fmtMin(matched.recovered)}` : ""}
-              </td>
-              <td>
-                {diff?.mean_minutes != null
-                  ? `${fmtSigned(diff.mean_minutes, " min")} (unmatched)`
-                  : "—"}
-              </td>
-              <td className="muted">
-                Matched n={matched?.common_count ?? 0} (same pairs in B/D/R)
-              </td>
-            </tr>
-            <tr>
-              <td>Connectivity (ordered)</td>
-              <td>
-                {b
-                  ? `${b.connections}/${b.possible_connections} (${fmtPct(b.connectivity_pct)})`
-                  : "—"}
-              </td>
-              <td>
-                {d
-                  ? `${d.connections}/${d.possible_connections} (${fmtPct(d.connectivity_pct)})`
-                  : "—"}
-              </td>
-              <td>
-                {r
-                  ? `${r.connections}/${r.possible_connections} (${fmtPct(r.connectivity_pct)})`
-                  : "—"}
-              </td>
-              <td>{diff?.connectivity_pp != null ? fmtSigned(diff.connectivity_pp, " pp") : "—"}</td>
-              <td className="muted">R − D in pp</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {mumbai && (
-        <div
-          style={{
-            marginTop: 4,
-            fontSize: 11,
-            color: "#475569",
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "4px 12px",
-          }}
-        >
-          <span>
-            <strong>Scope caveats:</strong> Sewree isolation reflects one synthetic{" "}
-            <code>3.26 m</code> connector anchor (not neighbourhood-wide).
-          </span>
-          <span>
-            Tilak Bridge action changes <strong>walking links only</strong> (parallel footbridge
-            stays open; BEST road alignment unverified).
-          </span>
+        <p className="muted">
+          {selectedRow?.action_ids.length
+            ? formatActionList(selectedRow.action_ids, study.actions)
+            : r
+              ? "No reopening"
+              : "Recovery unavailable"}{" "}
+          / {matched?.common_count ?? 0} pairs matched across all three views
+        </p>
+        <div className="table-scroll" role="region" aria-label="Comparison metrics" tabIndex={0}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Baseline</th>
+                <th>Disrupted</th>
+                <th>Recovered</th>
+                <th>Change from disruption</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Connected locations</td>
+                <td>
+                  {b ? `${b.connected}/${b.total_origins} (${fmtPct(b.connected_pct)})` : "—"}
+                </td>
+                <td>
+                  {d ? `${d.connected}/${d.total_origins} (${fmtPct(d.connected_pct)})` : "—"}
+                </td>
+                <td>
+                  {r ? `${r.connected}/${r.total_origins} (${fmtPct(r.connected_pct)})` : "—"}
+                </td>
+                <td>{diff ? fmtSigned(diff.connected_pp, " pp") : "—"}</td>
+                <td className="muted">{compare?.weight_profile_label ?? "equal locations"}</td>
+              </tr>
+              <tr>
+                <td>Isolated zones (complete / critical / medical)</td>
+                <td>{isoStr(b)}</td>
+                <td>{isoStr(d)}</td>
+                <td>{isoStr(r)}</td>
+                <td>{isoDeltaStr}</td>
+                <td className="muted">Overlaps — never sum</td>
+              </tr>
+              <tr>
+                <td>Reachable pairs (missing)</td>
+                <td>
+                  {b ? `${b.reachable_pairs}/${b.total_pairs} (${b.missing_pairs} miss)` : "—"}
+                </td>
+                <td>
+                  {d ? `${d.reachable_pairs}/${d.total_pairs} (${d.missing_pairs} miss)` : "—"}
+                </td>
+                <td>
+                  {r ? `${r.reachable_pairs}/${r.total_pairs} (${r.missing_pairs} miss)` : "—"}
+                </td>
+                <td>{diff ? fmtSigned(diff.reachable_pairs, " pairs", 0) : "—"}</td>
+                <td className="muted">Location × service type</td>
+              </tr>
+              <tr>
+                <td>Mean travel time / matched mean</td>
+                <td>
+                  {b
+                    ? `${b.mean_minutes === null ? "No reachable pairs" : fmtMin(b.mean_minutes)} (n=${b.reachable_pairs})`
+                    : "—"}
+                  {matched && matched.baseline !== null
+                    ? ` / matched ${fmtMin(matched.baseline)}`
+                    : ""}
+                </td>
+                <td>
+                  {d
+                    ? `${d.mean_minutes === null ? "No reachable pairs" : fmtMin(d.mean_minutes)} (n=${d.reachable_pairs})`
+                    : "—"}
+                  {matched && matched.disrupted !== null
+                    ? ` / matched ${fmtMin(matched.disrupted)}`
+                    : ""}
+                </td>
+                <td>
+                  {r
+                    ? `${r.mean_minutes === null ? "No reachable pairs" : fmtMin(r.mean_minutes)} (n=${r.reachable_pairs})`
+                    : "—"}
+                  {matched && matched.recovered !== null
+                    ? ` / matched ${fmtMin(matched.recovered)}`
+                    : ""}
+                </td>
+                <td>
+                  {diff?.mean_minutes != null
+                    ? `${fmtSigned(diff.mean_minutes, " min")} (unmatched)`
+                    : "—"}
+                </td>
+                <td className="muted">
+                  Matched n={matched?.common_count ?? 0} (same pairs in B/D/R)
+                </td>
+              </tr>
+              <tr>
+                <td>Connectivity (ordered)</td>
+                <td>
+                  {b
+                    ? `${b.connections}/${b.possible_connections} (${fmtPct(b.connectivity_pct)})`
+                    : "—"}
+                </td>
+                <td>
+                  {d
+                    ? `${d.connections}/${d.possible_connections} (${fmtPct(d.connectivity_pct)})`
+                    : "—"}
+                </td>
+                <td>
+                  {r
+                    ? `${r.connections}/${r.possible_connections} (${fmtPct(r.connectivity_pct)})`
+                    : "—"}
+                </td>
+                <td>
+                  {diff?.connectivity_pp != null ? fmtSigned(diff.connectivity_pp, " pp") : "—"}
+                </td>
+                <td className="muted">Percentage points</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-      )}
 
-      {drawerOpen && (
+        {mumbai && (
+          <div
+            style={{
+              marginTop: 4,
+              fontSize: 12,
+              color: "var(--text-muted)",
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "4px 12px",
+            }}
+          >
+            <span>
+              <strong>Scope caveats:</strong> Sewree isolation reflects one synthetic{" "}
+              <code>3.26 m</code> connector anchor (not neighbourhood-wide).
+            </span>
+            <span>
+              Tilak Bridge action changes <strong>walking links only</strong> (parallel footbridge
+              stays open; BEST road alignment unverified).
+            </span>
+          </div>
+        )}
+
         <div className="drawer-panel" role="region" aria-label="Detailed analysis drawer">
-          <div className="drawer-tabs" role="tablist" aria-label="Detail drawer sections">
+          <div className="drawer-tabs" role="group" aria-label="Detail drawer sections">
             <button
               type="button"
-              role="tab"
-              aria-selected={drawerTab === "affected"}
+              aria-pressed={drawerTab === "affected"}
               className={`btn ${drawerTab === "affected" ? "btn-primary" : ""}`}
               onClick={() => setDrawerTab("affected")}
             >
-              Affected list &amp; sites (synced ↔ map)
+              Locations and facilities
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={drawerTab === "criticality"}
+              aria-pressed={drawerTab === "criticality"}
               className={`btn ${drawerTab === "criticality" ? "btn-primary" : ""}`}
               onClick={() => setDrawerTab("criticality")}
             >
-              Baseline criticality ({study.criticality.length})
+              Infrastructure criticality ({study.criticality.length})
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={drawerTab === "gaps"}
+              aria-pressed={drawerTab === "gaps"}
               className={`btn ${drawerTab === "gaps" ? "btn-primary" : ""}`}
               onClick={() => setDrawerTab("gaps")}
             >
@@ -230,9 +316,8 @@ export function ComparisonStrip({
 
           {drawerTab === "affected" && (
             <div>
-              <p className="muted" style={{ margin: "0 0 6px", fontSize: 11.5 }}>
-                Click any origin or facility below to pin it in the Travel Inspector and highlight it
-                on the map (keyboard-accessible).
+              <p className="muted" style={{ margin: "0 0 6px", fontSize: 13 }}>
+                Select a starting point or facility to pin it in Trip Explorer.
               </p>
               <strong style={{ fontSize: 12 }}>Origins ({study.origins.length})</strong>
               <div className="list-grid" style={{ margin: "4px 0 8px" }}>
@@ -245,15 +330,17 @@ export function ComparisonStrip({
                       type="button"
                       className="entity-chip"
                       aria-pressed={selectedOriginId === o.id}
-                      onClick={() => onSelectOrigin(o.id)}
+                      onClick={() => {
+                        onSelectOrigin(o.id);
+                        panel.current?.close();
+                      }}
                     >
                       <span>
                         <strong>{o.label}</strong>
-                        <span className="muted" style={{ display: "block", fontSize: 10.5 }}>
+                        <span className="muted" style={{ display: "block", fontSize: 12 }}>
                           {isIso ? "◆ Isolated" : "● Connected"}
                         </span>
                       </span>
-                      <span className="muted">{o.id}</span>
                     </button>
                   );
                 })}
@@ -272,21 +359,25 @@ export function ComparisonStrip({
                       type="button"
                       className="entity-chip"
                       aria-pressed={selectedFacilityId === f.id}
-                      onClick={() => onSelectFacility(f.id)}
+                      onClick={() => {
+                        onSelectFacility(f.id);
+                        panel.current?.close();
+                      }}
                     >
                       <span>
                         <strong>{f.name}</strong>
-                        <span className="muted" style={{ display: "block", fontSize: 10.5 }}>
+                        <span className="muted" style={{ display: "block", fontSize: 12 }}>
                           {f.category}
                           {proxyStudy ? " · routing proxy" : ""} ·{" "}
                           {!f.available
                             ? "⊘ Site closed"
                             : isGlobal
                               ? "⊘ Unreachable from all"
-                              : "■ Active"}
+                              : lost?.[selectedOriginId]?.includes(f.id)
+                                ? "No path from your starting point"
+                                : "Available"}
                         </span>
                       </span>
-                      <span className="muted">{f.id}</span>
                     </button>
                   );
                 })}
@@ -346,7 +437,7 @@ export function ComparisonStrip({
                     </a>
                   </>
                 ) : (
-                  study.manifest.attribution ?? "—"
+                  (study.manifest.attribution ?? "—")
                 )}
               </p>
               <p style={{ margin: "0 0 4px" }}>
@@ -376,7 +467,7 @@ export function ComparisonStrip({
             </div>
           )}
         </div>
-      )}
+      </dialog>
     </footer>
   );
 }
