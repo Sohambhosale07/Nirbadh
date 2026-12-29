@@ -1,0 +1,698 @@
+"""In-memory Contract A loader and Contract B (nirbadh/) adapter for Contract C.
+
+Zero duplicate scoring logic lives here: every route, impact snapshot,
+difference, criticality order, and Standard V1.0 comparison comes directly from
+nirbadh/routing.py, nirbadh/impact.py, and nirbadh/recovery.py.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import time
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from nirbadh.impact import Snapshot, difference, snapshot
+from nirbadh.recovery import Action, Comparison, compare, criticality
+from nirbadh.routing import Study, Trip, evaluate
+from scripts.validate_study import ContractAError, validate_contract_a
+
+from .schemas import APIError
+
+EMPTY_SET_ID = "none"
+WIRE_WEIGHT_PROFILE = "equal_locations"
+DISPLAY_WEIGHT_LABEL = "equal locations"
+
+
+def canonical_sha256(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def format_set_id(plan: tuple[str, ...]) -> str:
+    return EMPTY_SET_ID if not plan else "+".join(plan)
+
+
+def serialize_snapshot(snap: Snapshot) -> dict[str, Any]:
+    nearest = [
+        {
+            "origin_id": origin_id,
+            "category": category,
+            "facility_id": facility_id,
+            "minutes": snap.minutes[(origin_id, category)],
+        }
+        for (origin_id, category), facility_id in sorted(snap.nearest.items())
+    ]
+    blocked_edges = [
+        {"edge_id": edge_id, "reasons": list(reasons)}
+        for edge_id, reasons in sorted(snap.state.blocked.items())
+    ]
+    return {
+        "connected": snap.connected,
+        "total_origins": snap.total_origins,
+        "connected_pct": snap.connected_pct,
+        "total_pairs": snap.total_pairs,
+        "reachable_pairs": len(snap.minutes),
+        "missing_pairs": snap.missing_pairs,
+        "mean_minutes": snap.mean_minutes,
+        "connections": snap.connections,
+        "possible_connections": snap.possible_connections,
+        "connectivity_pct": snap.connectivity_pct,
+        "by_category": dict(snap.by_category),
+        "isolated_zones": {k: list(v) for k, v in snap.isolated_zones.items()},
+        "partial_zones": {k: list(v) for k, v in snap.partial_zones.items()},
+        "isolation": {o: dict(flags) for o, flags in sorted(snap.isolation.items())},
+        "global_gaps": list(snap.global_gaps),
+        "nearest": nearest,
+        "blocked_edges": blocked_edges,
+    }
+
+
+def serialize_difference(diff: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "lost_sites": {o: list(sites) for o, sites in sorted(diff["lost_sites"].items())},
+        "lost_pairs": [
+            {"origin_id": o, "category": c}
+            for o, c in diff["lost_pairs"]
+        ],
+        "delays": [
+            {"origin_id": o, "category": c, "delay_minutes": delta}
+            for (o, c), delta in sorted(diff["delays"].items())
+        ],
+        "restored": [
+            {"origin_id": o, "category": c, "minutes": mins}
+            for (o, c), mins in sorted(diff["restored"].items())
+        ],
+        "affected_origins": list(diff["affected_origins"]),
+        "affected_zones": list(diff["affected_zones"]),
+        "newly_isolated": {k: list(v) for k, v in diff["newly_isolated"].items()},
+        "isolated_zone_change": dict(diff["isolated_zone_change"]),
+        "connected": diff["connected"],
+        "connected_pp": diff["connected_pp"],
+        "reachable_pairs": diff["reachable_pairs"],
+        "missing_pairs": diff["missing_pairs"],
+        "mean_minutes": diff["mean_minutes"],
+        "connections": diff["connections"],
+        "connectivity_pp": diff["connectivity_pp"],
+    }
+
+
+def serialize_trip(trip: Trip, raw_edges: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    if trip.status != "reachable":
+        return {
+            "status": trip.status,
+            "minutes": None,
+            "null_reason": trip.status,
+            "walk_minutes": None,
+            "wait_minutes": None,
+            "ride_minutes": None,
+            "boardings": 0,
+            "edges": [],
+            "legs": [],
+        }
+
+    edges_out: list[dict[str, Any]] = []
+    legs_out: list[dict[str, Any]] = []
+    walk_minutes = 0.0
+    wait_minutes = 0.0
+    ride_minutes = 0.0
+    boardings = 0
+    active_ride_key: tuple[str, str | None, str | None] | None = None
+
+    for edge in trip.edges:
+        raw = raw_edges[edge.id]
+        service_name = raw.get("service_name")
+        direction = raw.get("direction")
+        edges_out.append(
+            {
+                "edge_id": edge.id,
+                "asset": edge.asset,
+                "kind": edge.kind,
+                "service_name": service_name,
+                "minutes": edge.minutes,
+                "feature_id": raw["feature_id"],
+            }
+        )
+
+        if edge.kind in ("walk", "alight"):
+            walk_minutes += edge.minutes
+            active_ride_key = None
+            if legs_out and legs_out[-1]["kind"] == "walk":
+                legs_out[-1]["minutes"] += edge.minutes
+                legs_out[-1]["edge_ids"].append(edge.id)
+            else:
+                legs_out.append(
+                    {
+                        "kind": "walk",
+                        "service_name": None,
+                        "minutes": edge.minutes,
+                        "edge_ids": [edge.id],
+                    }
+                )
+        elif edge.kind == "board":
+            wait_minutes += edge.minutes
+            boardings += 1
+            active_ride_key = None
+            legs_out.append(
+                {
+                    "kind": "wait",
+                    "service_name": service_name,
+                    "minutes": edge.minutes,
+                    "edge_ids": [edge.id],
+                }
+            )
+        elif edge.kind == "ride":
+            ride_minutes += edge.minutes
+            ride_key = (edge.asset, service_name, direction)
+            if legs_out and legs_out[-1]["kind"] == "ride" and active_ride_key == ride_key:
+                legs_out[-1]["minutes"] += edge.minutes
+                legs_out[-1]["edge_ids"].append(edge.id)
+            else:
+                legs_out.append(
+                    {
+                        "kind": "ride",
+                        "service_name": service_name,
+                        "minutes": edge.minutes,
+                        "edge_ids": [edge.id],
+                    }
+                )
+                active_ride_key = ride_key
+
+    # Verify aggregated durations match trip.minutes from nirbadh/routing.py
+    total_legs = math.fsum(leg["minutes"] for leg in legs_out)
+    total_parts = math.fsum((walk_minutes, wait_minutes, ride_minutes))
+    if trip.minutes is None or not math.isclose(total_legs, trip.minutes, abs_tol=1e-7) or not math.isclose(
+        total_parts, trip.minutes, abs_tol=1e-7
+    ):
+        raise ValueError(f"Trip duration aggregation mismatch: {total_legs} / {total_parts} != {trip.minutes}")
+
+    return {
+        "status": trip.status,
+        "minutes": trip.minutes,
+        "null_reason": None,
+        "walk_minutes": walk_minutes,
+        "wait_minutes": wait_minutes,
+        "ride_minutes": ride_minutes,
+        "boardings": boardings,
+        "edges": edges_out,
+        "legs": legs_out,
+    }
+
+
+def _filter_case_actions(
+    actions: tuple[Action, ...],
+    active: frozenset[str],
+) -> tuple[Action, ...]:
+    """Keep actions whose entire clears list is active, validating requires/conflicts."""
+    candidate_map = {a.id: a for a in actions if set(a.clears) <= active}
+    # Drop actions whose prerequisites are outside this case's active actions.
+    changed = True
+    while changed:
+        changed = False
+        for aid in list(candidate_map):
+            if not set(candidate_map[aid].requires).issubset(candidate_map.keys()):
+                del candidate_map[aid]
+                changed = True
+
+    cleaned: list[Action] = []
+    for a in actions:
+        if a.id not in candidate_map:
+            continue
+        # Only retain conflict links pointing to other active-case candidate actions.
+        valid_conflicts = tuple(c for c in a.conflicts if c in candidate_map)
+        cleaned.append(replace(a, conflicts=valid_conflicts))
+    return tuple(cleaned)
+
+
+@dataclass
+class _CachedRun:
+    run_id: str
+    study_id: str
+    revision: str
+    comparison: Comparison
+    set_to_plan: dict[str, tuple[str, ...]]
+    compare_payload: dict[str, Any]
+
+
+@dataclass
+class LoadedStudy:
+    raw: dict[str, Any]
+    study: Study
+    study_id: str
+    revision: str
+    study_sha256: str
+    cases: dict[str, tuple[str, ...]]
+    actions: tuple[Action, ...]
+    raw_edges: dict[str, dict[str, Any]]
+    raw_origins: dict[str, dict[str, Any]]
+    raw_facilities: dict[str, dict[str, Any]]
+    study_payload: dict[str, Any]
+
+
+class StudyService:
+    """Single-study in-memory analyst service wrapping nirbadh/."""
+
+    def __init__(self, study_path: Path | None = None, raw_study: dict[str, Any] | None = None) -> None:
+        self.study_path = study_path
+        self.loaded: LoadedStudy | None = None
+        self.load_error: str | None = None
+        self._runs: dict[str, _CachedRun] = {}
+        self._route_cache: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+        self._load(study_path=study_path, raw_study=raw_study)
+
+    def _load(self, study_path: Path | None, raw_study: dict[str, Any] | None) -> None:
+        try:
+            if raw_study is not None:
+                data = raw_study
+            elif study_path is not None:
+                if not study_path.is_file():
+                    self.load_error = f"Study bundle not found on disk: {study_path.name}"
+                    return
+                data = json.loads(study_path.read_text(encoding="utf-8"))
+            else:
+                self.load_error = "No study bundle configured"
+                return
+
+            study, cases, actions = validate_contract_a(data)
+            study_sha = canonical_sha256(data)
+            manifest = data["manifest"]
+            study_id = str(manifest["study_id"])
+            revision = str(manifest["revision"])
+            raw_edges = {e["id"]: e for e in data["edges"]}
+            raw_origins = {o["id"]: o for o in data["origins"]}
+            raw_facilities = {f["id"]: f for f in data["facilities"]}
+
+            proof_trips = self._validate_proof_trips(
+                data.get("proof_trips", []), raw_origins, raw_facilities, cases
+            )
+            asset_labels = self._build_asset_labels(data)
+            crit_targets = tuple(data.get("criticality_targets", []))
+            crit_rows = [
+                {
+                    "target": rem.target,
+                    "label": asset_labels.get(rem.target, rem.target),
+                    "new_isolated_zones": rem.harm[0],
+                    "lost_pairs": rem.harm[1],
+                    "lost_connections": rem.harm[2],
+                    "extra_minutes": rem.harm[3],
+                    "affected_origins": list(rem.affected_origins),
+                }
+                for rem in (criticality(study, crit_targets) if crit_targets else [])
+            ]
+            failures_out = [
+                {
+                    "id": f["id"],
+                    "label": f.get("label", f["id"]),
+                    "target": f["target"],
+                    "cause": f.get("cause", "synthetic"),
+                    "persistent": bool(f.get("persistent", False)),
+                }
+                for f in data["failures"]
+            ]
+            edge_feature_map = {e["id"]: e["feature_id"] for e in data["edges"]}
+
+            study_payload = {
+                "study_id": study_id,
+                "revision": revision,
+                "study_sha256": study_sha,
+                "manifest": manifest,
+                "origins": [
+                    {
+                        "id": o["id"],
+                        "zone": o["zone"],
+                        "label": o.get("label", o["id"]),
+                        "coords": o["coords"],
+                    }
+                    for o in data["origins"]
+                ],
+                "facilities": [
+                    {
+                        "id": f["id"],
+                        "name": f.get("name", f["id"]),
+                        "category": f["category"],
+                        "available": f.get("available", True),
+                        "coords": f["coords"],
+                    }
+                    for f in data["facilities"]
+                ],
+                "cases": data["cases"],
+                "actions": [
+                    {
+                        "id": a["id"],
+                        "label": a.get("label", a["id"]),
+                        "effort": a["effort"],
+                        "clears": list(a["clears"]),
+                        "requires": list(a.get("requires", [])),
+                        "conflicts": list(a.get("conflicts", [])),
+                    }
+                    for a in data["actions"]
+                ],
+                "failures": failures_out,
+                "criticality": crit_rows,
+                "proof_trips": proof_trips,
+                "edge_feature_map": edge_feature_map,
+                "features": data["features"],
+                "gaps": sorted(study.gaps),
+                "absent": list(study.absent),
+            }
+
+            self.loaded = LoadedStudy(
+                raw=data,
+                study=study,
+                study_id=study_id,
+                revision=revision,
+                study_sha256=study_sha,
+                cases=cases,
+                actions=actions,
+                raw_edges=raw_edges,
+                raw_origins=raw_origins,
+                raw_facilities=raw_facilities,
+                study_payload=study_payload,
+            )
+            self.load_error = None
+        except (OSError, json.JSONDecodeError, ContractAError, ValueError, KeyError, TypeError) as exc:
+            self.loaded = None
+            self.load_error = f"Study bundle unavailable or failed validation: {exc}"
+
+    @staticmethod
+    def _validate_proof_trips(
+        raw_trips: Any,
+        raw_origins: dict[str, Any],
+        raw_facilities: dict[str, Any],
+        cases: dict[str, tuple[str, ...]],
+    ) -> list[dict[str, str]]:
+        if not isinstance(raw_trips, list):
+            raise ContractAError("proof_trips must be a list when provided")
+        out: list[dict[str, str]] = []
+        for idx, item in enumerate(raw_trips):
+            if not isinstance(item, dict):
+                raise ContractAError(f"proof_trips[{idx}] must be an object")
+            oid = item.get("origin_id")
+            fid = item.get("facility_id")
+            cid = item.get("case_id")
+            label = item.get("label")
+            if oid not in raw_origins:
+                raise ContractAError(f"proof_trips[{idx}]: unknown origin_id {oid!r}")
+            if fid not in raw_facilities:
+                raise ContractAError(f"proof_trips[{idx}]: unknown facility_id {fid!r}")
+            if cid not in cases:
+                raise ContractAError(f"proof_trips[{idx}]: unknown case_id {cid!r}")
+            if not isinstance(label, str) or not label:
+                raise ContractAError(f"proof_trips[{idx}]: missing label")
+            out.append({"origin_id": oid, "facility_id": fid, "case_id": cid, "label": label})
+        return out
+
+    @staticmethod
+    def _build_asset_labels(data: dict[str, Any]) -> dict[str, str]:
+        labels: dict[str, str] = {}
+        for edge in data.get("edges", []):
+            asset = edge["asset"]
+            if asset not in labels and edge.get("service_name"):
+                labels[asset] = str(edge["service_name"])
+        for fail in data.get("failures", []):
+            target = fail["target"]
+            if target not in labels and fail.get("label"):
+                labels[target] = str(fail["label"])
+        explicit = data.get("asset_labels")
+        if isinstance(explicit, dict):
+            for k, v in explicit.items():
+                if isinstance(k, str) and isinstance(v, str) and v:
+                    labels[k] = v
+        return labels
+
+    def require_loaded(self, request_id: str | None = None) -> LoadedStudy:
+        if self.loaded is None:
+            raise APIError(
+                503,
+                self.load_error or "Study bundle unavailable",
+                field=None,
+                request_id=request_id,
+            )
+        return self.loaded
+
+    def get_study(self, request_id: str | None = None) -> dict[str, Any]:
+        loaded = self.require_loaded(request_id=request_id)
+        return loaded.study_payload
+
+    def _compute_run_id(self, loaded: LoadedStudy, params: dict[str, Any]) -> str:
+        digest_input = {
+            "study_id": loaded.study_id,
+            "revision": loaded.revision,
+            "study_sha256": loaded.study_sha256,
+            "case_id": params["case_id"],
+            "level": params["level"],
+            "slots": params["slots"],
+            "policy_version": params["policy_version"],
+            "mode": params["mode"],
+            "weight_profile": params["weight_profile"],
+            "clock_ref": params["clock_ref"],
+        }
+        return f"run-{canonical_sha256(digest_input)[:16]}"
+
+    def compare(self, req: dict[str, Any]) -> dict[str, Any]:
+        request_id = req["request_id"]
+        loaded = self.require_loaded(request_id=request_id)
+
+        if req["study_id"] != loaded.study_id:
+            raise APIError(404, f"Unknown study_id: {req['study_id']!r}", field="study_id", request_id=request_id)
+        if req["revision"] != loaded.revision:
+            raise APIError(
+                409,
+                f"Stale revision {req['revision']!r}; loaded revision is {loaded.revision!r}",
+                field="revision",
+                request_id=request_id,
+            )
+        if req["case_id"] not in loaded.cases:
+            raise APIError(404, f"Unknown case_id: {req['case_id']!r}", field="case_id", request_id=request_id)
+
+        run_id = self._compute_run_id(loaded, req)
+        cached = self._runs.get(run_id)
+        if cached is not None:
+            return {
+                **cached.compare_payload,
+                "request_id": request_id,
+                "execution_mode": "cached",
+            }
+
+        active = frozenset(loaded.cases[req["case_id"]])
+        applicable = _filter_case_actions(loaded.actions, active)
+
+        t0 = time.perf_counter()
+        comp = compare(loaded.study, active, applicable, req["slots"])
+        compute_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+
+        baseline_json = serialize_snapshot(comp.baseline)
+        disrupted_json = serialize_snapshot(comp.disrupted)
+        impact_bd = serialize_difference(difference(comp.baseline, comp.disrupted))
+
+        rows_out: list[dict[str, Any]] = []
+        set_to_plan: dict[str, tuple[str, ...]] = {}
+
+        if comp.blocked_reason is None:
+            for plan, row in comp.rows.items():
+                sid = format_set_id(plan)
+                set_to_plan[sid] = plan
+                eff = comp.effects(plan)
+                steps_out = [
+                    {
+                        "action_id": step["action"],
+                        "benefit": step["benefit"],
+                        "cleared": list(step["cleared"]),
+                        "change": serialize_difference(step["change"]),
+                    }
+                    for step in eff["steps"]
+                ]
+                joint_raw = eff["joint_restorations"]
+                joint_out = (
+                    None
+                    if joint_raw is None
+                    else [{"origin_id": o, "category": c} for o, c in joint_raw]
+                )
+                common, (mean_b, mean_d, mean_r) = eff["matched"]
+                retention_null_reason = (
+                    "no critical gain possible" if comp.maximum_cas == 0 else None
+                )
+                rows_out.append(
+                    {
+                        "set_id": sid,
+                        "action_ids": list(plan),
+                        "spend": row.spend,
+                        "cas": row.score.cas,
+                        "esc": row.score.esc,
+                        "ls": row.score.ls,
+                        "rb": row.score.rb,
+                        "status": row.status,
+                        "retention": row.retention,
+                        "retention_null_reason": retention_null_reason,
+                        "uses": row.uses,
+                        "beneficiaries": list(row.score.beneficiaries),
+                        "steps": steps_out,
+                        "joint_restorations": joint_out,
+                        "recovered": serialize_snapshot(row.recovered),
+                        "change_from_disrupted": serialize_difference(eff["change"]),
+                        "residual_from_baseline": serialize_difference(eff["residual"]),
+                        "matched_means": {
+                            "common_count": len(common),
+                            "baseline": mean_b,
+                            "disrupted": mean_d,
+                            "recovered": mean_r,
+                        },
+                    }
+                )
+
+        excluded_out = [
+            {
+                "set_id": format_set_id(plan),
+                "action_ids": list(plan),
+                "reason": reason,
+            }
+            for plan, reason in comp.excluded.items()
+        ]
+        warnings = list(loaded.raw["manifest"].get("warnings", []))
+
+        payload = {
+            "run_id": run_id,
+            "request_id": request_id,
+            "study_id": loaded.study_id,
+            "revision": loaded.revision,
+            "case_id": req["case_id"],
+            "level": req["level"],
+            "slots": req["slots"],
+            "policy_version": req["policy_version"],
+            "mode": req["mode"],
+            "execution_mode": "live",
+            "weight_profile": WIRE_WEIGHT_PROFILE,
+            "weight_profile_label": comp.weight_profile,
+            "compute_ms": compute_ms,
+            "evaluations": comp.evaluations,
+            "warnings": warnings,
+            "blocked_reason": comp.blocked_reason,
+            "decision_reason": comp.decision_reason,
+            "maximum_cas": comp.maximum_cas,
+            "roles": {
+                "raw": [list(p) for p in comp.raw],
+                "recommended": [list(p) for p in comp.recommended],
+                "review": [list(p) for p in comp.review],
+                "usage_first": [list(p) for p in comp.usage_first],
+            },
+            "unaddressed": dict(comp.unaddressed),
+            "excluded": excluded_out,
+            "baseline": baseline_json,
+            "disrupted": disrupted_json,
+            "impact_from_baseline": impact_bd,
+            "rows": rows_out,
+        }
+
+        self._runs[run_id] = _CachedRun(
+            run_id=run_id,
+            study_id=loaded.study_id,
+            revision=loaded.revision,
+            comparison=comp,
+            set_to_plan=set_to_plan,
+            compare_payload=payload,
+        )
+        return payload
+
+    def route(self, req: dict[str, Any]) -> dict[str, Any]:
+        request_id = req["request_id"]
+        loaded = self.require_loaded(request_id=request_id)
+
+        if req["study_id"] != loaded.study_id:
+            raise APIError(404, f"Unknown study_id: {req['study_id']!r}", field="study_id", request_id=request_id)
+        if req["revision"] != loaded.revision:
+            raise APIError(
+                409,
+                f"Stale revision {req['revision']!r}; loaded revision is {loaded.revision!r}",
+                field="revision",
+                request_id=request_id,
+            )
+
+        run_id = req["run_id"]
+        cached_run = self._runs.get(run_id)
+        if cached_run is None:
+            raise APIError(
+                404,
+                f"Unknown run_id {run_id!r}; run POST /compare first",
+                field="run_id",
+                request_id=request_id,
+            )
+        if cached_run.study_id != loaded.study_id or cached_run.revision != loaded.revision:
+            raise APIError(
+                409,
+                f"run_id {run_id!r} belongs to a different study or revision",
+                field="run_id",
+                request_id=request_id,
+            )
+
+        set_id = req["set_id"]
+        comp = cached_run.comparison
+        is_blocked = comp.blocked_reason is not None
+
+        if is_blocked:
+            if set_id != EMPTY_SET_ID:
+                raise APIError(
+                    404,
+                    f"Unknown set_id {set_id!r} for blocked comparison; use {EMPTY_SET_ID!r}",
+                    field="set_id",
+                    request_id=request_id,
+                )
+            recovered_snap: Snapshot | None = None
+        else:
+            if set_id not in cached_run.set_to_plan:
+                raise APIError(404, f"Unknown set_id: {set_id!r}", field="set_id", request_id=request_id)
+            recovered_snap = comp.rows[cached_run.set_to_plan[set_id]].recovered
+
+        origin_id = req["origin_id"]
+        facility_id = req["facility_id"]
+        if origin_id not in loaded.raw_origins:
+            raise APIError(404, f"Unknown origin_id: {origin_id!r}", field="origin_id", request_id=request_id)
+        if facility_id not in loaded.raw_facilities:
+            raise APIError(404, f"Unknown facility_id: {facility_id!r}", field="facility_id", request_id=request_id)
+
+        cache_key = (run_id, set_id, origin_id, facility_id)
+        cached_route = self._route_cache.get(cache_key)
+        if cached_route is not None:
+            return {
+                **cached_route,
+                "request_id": request_id,
+                "execution_mode": "cached",
+            }
+
+        b_trip = comp.baseline.state.route(origin_id, facility_id)
+        d_trip = comp.disrupted.state.route(origin_id, facility_id)
+        r_trip_json = (
+            None
+            if recovered_snap is None
+            else serialize_trip(recovered_snap.state.route(origin_id, facility_id), loaded.raw_edges)
+        )
+
+        alt_facility = None
+        if d_trip.status in ("no path", "site closed"):
+            category = loaded.raw_facilities[facility_id]["category"]
+            nearest_alt = comp.disrupted.nearest.get((origin_id, category))
+            if nearest_alt is not None and nearest_alt != facility_id:
+                alt_facility = {
+                    "facility_id": nearest_alt,
+                    "name": loaded.raw_facilities[nearest_alt].get("name", nearest_alt),
+                    "minutes_in_disrupted": comp.disrupted.minutes[(origin_id, category)],
+                }
+
+        response = {
+            "run_id": run_id,
+            "request_id": request_id,
+            "study_id": loaded.study_id,
+            "revision": loaded.revision,
+            "set_id": set_id,
+            "origin_id": origin_id,
+            "facility_id": facility_id,
+            "execution_mode": "live",
+            "baseline": serialize_trip(b_trip, loaded.raw_edges),
+            "disrupted": serialize_trip(d_trip, loaded.raw_edges),
+            "recovered": r_trip_json,
+            "alternative_reachable_facility": alt_facility,
+        }
+        self._route_cache[cache_key] = response
+        return response

@@ -1,6 +1,6 @@
 # Soham | Local Service, Integration & Reproducibility
 
-**Role:** Accountable for Contract C (`backend/` FastAPI), run/request identity, end-to-end integration, memoization, timing/offline benchmarks (`V8`), clean-copy `README.md` and non-owner link verification.
+**Role:** Accountable for Contract C (`backend/` FastAPI), single-server launch (`http://127.0.0.1:8000`), run/request identity, end-to-end integration, memoization, timing/offline benchmarks (`V8`), clean-clone `README.md`, and signed-out link/privacy verification.
 
 > **Exclusive Ownership Lock:** Other members must **not** implement Soham's tasks or edit Soham's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
 > - **Assigned Task IDs (6):** `P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`, `P4-T3`, `P5-T4`
@@ -13,45 +13,38 @@
 
 ---
 
-## Parallel Readiness Summary
+## Parallel Readiness Summary (`44142e6`)
 
-- **Can Start RIGHT NOW (Independent):**
-  - `P0-T3` — Finalize Contract C JSON schemas in [ARCHITECTURE.md](ARCHITECTURE.md) and scaffold `backend/` (FastAPI + Pydantic).
-  - Because Srushti's `nirbadh/` + `tests/hand_case.py` are **already merged on `origin/main` (`c0a7658`)**, Soham can immediately prototype the FastAPI wrapper against `tests/hand_case.py` while Sachin prepares `P1-T1`'s JSON fixture!
+- **Unblocked RIGHT NOW:**
+  - `P0-T3` — Obtain Om's and Srushti's confirmation on the **12 proposed Contract C resolutions** in [ARCHITECTURE.md](ARCHITECTURE.md) §5 (including `set_id: "none"`, action filtering per case, `equal_locations` wire mapping, `impact_from_baseline`, `legs`, `proof_trips`, `failures`, and nullable `recovered` when ranking is blocked) and scaffold `backend/`.
+  - `P1-T3` — Upstream `P1-T1` (`data/fixtures/hand/study.json`) and `P1-T2` (`nirbadh/`) are **Done** on `main` (`44142e6`). Immediately implement the hand-fixture FastAPI adapter, save live responses in `backend/examples/`, start `README.md`, and verify restart + `422`/`404`/`409`/`503`.
+  - `P2-T3` — Upstream `P2-T1` is **Done** (`44142e6`); ready immediately after `P1-T3`.
 - **Blocked Until Upstream Task Completes:**
-  - `P1-T3` (acceptance) waits on `P0-T3`, `P1-T1` (hand JSON), `P1-T2` *(already Done)*
-  - `P2-T3` waits on `P1-T3`, `P2-T1` (Mumbai bundle)
-  - `P3-T4` waits on `P2-T3`, `P3-T3` (can prototype relay against `P3-T1` hand case early)
-  - `P4-T3` waits on `P3-T5` (integrated UI for end-to-end `V6` & `V8` timings)
-  - `P5-T4` waits on `P5-T3` (final video link & frozen repo revision ready)
+  - `P3-T4` waits on **both** `P2-T3` and `P3-T3` (Srushti's verified Mumbai recovery run) before closing.
+  - `P4-T3` waits on `P3-T5` (integrated UI for demo-laptop `V6` & `V8` timings and final `README.md`).
+  - `P5-T4` waits on `P5-T3` (final video URL & frozen revision), though repo access/privacy review (Decision **D4**) should start early once the candidate freezes.
 
 ---
 
 ## Phase-Wise Assigned Tasks
 
-| Phase | Task ID | Deliverable | Mode | Depends On | Blocks | Status | Acceptance Check |
-|---|---|---|---|---|---|---|---|
-| Phase 0 · Kickoff | `P0-T3` | Freeze Contract C API spec (`GET /study`, `POST /compare`, `POST /route`), error codes, `run_id`/`request_id` isolation & `backend/` scaffold. | Independent | — | `P1-T3` | Pending | Exact JSON schemas published in `ARCHITECTURE.md`; Om & Srushti confirm field names. |
-| Phase 1 · Hand Case | `P1-T3` | Build local FastAPI service (`backend/`) wrapping `nirbadh/` for `GET /study`, `POST /compare` (B/D + 0/1 slot) and `POST /route` on the hand fixture *(can prototype early on `tests/hand_case.py`)*. | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | Pending | Returns real `A → M` (`7 → 13`), `C → H` (`11 → null`), `404`/`409`/`422` errors and first timing log. |
-| Phase 2 · Mumbai | `P2-T3` | Load versioned Mumbai study in `backend/`, enforce target/revision validation, expose provenance/warnings/gaps & structured errors. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | Pending | UI joins exact Mumbai IDs; missing `hospital`/`market` blocks ranking cleanly; stale revision returns `409`. |
-| Phase 3 · Recovery | `P3-T4` | Relay full Contract C comparison rows, roles, `steps`, `joint_restorations`, `unaddressed`, `excluded`, set-scoped `/route` & memoization *(can prototype early on `P3-T1` hand case)*. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | Pending | `0 → 1 → 2 → 0` swaps never leak stale routes; `execution_mode` exposed; zero duplicate scoring in `backend/`. |
-| Phase 4 · Verify | `P4-T3` | Complete `V6` & `V8`: stale/invalid/replay checks, cold start (`≤10 s`), Apply (`p95 ≤3 s`), route (`p95 ≤1 s`), offline start & draft setup `README.md`. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | Pending | 20-sample timings (median/p95/max + laptop specs) logged; `README.md` needs no ignored local files. |
-| Phase 5 · Package | `P5-T4` | Verify every external link (GitHub source, `README.md`, video URL, data instructions, optional live URL) in a non-owner session & finalize offline restart note. | Dependent | `P5-T3` | `P5-T5` | Pending | Non-owner session opens repo & plays full video cleanly; broken links fixed or omitted. |
+| Phase | Task ID | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status |
+|---|---|---|---|---|---|---|
+| Phase 0 · Kickoff | `P0-T3` | Propose the 12 Contract C decisions in one review, scaffold `backend/`, and obtain Om's and Srushti's confirmation before marking frozen. | Independent | — | `P1-T3` | **Pending** |
+| Phase 1 · Hand Case | `P1-T3` | Serve the real hand fixture over HTTP (`GET /study`, `POST /compare`, `POST /route`). Save responses in `backend/examples/`, start `README.md`, and test restart plus all four error codes (`422`/`404`/`409`/`503`). | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | **Pending** |
+| Phase 2 · Mumbai | `P2-T3` | Load both hand and Mumbai studies through one adapter, gzip-compress `/study`, and compare all three cases (`STREET`/`TRANSIT`/`BOTH`) at `0/1` slot with direct `nirbadh/` results. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | **Pending** |
+| Phase 3 · Recovery | `P3-T4` | Complete comparison and route responses, cache isolation, and single-server launch (`python -m backend --study ...` serving API + built UI on `127.0.0.1:8000`). Switch budgets with trips between changes. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | **Pending** |
+| Phase 4 · Verify | `P4-T3` | Complete `V6` and `V8` on the demo laptop. Finalize `README.md` (supported Python/Node versions, lockfile, offline launch, troubleshooting, credits, limits) and separate engine, API, transfer, and screen timings. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | **Pending** |
+| Phase 5 · Package | `P5-T4` | Test the exact repo, setup, and video links signed out and on another person's phone; verify full playback and coordinate Decision **D4** privacy/access review with all contributors. | Dependent | `P5-T3` | `P5-T5` | **Pending** |
 
 ---
 
-## Interface & Integration Rules to Enforce
+## Contract C Adapter & Reproducibility Rules
 
-1. **Zero second scoring engine:** Relay `nirbadh/recovery.py` results directly. Serialize `(origin_id, category)` tuples into explicit `{ "origin_id", "category", ... }` JSON objects and keep `retention` as fraction `0.0–1.0` or `null` with `retention_null_reason`.
-2. **Strict scoping & stale protection:** Every `/route` pins `run_id`, `set_id`, `origin_id`, `facility_id` and echoes `request_id`. Never fall back to a global "last run". Return:
-   - `404` unknown ID / missing `run_id`
-   - `409` stale `revision` / mismatched `run_id`
-   - `422` invalid `slots` / mode / payload
-   - `503` unavailable or invalid study bundle
-3. **Never turn missing data into zero:** Preserve distinct statuses (`"reachable"`, `"no path"`, `"site closed"`, `"unknown"`), `null` minutes with `null_reason`, and unrounded values.
-4. **Honest caching & timing:** Key memoization on full normalized inputs (`study_id`, `revision`, `case_id`, `level`, `slots`, `policy_version`, `mode`, `weight_profile`, `clock_ref`, plus `set_id`/`origin_id`/`facility_id` for `/route`). Label `execution_mode` (`"live"` / `"cached"` / `"recorded_playback"`) and report `compute_ms` separately from browser render time.
-5. **Test `0 → 1 → 2 → 0` & Experiment 19:** Confirm `no action`, `R`, `R + U`, `no action` on the hand fixture, zero-max-CAS `null` retention, and Experiment 19 row 7 (`A` = `review`, `B` = `automatic`).
-6. **Keep backend lean:** Single local process, three routes, no database, login, uploader or cloud deployment required for Round 2.
-7. **If blocked:** Finish validation/error tests against `tests/hand_case.py` while Mumbai data is pending. If `p95` misses `V8` targets, profile first, reuse `Baseline` & static geometry, or fall back to single-slot / labelled verified playback.
-
-**Finish line:** A teammate starting from a fresh clone follows `README.md`, runs offline after setup, identifies the exact `study_id`/`revision`/`run_id`, reproduces the totals and sees clean errors on bad input.
+1. **Zero second scoring engine:** Relay `nirbadh/routing.py`, `impact.py`, and `recovery.py` verbatim. Never recompute scores, eligibility, or means in `backend/`.
+2. **Action filtering & wire mapping:** Before calling `compare()`, filter global actions with `tuple(a for a in actions if set(a.clears) <= set(active))` and verify any remaining `requires`/`conflicts` references explicitly. Map wire `"equal_locations"` to engine/display `"equal locations"`. Use `set_id: "none"` for empty `action_ids: []`.
+3. **Complete JSON serialization:** Convert all Python `(origin_id, category)` tuples (`nearest`, `lost_pairs`, `delays`, `restored`, `joint_restorations`) into explicit JSON object lists per [ARCHITECTURE.md](ARCHITECTURE.md) §5. Convert step `"action"` → `"action_id"`, expose `impact_from_baseline` (`B→D`), and aggregate `legs` (`walk`/`wait`/`ride`) joining raw `service_name` and `edge_feature_map`.
+4. **Zero max CAS & blocked coverage:** At `maximum_cas == 0`, return `retention: null`, `retention_null_reason: "no critical gain possible"`. On unknown `hospital`/`market` coverage, return HTTP 200 with `blocked_reason`, `maximum_cas: null`, empty `roles`, `rows: []` (never call `effects()`), and allow `/route` with `set_id: "none"` returning `recovered: null` *(confirm with Om & Srushti)*.
+5. **Deterministic `run_id`, error order & restart:** Digest `(study_id, revision, study_sha256, case_id, level, slots, policy_version, mode, weight_profile, clock_ref)` excluding `request_id` and timings; echo current `request_id` on cache hits. Enforce `{error, field, request_id}` with status order `503` (bad/missing bundle) → `422` (invalid input) → `404` (unknown study) → `409` (stale revision / cross-study run) → `404` (unknown case/run/set/origin/facility). Never default to "last run".
+6. **Single-server offline launch (`README.md`):** Target `python -m backend --study data/studies/mumbai/study.json` (plus `data/fixtures/hand/study.json` for hand regression) serving API + built `frontend/dist` at `http://127.0.0.1:8000` with zero internet required after install.
+7. **Privacy & release audit (Decision D4):** Before changing repository visibility, coordinate with Sachin, Srushti, and Om to review personal emails in Git commit metadata, historical files in `d987779`, and ODbL/MIT-0 redistribution terms; if existing history cannot be shared publicly, propose a clean authorized public snapshot referencing the tested revision.
