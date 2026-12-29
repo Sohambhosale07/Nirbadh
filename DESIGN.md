@@ -172,3 +172,36 @@ stateDiagram-v2
   - Row 2: why `45,000` loses to `40,000` (`37.5%` retained → **`Restricted`**).
   - Row 7: why a `40,000` tie recommends `B` while marking `A` for **`Review`** (`62.5%` retained).
 - **Video framing check:** Confirm no personal emails, tokens, local paths or browser account avatars appear anywhere during the 3–5 minute recording (`P5-T3`).
+
+---
+
+## 8. Decision D1 — Om's Confirmation of Contract C Rules (`backend/CONTRACT_C_REVIEW.md`)
+
+All **12 proposed Contract C rules** in `backend/CONTRACT_C_REVIEW.md` are **confirmed by Om** for `frontend/` binding (`frontend/src/types/contractC.ts` & `frontend/src/api/client.ts`):
+
+1. **`GET /study` shape & gzip:** Confirmed — `edge_feature_map`, `failures`, `features`, `criticality`, and `proof_trips` cover all map highlight, closure-reason, and inspector lookups.
+2. **`POST /compare` defaults & `weight_profile_label`:** Confirmed — UI sends `weight_profile: "equal_locations"` and displays `weight_profile_label` (`"equal locations"`) directly.
+3. **Plan identity (`set_id: "none"`) & ties:** Confirmed — `"none"` is used consistently for the empty plan across `/compare` and `/route`; `roles` tie lists (`string[][]`) are preserved in the Decision Panel.
+4. **First-load bootstrap:** Confirmed — on mount, `frontend/` calls `GET /study` then `POST /compare` for the default case with `slots: 0` while remaining on `Baseline` so initial `POST /route` calls carry a valid `run_id`.
+5. **`POST /compare` output & `excluded`:** Confirmed — Decision Panel and persistent `B/D/R` strip bind directly with zero browser-side recomputation.
+6. **`DifferenceJSON`, `SnapshotJSON`, `steps`, `joint_restorations`, `matched_means`:** Confirmed — bound 1-to-1 with no tuple keys.
+7. **Zero `max CAS` & blocked coverage (`RouteResponse.recovered: Trip | null`):** Confirmed — `maximum_cas === 0` renders `N/A`; `blocked_reason != null` or `recovered === null` disables/hides `Recovered` while keeping `Baseline` and `Disrupted` inspectable.
+8. **`POST /route` & `alternative_reachable_facility`:** Confirmed — pinned `(origin_id, facility_id)` is never replaced; alternative same-category site renders on its own secondary callout; `"unknown"` keeps it `null`.
+9. **Trip `legs[]` & `boardings: 0` on non-reachable trips:** Confirmed — `boardings` is displayed only when `status === "reachable"`.
+10. **Run identity & cache isolation:** Confirmed — every `/route` request is scoped to current `run_id`, stale `request_id` responses are discarded, and `execution_mode` (`live` / `cached` / `recorded_playback`) is displayed in the header.
+11. **Error envelope & `503 → 422 → 404 → 409 → 404` precedence:** Confirmed — `frontend/` retries `/compare` + `/route` once on `404` missing `run_id` (e.g., after backend restart) and renders `503` cleanly with `Retry` and no placeholder scores.
+12. **Execution mode (`live` / `cached` / `recorded_playback`):** Confirmed — `"live"` / `"cached"` are sufficient for MVP, with `"recorded_playback"` supported cleanly if returned.
+
+---
+
+## 9. `P4-T1` Rendered Map Attribution & Mumbai Qualification Rules
+
+Implemented directly in `frontend/src/components/NetworkMap.tsx` and `ComparisonStrip.tsx` for `1280×720` verification (with and without remote tiles):
+
+- **Always-visible map attribution bar** (rendered inside the map viewport even when remote tiles are disabled):
+  - `© OpenStreetMap contributors` linking to `https://www.openstreetmap.org/copyright` (ODbL)
+  - `BLRTransit Mumbai GTFS (mdb-3138, MIT-0)` linking to `https://github.com/croyla/mumbai-gtfs`
+- **Routing-proxy qualification:** All 19 Mumbai facilities are labelled as routing proxies in the map legend, facility tooltips, Travel Inspector, and Affected List; derived `"Entrance walk"` labels carry a proxy-connector note.
+- **Schematic transit marking:** BEST transit routes render in dotted indigo (`dashArray: "3, 6"`) and are explicitly labelled `BEST transit (schematic)` in the legend, tooltips, and route legs.
+- **Offline-first rendering:** Remote OSM tiles default to **Off** (`Offline map mode — local study layers active`) with an optional toggle and automatic fallback on tile errors.
+
