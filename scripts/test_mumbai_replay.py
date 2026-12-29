@@ -202,8 +202,14 @@ class HelperGuardTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             fake_root = Path(tmp)
-            with patch.object(recon, "REPO_ROOT", fake_root):
-                with self.assertRaisesRegex(FileNotFoundError, "fetch_mumbai_data.py"):
+            # Supply the preceding derived-file inputs even on a clean checkout.
+            # Only the raw archive should be missing for this guard.
+            study = fake_root / "study.json"
+            geojson = fake_root / "display.geojson"
+            study.write_text('{"manifest":{"sources":[]}}', encoding="utf-8")
+            geojson.write_text('{}', encoding="utf-8")
+            with patch.multiple(recon, REPO_ROOT=fake_root, STUDY_PATH=study, GEOJSON_PATH=geojson):
+                with self.assertRaisesRegex(FileNotFoundError, "Missing required raw archive:.*fetch_mumbai_data"):
                     recon.run_checks()
 
 
