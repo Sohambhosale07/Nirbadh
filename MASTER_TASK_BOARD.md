@@ -1,10 +1,10 @@
 # Nirbadh | 24-hour delivery board
 
-**Future sprint proposal. All work items are pending.** H0 is the start of an authorized build. Hours indicate proposed elapsed checkpoints. Confirm the event window and individual availability first. Stagger breaks and keep the final three hours for recovery and rehearsal.
+**Proposed sprint schedule.** H0 is the start of an authorized build. Hours indicate proposed elapsed checkpoints. Confirm the event window and individual availability first. Stagger breaks and keep the final three hours for recovery and rehearsal.
 
 [Scope](RESEARCH_AND_MASTER_PLAN.md) · [Recovery V1.0](RECOVERY_V1.md) · [Transport questions](TRANSPORT_NETWORK.md) · [Architecture and interfaces](ARCHITECTURE.md) · [Checks V1–V10](VALIDATION_AND_DEMO.md) · [Working agreements](TEAM_RULES.md)
 
-**Planning decision already made.** Use Standard V1.0 for the core. [Experiments 1–19](Nirbadh_Recovery_Experiments_V1.docx) motivate the score. Later experiments explore population uncertainty. No build, benchmark or common-case check has passed yet. The next design review concerns the network and origin coverage.
+**Planning decision already made.** Use Standard V1.0 for the core. [Experiments 1–19](Nirbadh_Recovery_Experiments_V1.docx) motivate the score. Later experiments explore population uncertainty. Only synthetic evaluator results are available. The next design review concerns the network and origin coverage.
 
 ## 1. The shortest route to a credible demo
 
@@ -60,12 +60,14 @@ The **critical dependency** is the slower of source mapping and a trustworthy ev
 
 ## 4. Review register for the future sprint
 
+**SR0–SR4 synthetic checks passed on hand case v1.** See [Srushti’s replay and integration notes](SRUSHTI.md#synthetic-handoff-for-soham-and-om). The model reproduces the directed trips, all seven action sets and Experiment 19. Integrated reviews remain pending until the service, interface and reviewed study are available.
+
 | Review | Lead / second reviewer | Status now | Evidence required to close |
 |---|---|---|---|
 | H2 design | Soham / all | Pending | Source inventory, assumptions and interface example |
 | H6 integrated calculation | Soham / Om | Pending | Real small-case B/D and trip display |
 | H10 mapped study | Sachin / Srushti | Pending | V1 status, V2 and V3 spot checks |
-| H14 decision | Srushti / Om | Pending | V4–V6, all seven hand-case sets, Experiment 19 status and first city comparison if available |
+| H14 decision | Srushti / Om | Pending integration | Seven hand-case sets and all eight Experiment 19 comparisons passed locally. City trace awaits Sachin’s source mapping. Service and UI review remain pending. |
 | H18 quality | Om / Soham | Pending | V1–V8 results, cuts, laptop measurements |
 | H21 candidate | Soham / Sachin | Pending | Revision-linked cue sheet and offline repeat |
 | H24 readiness | Sachin / all | Pending | V9 rehearsal verdict, V10 only if attempted, unresolved limitations |
