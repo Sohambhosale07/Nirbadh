@@ -3,7 +3,7 @@
 **Role:** Accountable for directed graph routing, failure dependency cascades, fixed-cohort impact metrics, single-asset criticality, Standard V1.0 recovery scoring and analytical verification.
 
 > **Exclusive Ownership Lock:** Other members must **not** implement Srushti's tasks or edit Srushti's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
-> - **Assigned Task IDs (7):** `P0-T2` *(Done)*, `P1-T2` *(Done)*, `P2-T2` *(Done)*, `P3-T1` *(Done)*, `P3-T3`, `P4-T2`, `P5-T2`
+> - **Assigned Task IDs (7):** `P0-T2` *(Done)*, `P1-T2` *(Done)*, `P2-T2` *(Done)*, `P3-T1` *(Done)*, `P3-T3` *(Done)*, `P4-T2` *(analytical checks done)*, `P5-T2`
 > - **Owned Directories / Files:** `nirbadh/`, `tests/` *(routing, impact, recovery, hand_case, replay)*, `SRUSHTI.md`
 > - **Feature Branch Pattern:** `srushti/<topic>` (existing merged branch: `codex/routing-and-recovery`)
 > - **Second Reviewer & Backup:** Sachin (route plausibility); Soham (hand-case replay & integration)
@@ -15,9 +15,35 @@
 
 ## Parallel Readiness Summary
 
-- **Merged** · The synthetic engine, Mumbai routing checks and Sachin’s frozen v1 actions are on main through PR #6.
-- **Verified locally** · P3-T3 recovery and the P4-T2 analytical checks on frozen v1 are ready for review. See the handoff below. The proposed API was checked in memory.
-- **Pending** · Om and Soham still need to verify the integrated display. P5-T2 awaits the final candidate revision and P4-T3 timings. A different study freeze requires a new verification run.
+- **P3-T3 is complete.** The Mumbai recovery replay and independent checks merged in PR #10. Verification on `86affa7` includes the evidence from PR #9 (`42da1f8`). Soham can use these results for P3-T4 alongside P2-T3.
+- **P4-T2 analytical verification is complete.** V2 and V5 passed. V3 and V4 passed for the engine and in-memory API. Om and Soham still own the live map and end-to-end checks. P5-T2 needs the final candidate revision and P4-T3 timings.
+
+### D2 · Keep Mumbai v1 unchanged
+
+The engine review agrees with [the intake report, §8](data/manifests/MUMBAI_INTAKE_REPORT.md). Lock the existing v1 digest below for integration. No v2 is needed. Keep the action register, proxy inventory, synthetic closures and proof trips unchanged.
+
+- Describe hospital access as **nearest among six reviewed hospitals**. The KEM polygons have no vertex on the main walking component. All eight nearby candidate gates are tagged private. The evidence cannot support a public gate-to-street link. The Hinduja and BPT intake points fall outside the bounds.
+- In both walking extracts, closing any one or two of the three street segments at junction `13664066136` left 19/19 sites reachable. Closing all three left 0/19 by construction. Keep the synthetic 3.26 m Sewree connector and limit isolation claims to that single anchor.
+- With the intake requirements installed, `python scripts/review_mumbai_access.py` and `python scripts/check_mumbai_network.py` reproduced the tracked reports. The network check covered 84 attachments and seven scenarios. Redistribution and release decisions remain separate.
+
+### D1 · Contract C engine review
+
+All 12 [proposed rules](backend/CONTRACT_C_REVIEW.md) are accepted from the engine side. Om’s UI confirmation and the shared freeze remain separate. This review covers the proposed interface at `86affa7`.
+
+| # | Accepted behaviour |
+|---|---|
+| 1 | Gzipped `/study` carries the study identity, failures, feature mapping and optional proof trips. Criticality orders new isolated zones, lost pairs, lost directed connections and extra minutes, in that order. |
+| 2 | Use the default level, Standard V1.0, `equal_locations` (“equal locations”), no clock and integer slots 0–2. Require every cleared cause to be active, prune missing prerequisites transitively and retain only applicable conflicts. |
+| 3 | Sort IDs and join with `+`. Use `none` for the empty plan on both endpoints. Preserve tied role lists and execution order in steps. |
+| 4 | A first-case, zero-slot comparison supplies a valid run for inspection. Keep Baseline visible until Apply. |
+| 5 | Bind the decision panel to server roles, reasons, warnings, exclusions and unaddressed causes. Read baseline, disruption, impact and each recovered row directly. |
+| 6 | Preserve snapshot denominators, nearest sites, blocked-edge reasons and all 15 difference fields. Use `action_id` for steps and distinguish null from empty joint restorations. Matched count and three means suffice for display. Audit individual pair IDs via `effects(plan)["matched"]`. |
+| 7 | Zero maximum CAS gives null retention with a reason. Unknown critical coverage blocks ranking, with null maximum, empty roles and rows. Routing `none` keeps baseline and disruption inspectable with null recovery. |
+| 8 | Keep the requested site pinned. Offer a different reachable site of the same category only for disrupted `no path` or `site closed`. No substitute for `unknown`. |
+| 9 | Merge walking and alighting, count each boarding wait once and group rides by service and direction. Leg durations sum to the trip total. Unreachable trips have a reason, null minutes, zero boardings and empty edges and legs. |
+| 10 | Bind run IDs to the study, revision, digest and comparison inputs. Exclude request IDs and timings. Scope route caches by run, plan, origin and facility. Echo the current request ID and never reuse the last run implicitly. |
+| 11 | Keep the error, field and request ID envelope. Check unavailable study (503), invalid input (422), unknown study (404), stale revision or incompatible run (409), then unknown resource (404). |
+| 12 | Live and cached responses cover the core demo. Any later recorded playback must be labelled and match the same study ID, revision and digest. |
 
 ---
 
@@ -29,8 +55,8 @@
 | Phase 1 · Hand Case | `P1-T2` | Implement `nirbadh/routing.py`, `nirbadh/impact.py`, `tests/hand_case.py` and unit tests. | Dependent | `P0-T2` | `P1-T3`, `P2-T2`, `P3-T1` | **Done** | Merged on `origin/main` (`c0a7658`); routing & impact tests pass. |
 | Phase 2 · Mumbai | `P2-T2` | Validate and run Mumbai graph in `nirbadh/`: walking, boarding waits, transfers, mask union, dependency rules, baseline gaps, isolation flags & surviving detour. | Dependent | `P1-T2`, `P2-T1` | `P3-T2` | **Done** | No illegal shortcut or duplicate wait; lost destination vs category survival distinguished; zero-effect cases kept. |
 | Phase 3 · Recovery | `P3-T1` | Implement Standard V1.0 recovery, 70%/60% safeguard, usage-first, single-asset criticality, `for_budget`, `effects` & Exp 19 tests (`nirbadh/recovery.py`, `tests/test_recovery.py`, `tests/replay.py`). | Dependent | `P1-T2` | `P3-T3` | **Done** | Merged on `origin/main` (`c0a7658`); 24 unit tests + 80 replay comparisons pass. |
-| Phase 3 · Recovery | `P3-T3` | Run Mumbai single-asset criticality, V1.0 comparison (`0/1` slot core; `2` slots if supported), safeguard statuses, usage-first & residual losses. | Dependent | `P3-T1`, `P3-T2` | `P3-T4`, `P4-T2` | **Verified locally (v1)** | Deterministic ranking matches independent hand check; ties and zero-gain results reported honestly. |
-| Phase 4 · Verify | `P4-T2` | Complete `V2–V5`: verify Mumbai trace independently, thresholds, zero CAS, Exp 19, complementary pair, overlapping causes, ties & evaluation counts. | Dependent | `P3-T3` | `P5-T2` | **Analytical checks passed locally** | Unrounded times match within `0.01 min`; no worsening on pure reopening; discrepancies documented. |
+| Phase 3 · Recovery | `P3-T3` | Run Mumbai single-asset criticality, V1.0 comparison (`0/1` slot core; `2` slots if supported), safeguard statuses, usage-first & residual losses. | Dependent | `P3-T1`, `P3-T2` | `P3-T4`, `P4-T2` | **Done on v1** | Deterministic ranking matches independent hand check; ties and zero-gain results reported honestly. |
+| Phase 4 · Verify | `P4-T2` | Complete `V2–V5`: verify Mumbai trace independently, thresholds, zero CAS, Exp 19, complementary pair, overlapping causes, ties & evaluation counts. | Dependent | `P3-T3` | `P5-T2` | **Done for engine and in-memory API** | Unrounded times match within `0.01 min`; no worsening on pure reopening; discrepancies documented. |
 | Phase 5 · Package | `P5-T2` | Sign off final run evidence sheet (raw numerators/denominators, matched means, retention, residuals, limitations & optional sensitivity check). | Dependent | `P4-T2`, `P4-T3` | `P5-T3` | Pending | Revision-matched cue numbers delivered to Om; zero unsupported claims remain. |
 
 ---
@@ -39,7 +65,7 @@
 
 **One slot restores the Sewree Naka model connector.** In the combined case this reconnects one of eight anchors and restores its three essential categories. It leaves Tata Memorial’s modelled approach closed. With two slots, reopening both connectors wins. A bridge or bus repair alone cannot reconnect the isolated anchor.
 
-**Reproduction.** Branch `srushti/mumbai-recovery-validation`, base `9415564`. The [frozen action register](data/manifests/mumbai_action_register.json) from PR #6 pins `mumbai-dadar-best212` v1, canonical JSON SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`. The file-byte hash in the earlier routing notes uses different serialization. The [replay](tests/mumbai_replay.py) verifies the canonical study, actions and directed crosswalk before evaluating. It refuses a changed freeze. If Sachin publishes a new revision, review the new inputs and repeat these checks before citing its results.
+**Reproduction.** Branch `srushti/mumbai-recovery-validation`, base `86affa7` with the two additional regression tests below. The [frozen action register](data/manifests/mumbai_action_register.json) from PR #6 pins `mumbai-dadar-best212` v1, canonical JSON SHA-256 `51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972`. The file-byte hash in the earlier routing notes uses different serialization. The [replay](tests/mumbai_replay.py) verifies the canonical study, actions and directed crosswalk before evaluating. It refuses a changed freeze. If Sachin publishes a new revision, review the new inputs and repeat these checks before citing its results.
 
 Run `python -m tests.mumbai_replay` from the repository root with the local study present. Run `python -m unittest discover -v` with the backend requirements for the full suite. The [Mumbai recovery tests](tests/test_mumbai_recovery.py) use the standard library. The local Windows shell used `$env:PYTHONCASEOK = '1'` for the capitalized checkout. Sources are public OSM and BEST GTFS, with derived graph and facility proxies. Closures and actions are synthetic. Standard V1.0 uses equal locations, one slot per action, and no population estimates.
 
@@ -61,7 +87,7 @@ At zero slots only no action is possible. Retention is undefined when maximum CA
 | Tata approach | 4 | 0 | 0 | 2.93915 | 0.048986 | Restricted |
 | Tilak walking links | 2 | 0 | 0 | 0.17115 | 0.002853 | Restricted |
 
-**Hand check.** Sewree ends critical isolation and restores hospital, market and school. The credits are 1 + 4 + 2 + 1 = 8. Restored trips earn no time saving. Tata shortens four already reachable hospital trips by 0.3880, 0.4591, 2.4559 and 2.5753 min. Half their sum is 2.93915 weighted minutes. Usage-first saves more time for those journeys but leaves Sewree isolated. Tilak saves 0.0960 × 0.25 + 0.2943 × 0.50 = 0.17115. The two-slot winner earns 8 + 2.93915 / 60 = 8.048986 points, leaves two nearest-category delays and loses no named sites. The replay includes all other plans, beneficiaries, spend, ties and residual counts.
+**Hand check.** Sewree ends critical isolation and restores hospital, market and school. The credits are 1 + 4 + 2 + 1 = 8. Restored trips earn no time saving. Tata shortens four already reachable hospital trips by 0.3880, 0.4591, 2.4559 and 2.5753 min. Half their sum is 2.93915 weighted minutes. Usage-first saves more time for those journeys but leaves Sewree isolated. Tilak saves 0.0960 × 0.25 + 0.2943 × 0.50 = 0.17115. The two-slot winner earns 8 + 2.93915 / 60 = 8.048986 points and loses no named sites. The Tilak and BEST 212 closures remain active. Dadar East’s nearest market is still 0.0960 min slower and Parsi Colony’s nearest hospital is 0.2943 min slower. The named trips to CSM from Dadar East and Municipal TB from Dadar West still take 20.6852 and 34.9278 min respectively. The replay includes all other plans, beneficiaries, spend, ties and residual counts.
 
 **Independent removals from baseline.** Seven reviewed targets out of 1,775 distinct edge assets were tested. In descending harm order, Sewree isolates one zone, removes three category pairs and loses 14 directed connections. All other targets lose zero on those three measures. Their added minutes on surviving nearest-category pairs are Tata 5.8783, BEST C-40 direction 1 4.4012, BEST 67 direction 1 0.7094, Tilak 0.3903, BEST 212 direction 1 and Parel footbridge both zero. The footbridge, 67 and C-40 remain open in all scenarios and are excluded from repair selection.
 
@@ -93,12 +119,14 @@ Walking times below were recomputed from the pinned directed polylines and attac
 | Dadar East → Tata, BEST 67 direction 1, stops 06–12 | Origin access and VJWZhgpq, then uGjCFcvm, w_01918, w_05959, w_05973 and hospital approach | 1.903784 walking + 11 wait + (61 + 41 + 50 + 49 + 59 + 40) / 60 = 17.903784 | 17.9038 |
 | Dadar West → Municipal TB, BEST 212 direction 1, stops 03–08 | Origin access, w_00646, w_01544, w_02353, w_02349, w_02155 and nclVShQJ, then wscrkrKB, w_03838, w_02851, w_03626, w_01227 and hospital approach | 10.555101 walking + 13.5 wait + (141 + 61 + 42 + 49 + 49) / 60 = 29.755101 | 29.7552 |
 
-Both discrepancies are below 0.0001 min from per-edge rounding, within the 0.01 min tolerance. Suspended 212 leaves a 34.9278-minute walk to Municipal TB. The independent reverse search used integer time units and disabled targets from each plan. It matched all 3,040 named-trip checks across 20 case-plan rows. No pure reopening made a reachable trip slower or unreachable.
+Both manual discrepancies are below 0.0001 min, within the 0.01 min tolerance.
+
+The [supporting GTFS traces](data/manifests/mumbai_journey_traces.json) use frozen walking edges. Replaying `python scripts/verify_mumbai_journeys.py` against the pinned feed gave 17.9038 and 29.7551 min, differing from the engine by 0.0000 and 0.0001 min. The new test recomputes half-headways from departures and ride medians from observed seconds. It checks the ordered walking, boarding, riding and exit edges against the actual routing result. The difference on 212 comes from rounding each ride to four decimal places. Suspended 212 leaves a 34.9278-minute walk to Municipal TB. The independent reverse search used integer time units and disabled targets from each plan. It matched all 3,040 named-trip checks across 20 case-plan rows. No pure reopening made a reachable trip slower or unreachable.
 
 - **V2 and V5 analytical checks passed.** Seven hand sets, Experiment 19, 60%/70% boundaries, zero CAS, complementary repairs, ties, overlap and baseline gaps passed. Fresh two-slot runs took 8, 2 and 12 state evaluations for STREET, TRANSIT and BOTH respectively, or 176 origin searches together. Smaller budgets reused those states with zero further searches. Criticality is separate.
 - **V3 and V4 engine evidence passed.** The combined mask covers 57 directed edges. The proposed in-memory API matched the engine for all nine case/budget requests, 34 plan rows and 45 pinned-route requests. The live map captures, UI and end-to-end acceptance remain pending with Om and Soham. V8 latency remains unmeasured.
-- **Regression run.** Python 3.11 with backend requirements, 49 discovered, 49 passed, 0 skipped, 0 failures, 0 errors. Simulating absent local study data gave 49 discovered, 32 passed, 17 skipped, 0 failures, 0 errors. The intake precheck passed 25/25. Both bundle validators, hand-fixture parity, clean replay and 80 synthetic comparison repeats passed.
-- **Contract C review for Soham.** The harm order, active actions, sorted IDs, empty plan `none`, preserved ties, fractional retention and null zero-CAS handling matched v1. Retain the pinned facility when exposing a substitute. The proposed wire format includes the matched count and means but omits the actual common-pair IDs. Use the engine’s `effects(plan)["matched"]` for that audit list. The original v1 study warning predates the action freeze. Use the register for shortlist status. This review does not record anyone’s approval or freeze the API.
+- **Regression run.** Python 3.11 with backend requirements, 51 discovered, 51 passed, 0 skipped, 0 failures, 0 errors. Simulating absent local study data gave 51 discovered, 32 passed, 19 skipped, 0 failures, 0 errors. The intake precheck passed 25/25. Both bundle validators, hand-fixture parity, clean replay and 80 synthetic comparison repeats passed.
+- **Smallest handoff check.** Run `python -m tests.mumbai_replay` and inspect BOTH at one slot. Expect `ACT_SEWREE_ACCESS`, 8 points, 100% retention and 24/24 reachable category pairs. Check the eight remaining Tata losses before presenting recovery. The original v1 warning predates the shortlist freeze. Use the action register for its status.
 
 ---
 
@@ -134,7 +162,7 @@ No baseline site or category gaps were observed. In STREET and BOTH, only `Z_SEW
 2. **Retain the bridge detour.** Tilak alone removes no category. Dadar East → `F_M_CSM` reroutes from 20.3114 to 20.6852 min, avoiding `w_01599` and `w_02112`. The nearest market switches to `F_M_SEWRI`, so the category delay is only 0.0960 min. Parsi Colony → Purandare increases from 25.2403 to 25.5346 min.
 3. **Label the 212 result precisely.** There is zero loss or delay on nearest categories, yet four named trips slow down. Dadar West → Tata switches from 212 to C-40 (25.0862 → 25.6169 min). Dadar West → TB Hospital becomes a walk (29.7552 → 34.9278). Naigaon / Spring Mill → Sewri market (20.2554 → 20.7608) and → Baradevi school (26.5970 → 26.7057) also slow down. Keep this case and the independent suspension. No failure remapping was required.
 
-The counts agree with the intake observations at their stated scope. Sachin owns the P3-T2 freeze. Mumbai recovery decisions and integrated acceptance remain pending.
+The counts agree with the intake observations at their stated scope. The later P3-T2 freeze and P3-T3 recovery results are recorded above.
 
 ---
 
