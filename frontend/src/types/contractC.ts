@@ -30,9 +30,10 @@ export interface FacilityInfo {
 }
 
 export interface CaseInfo {
-  id: string;
+  case_id: string;
   label?: string;
-  failures?: string[];
+  level?: string;
+  failure_ids?: string[];
   description?: string;
   [key: string]: unknown;
 }

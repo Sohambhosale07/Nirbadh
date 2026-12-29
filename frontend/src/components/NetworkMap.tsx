@@ -323,8 +323,9 @@ export function NetworkMap({
       }
     }
 
-    // Draw closed features (deduplicated by feature_id)
+    // Draw closed features (deduplicated by feature_id) and one × badge per closed asset
     const closedFeaturesDrawn = new Set<string>();
+    const closedBadgeAssets = new Set<string>();
     const closedBadgeCoords: Array<{ latlng: [number, number]; tip: string }> = [];
     for (const [edgeId, reasons] of blockedNow.entries()) {
       const fid = study.edge_feature_map[edgeId];
@@ -335,8 +336,17 @@ export function NetworkMap({
 
       const reasonLabels = reasons.map((r) => failureById.get(r)?.label ?? r).join("; ");
       const props = feat.properties ?? {};
+      const asset = String(props.asset ?? edgeId);
       const title = String(props.label ?? props.asset ?? edgeId);
       const schematic = isSchematicFeature(props);
+      const isProxyConnector =
+        proxyFacilities &&
+        (asset === "APPROACH_F_H_TATA" ||
+          title.toLowerCase().includes("entrance walk") ||
+          asset === "ACCESS_O_SEWREE_NAKA");
+      const proxySuffix = isProxyConnector
+        ? " (derived proxy connector — gate unverified)"
+        : "";
 
       L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
         style: {
@@ -347,14 +357,20 @@ export function NetworkMap({
         },
       })
         .bindTooltip(
-          `CLOSED · ${title}${schematic ? " (schematic)" : ""} — ${reasonLabels}`,
+          `CLOSED · ${title}${proxySuffix}${schematic ? " (schematic)" : ""} — ${reasonLabels}`,
           { sticky: true },
         )
         .addTo(overlayGroup);
 
-      if (closedBadgeCoords.length < 18) {
+      if (!closedBadgeAssets.has(asset)) {
         const mid = midpointOfLine(feat.geometry.coordinates);
-        if (mid) closedBadgeCoords.push({ latlng: mid, tip: `CLOSED: ${title} (${reasonLabels})` });
+        if (mid) {
+          closedBadgeAssets.add(asset);
+          closedBadgeCoords.push({
+            latlng: mid,
+            tip: `CLOSED: ${title}${proxySuffix} (${reasonLabels})`,
+          });
+        }
       }
     }
 
@@ -364,8 +380,9 @@ export function NetworkMap({
         .addTo(overlayGroup);
     }
 
-    // Draw reopened features in Recovered state
+    // Draw reopened features in Recovered state (one ✓ badge per reopened asset)
     const reopenedFeaturesDrawn = new Set<string>();
+    const reopenedBadgeAssets = new Set<string>();
     const reopenedBadges: Array<{ latlng: [number, number]; tip: string }> = [];
     for (const edgeId of reopenedEdgeIds) {
       const fid = study.edge_feature_map[edgeId];
@@ -374,7 +391,17 @@ export function NetworkMap({
       if (!feat || feat.geometry.type !== "LineString") continue;
       reopenedFeaturesDrawn.add(fid);
 
-      const title = String(feat.properties?.label ?? feat.properties?.asset ?? edgeId);
+      const props = feat.properties ?? {};
+      const asset = String(props.asset ?? edgeId);
+      const title = String(props.label ?? props.asset ?? edgeId);
+      const isProxyConnector =
+        proxyFacilities &&
+        (asset === "APPROACH_F_H_TATA" ||
+          title.toLowerCase().includes("entrance walk") ||
+          asset === "ACCESS_O_SEWREE_NAKA");
+      const proxySuffix = isProxyConnector
+        ? " (derived proxy connector — gate unverified)"
+        : "";
       L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
         style: {
           color: "#059669",
@@ -382,12 +409,15 @@ export function NetworkMap({
           opacity: 0.95,
         },
       })
-        .bindTooltip(`REOPENED · ${title}`, { sticky: true })
+        .bindTooltip(`REOPENED · ${title}${proxySuffix}`, { sticky: true })
         .addTo(overlayGroup);
 
-      if (reopenedBadges.length < 12) {
+      if (!reopenedBadgeAssets.has(asset)) {
         const mid = midpointOfLine(feat.geometry.coordinates);
-        if (mid) reopenedBadges.push({ latlng: mid, tip: `REOPENED: ${title}` });
+        if (mid) {
+          reopenedBadgeAssets.add(asset);
+          reopenedBadges.push({ latlng: mid, tip: `REOPENED: ${title}${proxySuffix}` });
+        }
       }
     }
 
@@ -431,13 +461,13 @@ export function NetworkMap({
           },
         })
           .bindTooltip(
-            `Selected trip (${edge.kind}${edge.service_name ? ` · ${edge.service_name} schematic` : ""}): ${edge.minutes.toFixed(1)} min`,
+            `Selected trip (${edge.kind}${edge.service_name ? ` · ${edge.service_name}` : ""}${isRide ? " (schematic)" : ""}): ${edge.minutes.toFixed(1)} min`,
             { sticky: true },
           )
           .addTo(overlayGroup);
       }
     }
-  }, [study, compare, selectedRow, routeData, activeTab, featureById, failureById]);
+  }, [study, compare, selectedRow, routeData, activeTab, featureById, failureById, proxyFacilities]);
 
   // Render Origin & Facility markers synced with selection & isolation status
   useEffect(() => {
@@ -610,7 +640,12 @@ export function NetworkMap({
       </div>
 
       <div className="map-container-wrap">
-        <div ref={hostRef} className="leaflet-host" />
+        <div
+          ref={hostRef}
+          className="leaflet-host"
+          role="region"
+          aria-label="Interactive study network map (use Affected list in the drawer for full keyboard selection)"
+        />
 
         {showLegend && (
           <div className="map-legend" aria-label="Map symbology legend">
@@ -661,7 +696,7 @@ export function NetworkMap({
                 >
                   © OpenStreetMap contributors
                 </a>{" "}
-                (ODbL) ·{" "}
+                (ODbL, https://www.openstreetmap.org/copyright) ·{" "}
                 <a
                   href="https://github.com/croyla/mumbai-gtfs"
                   target="_blank"
