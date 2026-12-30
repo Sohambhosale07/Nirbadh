@@ -1,5 +1,11 @@
 # Nirbadh | Master Project Plan & Task Board
 
+## Local integration handoff · Inclusive mobility
+
+**IM-1 · Done locally, pending team review.** Sachin requested local integration on top of `eea0d49` across the API (Soham), dashboard (Om) and verification (Sachin). This handoff covers the four inclusive mobility features only. The implementation reuses Srushti's routing engine. The original owners retain review. The frozen Mumbai v1 graph and recorded drills stay unchanged. No release or approval is implied.
+
+**Evidence.** The [inclusive walkthrough](VALIDATION_AND_DEMO.md#inclusive-mobility-walkthrough) uses derived Mumbai trips and synthetic disruptions. Local checks passed 44 engine, 27 API and 74 script tests with zero failures, errors or skips. Six dashboard checks, the local packaging check and both browser suites passed. The 84 live-engine settings (7 disruption sets × 2 stair settings × 2 paces × 3 budgets) returned 268 plan rows. The combined high, one-slot comparison matched nearest-category results across all origins, stages and profiles. Dadar West had 11 destinations within 30 minutes during disruption at 80 m/min and 7 at 50 m/min, as expected. Recheck the reviewed revision before release. Time limits and backup previews are estimates, with no certification of access.
+
 ## Local integration handoff · SC-1 extensions
 
 **Integration scope.** The SC-1 extension includes the dashboard update at 291648a and the Corridor Atlas at ff018c8. For this patch only, Sachin's integration work covers the UI (Om), API (Soham), simulation (Srushti), data and verification (Sachin). The original owners retain review of their areas.

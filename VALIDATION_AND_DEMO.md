@@ -6,9 +6,18 @@ Run the [packaged build and checks](README.md). Use the following synthetic exam
 
 1. Keep the combined case, standard mode and one slot. Apply Light, Moderate and High in turn. Expect 2, 3 and 4 active failures and 0, 8 and 26 lost named trips during disruption. High should recommend Sewree, with 18 named trips restored. The Tata approach remains blocked. The two-slot recommendation reopens both.
 2. Apply the BEST 212 suspension with one slot. The category scores tie. Four named trips slow down. Inspect Dadar West to Municipal TB Hospital and restore the service. Expect about 29.8, 34.9 and 29.8 minutes.
-3. Enable **Avoid mapped stairs**. Inspect the largest detour. The intact routing profile delays 22 of 152 trips compared with standard, with a maximum increase of about 28.1 minutes. Inspect stair counts in all three states. Turn lighting and stairs on in Layers. Preserve “no path” where applicable. Lighting remains unknown on some walking links of all 18 restored Sewree trips in the standard High example.
+3. At 80 m/min, enable **Avoid mapped stairs**. Inspect the largest detour. The intact routing profile delays 22 of 152 trips compared with standard, with a maximum increase of about 28.1 minutes. Inspect stair counts in all three states. Turn lighting and stairs on in Layers. Preserve “no path” where applicable. Lighting remains unknown on some walking links of all 18 restored Sewree trips in the standard High example.
 4. Select **Strengthen** and inspect both bridges and the Sewree access link. Sewree ranks first on the standard screen. Its seven avoided isolation events are repeated scenario outcomes at one modelled connector. The ranking does not change the selected recovery plan.
 5. Undo a draft change, reset the dashboard, repeat the one-slot demo and open Detailed comparison. Verify working keyboard controls, unchanged endpoints when switching map views, and both wide and narrow layouts.
+
+### Inclusive mobility walkthrough
+
+1. Reset and open **Trip Explorer**. Choose **Dadar West → Baradevi** under Example trips. Before disruption, compare BEST C-40 (31.4 min), BEST 212 (33.9 min without C-40) and walking (49.7 min without either). Preview a backup and return to the main route. Switch to **During**. BEST 212 direction 1 is already suspended, so the C-40 fallback is walking.
+2. In **Places within reach**, compare the three limits during the combined High disruption. Expect 5, 11 and 18 reachable places. At 30 minutes there are 2 hospitals, 5 schools and 4 markets. Select **Show places on map**. Tata Memorial has no path, which is different from a reachable trip over the limit.
+3. Select **Scenario → Slower · 50 m/min → Run analysis** with zero slots. Return to Dadar West and compare the same disruption. Expect 4, 7 and 16 places. The selected pace changes walking times and can change which buses are fastest.
+4. Add stair avoidance and check Parel to Elphinstone Road Municipal School before disruption. Expect about 61.0 minutes, roughly 36 minutes longer than with stairs at the same pace. These are modelled trips to approximate entrances. No result certifies accessibility, safety or service availability.
+
+For local checks run `python -m unittest backend.tests.test_mobility` and, with the built dashboard running and the existing browser test dependencies available, `node scripts/check_mobility.cjs 8000`. Replace 8000 with the preview port. Use `node scripts/check_ui.cjs 8000` for the rest of the dashboard.
 
 **Status summary (`origin/main` `44142e6`, 29 December 2026):**
 - **`python -m unittest discover -v`:** **34 discovered — 24 passed, 10 skipped, 0 failed, 0 errors** on a clean clone without gitignored `data/derived/mumbai/study.json` (PR #5 `ae90cc7` / PR #6 `44142e6` passed **34/34** including all 10 `MumbaiRoutingTests` with local `v1` present).

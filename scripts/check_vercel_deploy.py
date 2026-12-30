@@ -66,7 +66,7 @@ def check_bundle(config: dict, ignore_text: str) -> None:
     for name in (*assets, "backend/**", "nirbadh/**", "scripts/validate_study.py"):
         check(name in bundle, f"Missing from api/index.py includeFiles: {name}")
 
-    for name in (*assets, "api/index.py", "backend/planning.py", "scripts/validate_study.py",
+    for name in (*assets, "api/index.py", "backend/planning.py", "backend/mobility.py", "scripts/validate_study.py",
                  "requirements.txt", "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
                  "frontend/public/mumbai-context.json", "frontend/public/mumbai-drills.json"):
         check((REPO_ROOT / name).is_file(), f"Missing required deployment file: {name}")

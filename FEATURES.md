@@ -1,5 +1,7 @@
 # Nirbadh | Master Feature List & Scope Tracker
 
+**Local inclusive mobility update.** The live Mumbai scenarios now combine slower walking and stair avoidance, cumulative 15/30/45-minute access to individual destinations and backup route previews for bus suspensions. See the [walkthrough](VALIDATION_AND_DEMO.md#inclusive-mobility-walkthrough) and [contract](ARCHITECTURE.md#inclusive-mobility-in-the-local-dashboard). This local work has no release sign-off.
+
 **Implementation update.** The F18–F20 rows below reflect the Mumbai planning extension. Other release and review entries retain their original dates. See [verification steps](VALIDATION_AND_DEMO.md).
 
 This file lists **every** feature across Core (Round 2 MVP), SC-1 Bonus, Deferred and Out of Scope — with one owner, task link, honest current status at `origin/main` (`44142e6`), and verification ID.

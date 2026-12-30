@@ -17,6 +17,8 @@ VERCEL_CONFIG = vercel_api.REPO_ROOT / "vercel.json"
 class VercelDeployTests(unittest.TestCase):
     def test_bundle_keeps_the_dashboard_and_derived_evidence(self):
         config = json.loads(VERCEL_CONFIG.read_text(encoding="utf-8"))
+        with self.assertRaisesRegex(RuntimeError, "mobility.py"):
+            check_bundle(config, "backend/mobility.py")
         ignore = VERCEL_IGNORE.read_text(encoding="utf-8")
         check_bundle(config, ignore)
         with self.assertRaisesRegex(RuntimeError, "frontend/index.html"):
