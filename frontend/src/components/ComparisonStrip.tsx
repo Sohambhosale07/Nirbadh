@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronUp, Clock3, Hospital, MapPin, Network, Unplug, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock3, Hospital, MapPin, Network, Unplug, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ActiveTab, CompareResponse, PlanRow, StudyResponse } from "../types/contractC";
 import {
@@ -71,11 +71,9 @@ export function ComparisonStrip({
     >
       <div className="strip-top">
         <h2>Impact overview</h2>
-        <span className="muted">
-          Disrupted <ArrowRight /> {r ? "After recovery" : "Recovery unavailable"}
-        </span>
-        <button className="text-button" onClick={() => panel.current?.showModal()}>
-          Detailed comparison <ChevronUp />
+        <span className="muted">{compare?.weight_profile_label ?? "Equal locations"} · {compare?.slots??0} {compare?.slots===1?"slot":"slots"}</span>
+        <button className="text-button" disabled={!compare} onClick={() => panel.current?.showModal()}>
+          Detailed comparison <ArrowUpRight />
         </button>
       </div>
       <div className="metrics">
@@ -109,29 +107,23 @@ export function ComparisonStrip({
             to: r && fmtPct(r.connectivity_pct),
           },
           {
-            label: "Matched trip time",
+            label: "Matched time"+(matched?" · "+matched.common_count+" pairs":""),
             Icon: Clock3,
             before: matched && fmtMin(matched.baseline),
             from: matched && fmtMin(matched.disrupted),
             to: matched && fmtMin(matched.recovered),
           },
-        ].map(({ label, Icon, before, from, to }, i) => (
+        ].map(({ label, Icon, before, from, to }) => (
           <section key={label} className="metric">
             <div>
               <Icon />
               {label}
             </div>
             <div className="metric-values">
-              <span>{from ?? "—"}</span>
-              <ArrowRight />
-              <strong className={to != null && from !== to && i < 4 ? "changed" : ""}>
-                {to ?? "—"}
-              </strong>
+              {[before,from,to].map((v,j)=><span key={j} className={["baseline","disrupted","recovered"][j]+(["baseline","disrupted","recovered"][j]===activeTab?" current":"")}>
+                {j>0 && <ArrowRight/>}<span><strong>{v??"—"}</strong><small>{["Before","During","After"][j]}</small></span>
+              </span>)}
             </div>
-            <small>
-              Before {before ?? "—"}
-              {i === 4 && matched && " / " + matched.common_count + " pairs"}
-            </small>
           </section>
         ))}
       </div>
@@ -317,7 +309,7 @@ export function ComparisonStrip({
           {drawerTab === "affected" && (
             <div>
               <p className="muted" style={{ margin: "0 0 6px", fontSize: 13 }}>
-                Select a starting point or facility to pin it in Trip Explorer.
+                Viewing {activeTab}. Select an origin or facility to pin it in Trip Explorer.
               </p>
               <strong style={{ fontSize: 12 }}>Origins ({study.origins.length})</strong>
               <div className="list-grid" style={{ margin: "4px 0 8px" }}>
@@ -386,7 +378,7 @@ export function ComparisonStrip({
           )}
 
           {drawerTab === "criticality" && (
-            <table className="data-table">
+            <div className="table-scroll" role="region" tabIndex={0} aria-label="Infrastructure criticality"><table className="data-table">
               <thead>
                 <tr>
                   <th>Target</th>
@@ -411,7 +403,7 @@ export function ComparisonStrip({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table>{!study.criticality.length && <p>No targets in this study.</p>}</div>
           )}
 
           {drawerTab === "gaps" && (
@@ -443,7 +435,7 @@ export function ComparisonStrip({
               <p style={{ margin: "0 0 4px" }}>
                 <strong>Study identity:</strong> <code>{study.study_id}</code> · rev{" "}
                 <code>{study.revision}</code> · sha256{" "}
-                <code>{study.study_sha256.slice(0, 12)}…</code>
+                <code>{study.study_sha256}</code>
               </p>
               <p style={{ margin: "0 0 4px" }}>
                 <strong>Coverage gaps:</strong> {study.gaps.join(", ") || "None"} ·{" "}

@@ -76,3 +76,9 @@ The full replay scanned 94 files and checked all three Mumbai cases with zero, o
 - Om still needs the V7 keyboard, grayscale, layout, tile fallback, partial-zone and independent reading checks including Experiment 19. V9 requires two consecutive timed rehearsals and final playback of the shared recording.
 - The 50 commits reachable at the local base include four unique non-noreply author emails. The initial commit contains 18 files. Soham and contributors still need the D4 review and signed-out, second-device verification. The existing source rebuild remains the distribution route. Confirm any organizer pack requirements before claiming compatibility.
 - Sachin’s [final checklist](ROUND2_SUBMISSION_DRAFT.md) stays pending until the candidate, access and recording are verified. Only the authorized leader can record the actual submission result.
+
+## Addendum (30 December 2026, `main` at `2d3c791`)
+
+In the primary checkout on `main` (`2d3c791`, PRs #19–#23 merged), after `npm --prefix frontend ci` and `npm --prefix frontend run build` (`tsc -b && vite build`, `1,591` modules), running `.\.venv\Scripts\python.exe -m scripts.check_dashboard --port 8000` against `data/derived/mumbai/study.json` and `frontend/dist` passed **6/6** checks (`LiveEvidence`: 4/4 including `run-28741f46665a6afb`; `FrontendEvidence`: 2/2 confirming lockfile dependency versions and served HTML/JS/CSS/Inter WOFF2 assets).
+
+Still open before release: the Tilak `"carriageway"` wording conflict in `ComparisonStrip.tsx` and `NetworkMap.tsx`, Om's `V7` and `V9` checks/video, Soham's `P5-T4`/D4 access and consent review, and re-running the clean replay on the final frozen candidate commit.

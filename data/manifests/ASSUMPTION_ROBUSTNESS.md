@@ -54,9 +54,26 @@ The corridor cache covers 2,537 walkable OSM ways ([script](../../scripts/audit_
 | Marked `bridge` | 164 | 6.5% |
 | Marked `tunnel` | 5 | 0.2% |
 
-Lighting is unknown for 95.4% of ways, so no women's-safety score can be built from this data and none is claimed. A missing tag means unknown, never safe or accessible. The 98 stair ways show that a step-free what-if is possible, but it has **not** been computed. It needs a verified mapping from model edges to OSM ways first. Disclose this as a limitation and a next step.
+Lighting is unknown for 95.4% of ways, so no women's-safety score can be built from this data and none is claimed. A missing tag means unknown, never safe or accessible.
+
+## Step-free what-if (mapped `highway=steps` ways excluded)
+
+Every walk edge in the frozen `v1` study carries an exact `osm:way:<id>` `source_ref`. Of the 98 `highway=steps` ways in the wider corridor cache, **61 ways** appear in the contracted walkable graph as **126 directed edges** (none mixed into a named multi-way asset). Removing those 126 edges in memory only — leaving the frozen study, scoring policy, and API untouched — gives:
+
+| Comparison (152 named trips) | Lost | Delayed | Max extra min | Worst trip witness(es) |
+|---|---:|---:|---:|---|
+| Baseline vs step-free | 0 | 22 | 28.1353 | `O_PAREL_TATA -> F_S_ELPHINSTONE` |
+| Tilak marginal (normal graph) | 0 | 11 | 0.3738 | 4 trips (`O_DADAR_E`/`O_PARSI_COLONY` -> `F_M_CSM`/`F_S_CHHABILDAS`) |
+| Tilak marginal (step-free graph) | 0 | 11 | **4.2642** | 5 trips (`O_DADAR_E`/`O_PARSI_COLONY` -> `F_H_PURANDARE`/`F_S_BALMOHAN`, `O_DADAR_W -> F_S_JB_VACCHA`) |
+| `BOTH` disrupted vs step-free | 0 | 28 | 28.1353 | `O_PAREL_TATA -> F_S_ELPHINSTONE` |
+
+- **Policy check (all 15 non-empty subsets of the 4 registered failures):** unchanged — `ACT_SEWREE_ACCESS` wins all 4 failures combined (`8` Sewree, `4` Tata, `2` Tilak, `1` tie; differs from usage-first in `4/15` subsets).
+- **Finding:** Without mapped stairs, the worst single-trip delay caused by the synthetic Tilak walking-link closure jumps more than 11× (from `0.3738` to `4.2642 min`) because nearby pedestrian shortcuts use steps.
+- **Caveat:** Excludes mapped OSM `highway=steps` ways only. Unmapped steps, kerbs, and surface barriers are unknown; absence of a `steps` tag does **not** certify step-free or wheelchair accessibility.
 
 ```powershell
 python -B -m scripts.audit_access_layers
+python -B -m scripts.audit_access_layers --with-step-free
+python -B -m scripts.audit_access_layers --with-step-free --json
 python -B -m unittest scripts.test_access_layers -v
 ```

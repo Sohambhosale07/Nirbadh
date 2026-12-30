@@ -194,3 +194,7 @@ Statuses use only **`Pending`**, **`Blocked`**, **`Failed`**, or **`Done`**, pai
 | **Raw download URLs expire or ODbL tracking unresolved** | Judge clean clone cannot fetch dated archives | Sachin verifies ODbL 1.0 + MIT-0 redistribution for tracked `data/studies/mumbai/study.json` + `NOTICE.txt` and archives raw files in approved team storage outside Git. |
 | **Repo visibility / Git history privacy** | Personal emails in commit log or historical files in `d987779` | Soham audits contributor consent, commit metadata, and historical files before making public; if full history cannot be shared, publish an authorized clean public snapshot referencing the tested commit. |
 | **Laptop latency (`V8`) or offline tiles fail** | `p95 > 3 s` or remote basemap unreachable | Compress `/study`, memoize by full run digest, drop remote tiles (local GeoJSON/assets stay active), or cap Mumbai UI to `0/1` slot. |
+
+### Local frontend handoff, 30 December 2026
+
+Sachin requested the full dashboard redesign in this working copy, including map presentation, interactions and accessibility. This exception covers the local frontend prototype only. Om retains frontend ownership and review. No release approval, task completion or publication is implied.

@@ -13,9 +13,9 @@ import type {
   StudyResponse,
 } from "./types/contractC";
 import {
-  BookOpen,
+  BookOpen, ArrowRight, MapPin, SlidersHorizontal, LoaderCircle, TriangleAlert, ChevronDown, ChevronRight, BusFront, Construction,
   CircleHelp,
-  FlaskConical,
+  Moon, Sun,
   Maximize,
   Minimize,
   Play,
@@ -23,7 +23,7 @@ import {
   Route,
   X,
 } from "lucide-react";
-import { isMumbaiStudy, planIdsToSetId } from "./utils/coords";
+import { failureName, isMumbaiStudy, planIdsToSetId } from "./utils/coords";
 
 const steps = [
   [
@@ -36,7 +36,7 @@ const steps = [
   ],
   [
     "Set the reopening budget",
-    "Zero shows the damage without repairs. One or two slots let you compare possible reopenings.",
+    "Each slot funds one reopening. Zero shows the damage without repairs. Choose one or two slots to compare plans.",
   ],
   [
     "Compare the options",
@@ -95,9 +95,12 @@ function defaultOriginFacility(study: StudyResponse): [string, string] {
 }
 
 export function App() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
+  const [inspect, setInspect] = useState(false);
   const info = useRef<HTMLDialogElement>(null);
   const [guide, setGuide] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [resetMap,setResetMap] = useState(0);
   const [focusTrip, setFocusTrip] = useState(0);
   useEffect(() => {
     const update = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -130,8 +133,14 @@ export function App() {
   const latestCompareReqRef = useRef<string>("");
   const latestRouteReqRef = useRef<string>("");
 
+  const pickOrigin = useCallback((id:string) => { setSelectedOriginId(id); setInspect(true); }, []);
+  const pickFacility = useCallback((id:string) => { setSelectedFacilityId(id); setInspect(true); }, []);
+  const lastTab = useRef(activeTab);
+  lastTab.current = activeTab;
+  const latestStudy = useRef(0);
+  const retried = useRef(false);
   const isPending =
-    study !== null && (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots);
+    compare !== null && study !== null && (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots);
 
   const runCompare = useCallback(
     async (
@@ -139,9 +148,12 @@ export function App() {
       caseId: string,
       slots: 0 | 1 | 2,
       nextTab: ActiveTab,
+      restoreSet?: string,
     ): Promise<CompareResponse | null> => {
       const requestId = nextRequestId("cmp");
       latestCompareReqRef.current = requestId;
+      latestRouteReqRef.current = "";
+      setRouteLoading(false);
       setComparing(true);
       setUiError(null);
       setRouteData(null); // Clear stale itinerary until matching /route arrives
@@ -171,9 +183,9 @@ export function App() {
           res.blocked_reason || res.roles.recommended.length === 0
             ? "none"
             : planIdsToSetId(res.roles.recommended[0]);
-        setSelectedSetId(recSetId);
+        setSelectedSetId(restoreSet && !res.blocked_reason && res.rows.some(row=>row.set_id===restoreSet) ? restoreSet : recSetId);
 
-        if (res.blocked_reason && nextTab === "recovered") {
+        if ((res.blocked_reason || !res.rows.length) && nextTab === "recovered") {
           setActiveTab("disrupted");
         } else {
           setActiveTab(nextTab);
@@ -215,11 +227,12 @@ export function App() {
       setId: string,
       originId: string,
       facilityId: string,
-      allowRetryOn404RunId = true,
     ) => {
       if (!originId || !facilityId) return;
       const requestId = nextRequestId("rte");
       latestRouteReqRef.current = requestId;
+      setRouteData(null);
+      setUiError(e=>e?.retryKind==="route"?null:e);
       setRouteLoading(true);
 
       try {
@@ -234,30 +247,27 @@ export function App() {
         });
 
         if (latestRouteReqRef.current !== requestId) return;
+        retried.current=false;
         setRouteData(res);
       } catch (err) {
         if (latestRouteReqRef.current !== requestId) return;
 
         // Contract C Rule #11: if run_id missing (404 after backend restart), re-run /compare once & retry /route once
         if (
-          allowRetryOn404RunId &&
+          !retried.current &&
           err instanceof ContractCError &&
           err.status === 404 &&
           err.field === "run_id"
         ) {
-          const refreshed = await runCompare(
+          retried.current=true;
+          await runCompare(
             targetStudy,
             activeCompare.case_id,
             activeCompare.slots as 0 | 1 | 2,
-            activeTab,
+            lastTab.current,
+            setId,
           );
-          if (refreshed) {
-            const refreshedSet =
-              refreshed.blocked_reason || refreshed.roles.recommended.length === 0
-                ? "none"
-                : planIdsToSetId(refreshed.roles.recommended[0]);
-            await runRoute(targetStudy, refreshed, refreshedSet, originId, facilityId, false);
-          }
+          // The route effect issues one retry for the refreshed comparison.
           return;
         }
 
@@ -285,15 +295,17 @@ export function App() {
         }
       }
     },
-    [activeTab, runCompare],
+    [runCompare],
   );
 
   // Initial load: GET /study -> bootstrap POST /compare (slots: 0) while staying on Baseline (Rule #4)
   const loadStudyAndBootstrap = useCallback(async () => {
+    const ticket = ++latestStudy.current;
     setLoadingStudy(true);
     setUiError(null);
     try {
       const s = await fetchStudy();
+      if (ticket !== latestStudy.current) return;
       setStudy(s);
       const initCase = defaultCaseId(s);
       const [initOrigin, initFac] = defaultOriginFacility(s);
@@ -307,6 +319,7 @@ export function App() {
         await runCompare(s, initCase, 0, "baseline");
       }
     } catch (err) {
+      if(ticket !== latestStudy.current) return;
       if (err instanceof ContractCError) {
         setUiError({
           status: err.status,
@@ -326,7 +339,7 @@ export function App() {
         });
       }
     } finally {
-      setLoadingStudy(false);
+      if(ticket===latestStudy.current) setLoadingStudy(false);
     }
   }, [runCompare]);
 
@@ -336,23 +349,32 @@ export function App() {
 
   // Fetch /route whenever compare run, selectedSetId, origin, or facility changes
   useEffect(() => {
-    if (!study || !compare || !selectedOriginId || !selectedFacilityId) return;
+    if (comparing || !study || !compare || !selectedOriginId || !selectedFacilityId) return;
     void runRoute(study, compare, selectedSetId, selectedOriginId, selectedFacilityId);
-  }, [study, compare, selectedSetId, selectedOriginId, selectedFacilityId, runRoute]);
+  }, [study, compare, selectedSetId, selectedOriginId, selectedFacilityId, runRoute, comparing]);
 
   const selectedRow: PlanRow | null = useMemo(() => {
     if (!compare || compare.rows.length === 0) return null;
     return compare.rows.find((r) => r.set_id === selectedSetId) ?? compare.rows[0];
   }, [compare, selectedSetId]);
 
+  const showDecision = () => requestAnimationFrame(()=>{
+    const panel = document.querySelector<HTMLElement>(".decision");
+    if (panel && !panel.closest("[hidden]")) panel.scrollIntoView({block:"nearest"});
+  });
+
   const handleApply = () => {
     if (!study || !draftCaseId) return;
     const nextTab: ActiveTab = draftSlots === 0 ? "disrupted" : "recovered";
-    void runCompare(study, draftCaseId, draftSlots, nextTab);
+    setInspect(false);
+    void runCompare(study, draftCaseId, draftSlots, nextTab).then(result=>{if(result)showDecision()});
   };
 
   const handleReset = () => {
     if (!study) return;
+    document.querySelector(".side-scroll")?.scrollTo({top:0});
+    setInspect(false);
+    setResetMap(n=>n+1);
     const initCase = defaultCaseId(study);
     const [initOrigin, initFac] = defaultOriginFacility(study);
     setDraftCaseId(initCase);
@@ -379,346 +401,214 @@ export function App() {
     if (uiError.retryKind === "study" || !study) {
       void loadStudyAndBootstrap();
     } else if (uiError.retryKind === "compare") {
-      handleApply();
+      if (!compare && draftSlots===0) void runCompare(study,draftCaseId,0,"baseline");
+      else handleApply();
     } else if (uiError.retryKind === "route" && compare) {
       void runRoute(study, compare, selectedSetId, selectedOriginId, selectedFacilityId);
     }
   };
 
-  if (loadingStudy && !study) {
-    return (
-      <div style={{ padding: 24 }}>
-        <h1>Nirbadh</h1>
-        <p>Loading the transport network…</p>
-      </div>
-    );
-  }
-
-  if (!study) {
-    return (
-      <div style={{ padding: 24, maxWidth: 640 }}>
-        <h1>Nirbadh — Study Unavailable</h1>
-        <div className="callout callout-restricted">
-          <strong>Error {uiError?.status || ""}:</strong>{" "}
-          {uiError?.message ?? "Unable to load study."}
-          {uiError?.requestId && (
-            <div style={{ marginTop: 4 }}>
-              <code>request_id: {uiError.requestId}</code>
-            </div>
-          )}
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => void loadStudyAndBootstrap()}
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  const brand = <div className="brand">
+    <img src="/nirbadh.svg" alt="" width="36" height="36" />
+    <h1>Nirbadh</h1>
+  </div>;
+  if (!study || !study.cases.length) return (
+    <main className="bootstrap">
+      {brand}
+      <ThemeSwitch dark={dark} setDark={setDark} />
+      {loadingStudy ? <div role="status"><LoaderCircle className="spin"/> Loading the transport network…</div> :
+        <div role="alert"><h2>{study ? "No scenarios in this study" : "Study unavailable"}</h2>
+          <p>{uiError?.message || "Load a study with at least one disruption scenario."}</p>
+          {uiError?.requestId && <code>{uiError.requestId}</code>}
+          <button className="btn btn-primary" onClick={loadStudyAndBootstrap}><RotateCcw/> Retry</button>
+        </div>}
+    </main>
+  );
 
   const demo = async () => {
     const scenario = defaultCaseId(study);
     setDraftCaseId(scenario);
     setDraftSlots(1);
-    if (
-      isMumbaiStudy(study) &&
-      study.origins.some((o) => o.id === "O_SEWREE_NAKA") &&
-      study.facilities.some((f) => f.id === "F_H_WADIA")
-    ) {
+    if (isMumbaiStudy(study) && study.origins.some(o=>o.id==="O_SEWREE_NAKA") && study.facilities.some(f=>f.id==="F_H_WADIA")) {
       setSelectedOriginId("O_SEWREE_NAKA");
       setSelectedFacilityId("F_H_WADIA");
     }
-    await runCompare(study, scenario, 1, "recovered");
+    setInspect(false);
+    if (await runCompare(study, scenario, 1, "recovered")) showDecision();
   };
 
-  const hasSyntheticFailures =
-    study.manifest.layer_status?.failures === "synthetic" ||
-    study.failures.some((f) => f.cause === "synthetic");
-
+  const mumbai = isMumbaiStudy(study);
+  const openInfo = (step:number) => { setGuide(step);info.current?.showModal(); };
+  const origin = study.origins.find(o=>o.id===selectedOriginId);
+  const facility = study.facilities.find(f=>f.id===selectedFacilityId);
+  const scenario = study.cases.find(c=>c.case_id===appliedCaseId);
+  const events = study.failures.filter(f=>scenario?.failure_ids?.includes(f.id));
+  const showing = compare && !comparing && routeData?.origin_id===selectedOriginId && routeData.facility_id===selectedFacilityId && routeData.run_id===compare.run_id && routeData.set_id===selectedSetId ? routeData : null;
+  const openTrip = () => {
+    setInspect(true);
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.scrollIntoView({block:"start"}));
+  };
+  const trip = showing?.[activeTab];
+  const blocked = Boolean(compare?.blocked_reason || !compare?.rows.length);
   return (
     <div className="app-shell">
+      <a href="#network" className="skip">Skip to map</a>
       <header className="app-header">
-        <div className="brand">
-          <Route size={24} />
-          <h1>Nirbadh</h1>
-        </div>
+        {brand}
         <div className="location">
-          <strong>
-            {isMumbaiStudy(study) && "Mumbai / "}
-            {study.manifest.area_label ?? study.study_id}
-          </strong>
-          <span>
-            {windowLabel(study.manifest.service_window)}
-            <span>{compare?.weight_profile_label ?? "Equal locations"}</span>
-          </span>
+          <MapPin/>
+          <div><strong>{mumbai && "Mumbai · "}{study.manifest.area_label ?? study.study_id}</strong>
+          <span>{windowLabel(study.manifest.service_window)}</span></div>
         </div>
+        <span className="simulation">{mumbai ? "Synthetic disruptions" : "Synthetic study"}</span>
         <div className="header-actions">
-          {hasSyntheticFailures && (
-            <span className="simulation">
-              <FlaskConical />
-              Synthetic disruptions
-            </span>
-          )}
-          <button
-            className="header-btn"
-            onClick={() => {
-              setGuide(0);
-              info.current?.showModal();
-            }}
-          >
-            <BookOpen />
-            Guide
-          </button>
-          <button
-            className="header-btn"
-            onClick={() => {
-              setGuide(-1);
-              info.current?.showModal();
-            }}
-          >
-            <CircleHelp />
-            Help
-          </button>
-          {document.fullscreenEnabled && (
-            <button
-              aria-label={fullscreen ? "Exit presentation" : "Present fullscreen"}
-              title="Presentation mode"
-              className="header-btn"
-              onClick={() =>
-                void (
-                  document.fullscreenElement
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen()
-                ).catch(() => setFullscreen(Boolean(document.fullscreenElement)))
-              }
-            >
-              {fullscreen ? <Minimize /> : <Maximize />}
-            </button>
-          )}
+          <button className="header-btn" aria-label="Guide" onClick={()=>openInfo(0)}><BookOpen/><span>Guide</span></button>
+          <button className="header-btn" aria-label="Help" onClick={()=>openInfo(-1)}><CircleHelp/><span>Help</span></button>
+          <ThemeSwitch dark={dark} setDark={setDark} />
+          {document.fullscreenEnabled &&
+            <button className="header-btn" aria-label={fullscreen ? "Exit presentation" : "Present fullscreen"} title="Presentation mode" onClick={()=>
+              void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(()=>setFullscreen(Boolean(document.fullscreenElement)))}>
+              {fullscreen ? <Minimize/> : <Maximize/>}
+            </button>}
         </div>
       </header>
       <dialog ref={info} aria-labelledby="help-heading" className="info-dialog">
-        <button
-          className="icon-button close"
-          aria-label="Close"
-          onClick={() => info.current?.close()}
-        >
-          <X />
-        </button>
-        {guide >= 0 ? (
-          <>
-            <span className="muted">
-              Guide {guide + 1} of {steps.length}
-            </span>
-            <h2 id="help-heading">{steps[guide][0]}</h2>
-            <p>{steps[guide][1]}</p>
-            <div className="actions">
-              <button className="btn" onClick={() => info.current?.close()}>
-                Skip guide
-              </button>
-              {guide > 0 && (
-                <button className="btn" onClick={() => setGuide(guide - 1)}>
-                  Back
-                </button>
-              )}
-              <button
-                className="btn btn-primary"
-                disabled={comparing}
-                onClick={() => {
-                  if (guide < steps.length - 1) {
-                    setGuide(guide + 1);
-                    return;
-                  }
-                  info.current?.close();
-                  void demo();
-                }}
-              >
-                {guide === steps.length - 1 ? "Run one-slot demo" : "Next"}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h2 id="help-heading">How to read this map</h2>
-            <p>
-              Pick a starting point and destination on the map or in Trip Explorer. Switch views to
-              compare the same trip before, during and after a disruption.
-            </p>
-            <p>
-              Each budget slot allows one reopening. Locations count equally. A plan can restore
-              access to a type of service while a particular site stays out of reach.
-            </p>
-            <p>
-              Automatic plans retain at least 70% of the best available critical access gain. Plans
-              from 60% to under 70% need review. Below 60% they are restricted. If no critical gain
-              is possible, the percentage does not apply.
-            </p>
-            <h3>Study details</h3>
-            <p>
-              {study.study_id} ({study.revision})<br />
-              {study.manifest.service_window}
-            </p>
-            {compare && (
-              <p>
-                Standard {compare.policy_version} / {compare.execution_mode.replace("_", " ")} /{" "}
-                {compare.compute_ms.toFixed(0)} ms
-                <br />
-                <code>{compare.run_id}</code>
-              </p>
-            )}
-            <p className="muted">
-              Synthetic scenarios for planning. Facility points are routing proxies. Actual
-              entrances and walking conditions are unverified.
-            </p>
-          </>
-        )}
-      </dialog>
-      <div>
-        <div className="header-controls" role="group" aria-label="Scenario controls">
-          <div className="ctrl-group">
-            <label htmlFor="case-select">
-              <b>1</b> Disruption scenario
-            </label>
-            <select
-              id="case-select"
-              className="ctrl-select"
-              value={draftCaseId}
-              onChange={(e) => setDraftCaseId(e.target.value)}
-            >
-              {study.cases.map((c) => (
-                <option key={c.case_id} value={c.case_id}>
-                  {caseName(c.case_id)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="ctrl-group">
-            <span>
-              <b>2</b> Reopening budget
-            </span>
-            <div className="slot-group" role="group" aria-label="Reopening budget">
-              {([0, 1, 2] as const).map((n) => (
-                <button
-                  key={n}
-                  className="slot-btn"
-                  aria-pressed={draftSlots === n}
-                  aria-label={n + (n === 1 ? " reopening" : " reopenings")}
-                  onClick={() => setDraftSlots(n)}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
+        <button className="icon-button close" aria-label="Close" onClick={()=>info.current?.close()}><X/></button>
+        {guide >= 0 ? <>
+          <div className="eyebrow"><BookOpen/> Guide · {guide+1} of {steps.length}</div>
+          <div className="guide-track">{steps.map(([title],i)=><button key={title} title={title} aria-label={title} aria-current={i===guide?"step":undefined} onClick={()=>setGuide(i)} className={i<=guide?"done":""}/>)}</div>
+          <h2 id="help-heading">{steps[guide][0]}</h2>
+          <p>{steps[guide][1]}</p>
+          {guide===steps.length-1 && mumbai && <p>The demo pins Sewree Naka to Wadia. Running manually keeps your current trip.</p>}
           <div className="actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={comparing || loadingStudy}
-              onClick={handleApply}
-            >
-              <Play />
-              {comparing ? "Analyzing…" : "Run analysis"}
-            </button>
-            <button className="btn btn-dark" onClick={handleReset}>
-              <RotateCcw />
-              Reset
-            </button>
+            <button className="text-button" onClick={()=>info.current?.close()}>Skip guide</button>
+            {guide>0 && <button className="btn" onClick={()=>setGuide(guide-1)}>Back</button>}
+            <button className="btn btn-primary" disabled={comparing} onClick={()=>{
+              if(guide<steps.length-1) setGuide(guide+1);
+              else { info.current?.close();void demo(); }
+            }}>{guide===steps.length-1?"Run one-slot demo":"Next"} <ArrowRight/></button>
           </div>
-          {compare && (
-            <span className="run-meta" title={compare.run_id}>
-              {compare.execution_mode.replace("_", " ")} / {compare.compute_ms.toFixed(0)} ms
-            </span>
-          )}
-        </div>
-        {uiError && (
-          <div className="status-banner status-error" role="alert">
-            <span>
-              <strong>HTTP {uiError.status || "ERR"}:</strong> {uiError.message}
-              {uiError.field ? ` (field: ${uiError.field})` : ""}
-              {uiError.requestId ? ` · request_id: ${uiError.requestId}` : ""}
-            </span>
-            <button type="button" className="btn" onClick={handleRetry}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {!uiError && compare && isPending && !comparing && (
-          <div className="status-banner status-pending" role="status" aria-live="polite">
-            <span>
-              <strong>Settings changed.</strong> Showing {caseName(appliedCaseId).toLowerCase()}{" "}
-              with {appliedSlots} reopening{appliedSlots === 1 ? "" : "s"}. Run analysis to update.
-            </span>
-            <button type="button" className="btn btn-primary" onClick={handleApply}>
-              Update
-            </button>
-          </div>
-        )}
-      </div>
-
+        </> : <>
+          <div className="eyebrow"><CircleHelp/> Help &amp; methods</div>
+          <h2 id="help-heading">Reading the network</h2>
+          <p>Pick an origin and a facility on the map or in Trip Explorer. The three views follow the same trip. Changes take effect when you run the analysis.</p>
+          <h3>What counts as recovery?</h3>
+          <p>One slot funds one reopening. Each location counts equally. Restoring access to a service category can still leave a specific site unreachable. See Detailed comparison for individual sites.</p>
+          <h3>How are plans ranked?</h3>
+          <p>Automatic plans retain at least 70% of the best critical access gain. From 60% to under 70% they need review. Below 60% they are restricted. When no critical gain is possible this percentage does not apply.</p>
+          {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines are schematic. The Tilak closure affects walking links only. Sewree isolation models a single 3.26 m connector.</p>}
+          <h3>Study details</h3>
+          <p>{study.study_id} · {study.revision}<br/>{windowLabel(study.manifest.service_window)}</p>
+          {compare && <p>{compare.policy_version} · {compare.execution_mode==="live"?"Local calculation":compare.execution_mode.replace("_"," ")} · {Math.round(compare.compute_ms)} ms<br/><code>{compare.run_id}</code></p>}
+          <button className="btn" onClick={()=>setGuide(0)}><BookOpen/> Open guide</button>
+        </>}
+      </dialog>
+      {uiError ? <div className="status-banner error" role="alert"><CircleHelp/>
+        <span>{uiError.retryKind==="compare" && compare && "Update failed. Previous results shown. "}{uiError.status ? "HTTP "+uiError.status+" · " : ""}{uiError.message} {uiError.field} {uiError.requestId}</span>
+        <button className="btn" onClick={handleRetry}>Retry</button>
+      </div> : comparing || isPending ? <div className="status-banner" role="status">
+        {comparing ? <><LoaderCircle className="spin"/> Analyzing scenario…</> : <>
+          <span>Unapplied changes. {compare && <>Showing {caseName(appliedCaseId).toLowerCase()} · {appliedSlots} slots.</>}</span>
+          <button className="text-button" onClick={()=>{setDraftCaseId(appliedCaseId);setDraftSlots(appliedSlots)}}>Undo</button>
+          <button className="btn" onClick={handleApply}>Update</button>
+        </>}
+      </div> : null}
       <main className="workspace">
-        <NetworkMap
-          focusTrip={focusTrip}
-          study={study}
-          compare={compare}
-          selectedRow={selectedRow}
-          routeData={routeData}
-          activeTab={activeTab}
-          onChangeTab={setActiveTab}
-          selectedOriginId={selectedOriginId}
-          selectedFacilityId={selectedFacilityId}
-          onSelectOrigin={setSelectedOriginId}
-          onSelectFacility={setSelectedFacilityId}
-          recoveredDisabled={Boolean(compare?.blocked_reason)}
-          isPending={isPending}
-        />
-
-        <aside className="right-panel" aria-label="Decision and route inspection">
-          <DecisionPanel
-            onDemo={demo}
-            study={study}
-            compare={compare}
-            selectedSetId={selectedSetId}
-            onSelectSetId={(setId) => {
-              setSelectedSetId(setId);
-              if (!compare?.blocked_reason) setActiveTab("recovered");
-            }}
-            isPending={isPending}
-          />
-
-          <TravelInspector
-            onView={setActiveTab}
-            onFocus={() => setFocusTrip((n) => n + 1)}
-            study={study}
-            activeTab={activeTab}
-            selectedOriginId={selectedOriginId}
-            selectedFacilityId={selectedFacilityId}
-            onSelectOrigin={setSelectedOriginId}
-            onSelectFacility={setSelectedFacilityId}
-            onPickProofTrip={handlePickProofTrip}
-            routeData={routeData}
-            routeLoading={routeLoading}
-            isPending={isPending}
-          />
+        <aside className="right-panel" aria-label="Analysis and trip inspection">
+          <nav className="side-switch" aria-label="Workspace">
+            <button aria-pressed={!inspect} onClick={()=>setInspect(false)}><SlidersHorizontal/>Scenario</button>
+            <button aria-pressed={inspect} onClick={openTrip}><Route/>Trip Explorer</button>
+          </nav>
+          <div className="side-scroll" hidden={inspect}>
+            <section className="controls" aria-label="Scenario controls">
+              <div className="section-title"><h2>Scenario setup</h2>
+                <button className="text-button reset" onClick={handleReset}><RotateCcw/>Reset</button>
+              </div>
+              <label htmlFor="case-select">Disruption scenario</label>
+              <div className="picker">
+                <TriangleAlert/>
+                <select id="case-select" value={draftCaseId} onChange={e=>setDraftCaseId(e.target.value)}>
+                  {study.cases.map(c=><option key={c.case_id} value={c.case_id}>{caseName(c.case_id)}</option>)}
+                </select><ChevronDown/>
+              </div>
+              <div className="budget-title">Reopening budget
+                <button className="text-button" aria-label="Explain reopening budget" title="One slot funds one reopening" onClick={()=>openInfo(2)}><CircleHelp/></button>
+              </div>
+              <div className="slot-group" role="group" aria-label="Reopening budget">
+                {([0,1,2] as const).map(n=>
+                  <button key={n} aria-pressed={draftSlots===n} aria-label={n+(n===1?" reopening":" reopenings")} onClick={()=>setDraftSlots(n)}>{n} {n===1?"slot":"slots"}</button>)}
+              </div>
+              <button className="btn btn-primary run" disabled={comparing||loadingStudy||!draftCaseId} onClick={handleApply}>
+                {comparing ? <><LoaderCircle className="spin"/>Analyzing…</>:<><Play fill="currentColor"/>Run analysis</>}
+              </button>
+            </section>
+            <DecisionPanel unavailable={uiError?.retryKind==="compare"} onDemo={demo} study={study} compare={compare} selectedSetId={selectedSetId}
+              onSelectSetId={id=>{
+                setSelectedSetId(id);
+                if(!blocked)setActiveTab("recovered");
+                requestAnimationFrame(()=>document.querySelector<HTMLElement>(".decision")?.scrollIntoView({block:"start"}));
+              }}
+              isPending={isPending || comparing}/>
+            {events.length>0 && <section className="events">
+              <div className="section-title"><h2>Scenario disruptions</h2><span className="count">{events.length}</span></div>
+              {events.map(event=>{
+                const clear = activeTab==="recovered" && selectedRow?.action_ids.some(id=>study.actions.find(a=>a.id===id)?.clears.includes(event.id));
+                return <div className="event" key={event.id}>
+                  {event.cause.includes("transit")?<BusFront/>:<Construction/>}
+                  <span>{failureName(event)}</span>
+                  <small className={activeTab==="baseline"?"normal":clear?"clear":"closed"}>{activeTab==="baseline"?"Planned":clear?"Restored":"Disrupted"}</small>
+                </div>;
+              })}
+            </section>}
+          </div>
+          <div className="side-scroll" hidden={!inspect}>
+            <TravelInspector onView={setActiveTab} onFocus={()=>setFocusTrip(n=>n+1)}
+              study={study} activeTab={activeTab} selectedOriginId={selectedOriginId}
+              selectedFacilityId={selectedFacilityId} onSelectOrigin={setSelectedOriginId}
+              onSelectFacility={setSelectedFacilityId} onPickProofTrip={handlePickProofTrip}
+              routeData={showing} routeLoading={routeLoading||comparing} isPending={isPending}/>
+          </div>
         </aside>
+        <NetworkMap dark={dark} resetMap={resetMap} focusTrip={focusTrip} study={study} compare={compare} selectedRow={selectedRow}
+          routeData={showing} activeTab={activeTab} onChangeTab={setActiveTab}
+          selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
+          onSelectOrigin={pickOrigin} onSelectFacility={pickFacility}
+          recoveredDisabled={blocked} isPending={isPending||comparing}
+          tripSummary={origin && facility && <button className={"quick-trip"+(trip && trip.status!=="reachable"?" unavailable":"")} onClick={openTrip} aria-label="Inspect pinned trip">
+            <Route/><span>{origin.label.split(" / ")[0]} <ArrowRight/> {facility.name}</span>
+            <strong>{trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—")}</strong><ChevronRight/>
+          </button>}
+        />
       </main>
-
-      <ComparisonStrip
-        study={study}
-        compare={compare}
-        selectedRow={selectedRow}
-        activeTab={activeTab}
-        selectedOriginId={selectedOriginId}
-        selectedFacilityId={selectedFacilityId}
-        onSelectOrigin={setSelectedOriginId}
-        onSelectFacility={setSelectedFacilityId}
-        isPending={isPending}
-      />
+      <ComparisonStrip study={study} compare={compare} selectedRow={selectedRow}
+        activeTab={activeTab} selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
+        onSelectOrigin={pickOrigin} onSelectFacility={pickFacility} isPending={isPending||comparing}/>
     </div>
   );
 }
 
 export default App;
+
+function ThemeSwitch({ dark, setDark }: { dark: boolean; setDark: (dark: boolean) => void }) {
+  const label = dark ? "Switch to light mode" : "Switch to dark mode";
+
+  function toggle() {
+    const theme = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = dark ? "#faf9f5" : "#202120";
+    setDark(!dark);
+    try {
+      localStorage.setItem("nirbadh-theme", theme);
+    } catch {
+      // The current session can still switch themes with storage disabled.
+    }
+  }
+
+  return (
+    <button type="button" className="header-btn theme-switch" aria-label={label} title={label} onClick={toggle}>
+      {dark ? <Sun /> : <Moon />}
+      <span>{dark ? "Light" : "Dark"}</span>
+    </button>
+  );
+}

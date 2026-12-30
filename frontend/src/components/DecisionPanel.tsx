@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useRef } from "react";
 import {
   ArrowRight,
   BadgeCheck,
-  ChevronDown,
+  TableProperties, X,
   CircleAlert,
   LockKeyhole,
   Signpost,
@@ -18,12 +18,12 @@ interface DecisionPanelProps {
   selectedSetId: string;
   onSelectSetId: (id: string) => void;
   isPending: boolean;
+  unavailable: boolean;
 }
 
 function planName(row: PlanRow, study: StudyResponse) {
   if (!row.action_ids.length) return "No action";
   return formatActionList(row.action_ids, study.actions)
-    .replace("Reopen Tilak Bridge carriageway", "Reopen Tilak Bridge walking links")
     .replace("Reopen Sewree Naka local access", "Reopen Sewree Naka access");
 }
 
@@ -32,14 +32,14 @@ export function DecisionPanel({
   compare,
   selectedSetId,
   onSelectSetId,
-  isPending,
+  isPending, unavailable,
   onDemo,
 }: DecisionPanelProps) {
-  const [details, setDetails] = useState(false);
+  const scores = useRef<HTMLDialogElement>(null);
   if (!compare || compare.blocked_reason || !compare.rows.length)
     return (
       <section className="card decision" role="status">
-        <h2>{compare ? "Ranking unavailable" : "Checking the network…"}</h2>
+        <h2>{compare || unavailable ? "Ranking unavailable" : "Checking the network…"}</h2>
         {compare && (
           <p>
             {compare.blocked_reason ?? "No feasible plans returned."} You can still explore the
@@ -66,7 +66,7 @@ export function DecisionPanel({
     .map((o) => location(o.id));
   const gaps = selected.recovered.global_gaps.map(siteName);
   const title = noBudget ? "No reopenings planned" : planName(selected, study);
-  const choices = Array.from(new Set([...recommended, ...usage, "none", ...raw, ...ids("review")]));
+  const choices = Array.from(new Set([...recommended, ...usage, "none", ...raw, ...ids("review"),selected.set_id]));
   const role = (id: string) =>
     id === "none"
       ? "No action"
@@ -76,7 +76,7 @@ export function DecisionPanel({
           ? "Usage-first"
           : raw.includes(id)
             ? "Raw winner"
-            : "Review";
+            : ids("review").includes(id) ? "Review" : "Selected plan";
   const Status =
     selected.status === "automatic"
       ? BadgeCheck
@@ -86,7 +86,7 @@ export function DecisionPanel({
   const secondary = compare.rows.find((r) => usage.includes(r.set_id));
   const rawWinner = compare.rows.find((r) => raw.includes(r.set_id));
   return (
-    <section className="card decision" aria-label="Recovery decision" aria-busy={isPending}>
+    <section className={"card decision" + (noBudget ? " no-budget" : "")} aria-label="Recovery decision" aria-busy={isPending}>
       <div className="section-title">
         <h2>
           <Signpost />
@@ -101,10 +101,10 @@ export function DecisionPanel({
               : selected.status.charAt(0).toUpperCase() + selected.status.slice(1)}
         </span>
       </div>
-      <div aria-live="polite">
+      <div aria-live="polite" className="result">
         <h3>{title}</h3>
         {noBudget ? (
-          <p>Set a budget of 1 or 2 to compare reopenings.</p>
+          <p>Choose 1 or 2 slots to compare plans.</p>
         ) : restored.length ? (
           <p>
             {Array.from(new Set(restored.map((p) => p.origin_id))).map((id) => (
@@ -140,6 +140,10 @@ export function DecisionPanel({
             <progress aria-label="Critical gain retained" max={1} value={selected.retention} />
           </div>
         )}
+        {!noBudget && selected.retention===null && <p>Benefit <strong>{fmtNum(selected.rb,3)} pts</strong>. No critical access gain is possible.</p>}
+        {compare.case_id === "TRANSIT" && tied && study.study_id==="mumbai-dadar-best212" && (
+          <p>Category scores tie. Check Dadar West to Municipal TB Hospital in Trip Explorer to see how the bus affects a specific journey.</p>
+        )}
         {tied && (
           <p>
             Joint top score.{" "}
@@ -168,7 +172,7 @@ export function DecisionPanel({
       </div>
       <div className="decision-actions">
         {noBudget ? (
-          <button className="text-button" disabled={isPending} onClick={onDemo}>
+          <button className="text-button demo" disabled={isPending} onClick={onDemo}>
             Try the one-slot demo <ArrowRight />
           </button>
         ) : (
@@ -185,8 +189,8 @@ export function DecisionPanel({
                   title={planName(row, study)}
                   onClick={() => onSelectSetId(id)}
                 >
-                  {label}
-                  {tied && id !== "none" ? " (" + planName(row, study) + ")" : ""}
+                  <span>{label}<small>{id==="none"?"Keep disruptions in place":planName(row,study)}</small></span>
+                  <strong>{fmtNum(row.rb,3)} pts</strong>
                 </button>
               );
             })}
@@ -194,17 +198,16 @@ export function DecisionPanel({
         )}
         <button
           className="text-button"
-          aria-expanded={details}
-          onClick={() => setDetails((v) => !v)}
-        >
-          {details ? "Hide scores" : noBudget ? "Scores" : "Why?"}
-          <ChevronDown />
+          aria-haspopup="dialog" onClick={()=>scores.current?.showModal()}>
+          <TableProperties/> {noBudget ? "Scores" : "Compare all plans"}
         </button>
       </div>
-      {details && (
-        <div className="scores">
+      <dialog ref={scores} aria-labelledby="scores-title" className="scores">
+          <div className="section-title"><h2 id="scores-title">Compare recovery plans</h2>
+            <button className="icon-button" aria-label="Close scores" onClick={()=>scores.current?.close()}><X/></button>
+          </div>
           <p>
-            {compare.decision_reason}.{" "}
+            {compare.decision_reason}{" "}
             {secondary && (
               <>
                 Usage-first counts baseline journeys using a repair target. Its leading option has{" "}
@@ -236,7 +239,7 @@ export function DecisionPanel({
                         className="text-button"
                         title={r.set_id}
                         aria-pressed={selectedSetId === r.set_id}
-                        onClick={() => onSelectSetId(r.set_id)}
+                        onClick={() => {onSelectSetId(r.set_id);scores.current?.close()}}
                       >
                         {planName(r, study)}
                       </button>
@@ -267,13 +270,13 @@ export function DecisionPanel({
               {id} — {reason}
             </p>
           ))}
+          {compare.warnings.map((warning,i)=><p key={i}>{warning}</p>)}
           {compare.excluded.map((e) => (
             <p key={e.set_id}>
               {e.set_id} — {e.reason}
             </p>
           ))}
-        </div>
-      )}
+        </dialog>
     </section>
   );
 }

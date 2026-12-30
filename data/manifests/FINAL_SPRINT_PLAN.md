@@ -47,9 +47,9 @@ flowchart LR
 
 The one-slot winner with all four failures stayed the Sewree connector in 7 of 7 walking-speed and bus-wait variants. Usage-first disagreed with the engine in 4 of 15 subsets, or 8 of 15 with doubled waits. Details: [ASSUMPTION_ROBUSTNESS.md](ASSUMPTION_ROBUSTNESS.md). Script and tests: `scripts/audit_assumptions.py`, `scripts/test_assumptions.py`.
 
-### 3.2 Lighting and step-free evidence — coverage done, what-if open
+### 3.2 Lighting and step-free evidence — coverage and what-if done
 
-Of 2,537 walkable OSM ways, 117 (4.6%) carry a `lit` tag, 251 (9.9%) a `surface` tag and 98 (3.9%) are stairs. No safety score is claimed. The step-free what-if needs a verified mapping from model edges to OSM ways and is **not computed**. Script and tests: `scripts/audit_access_layers.py`, `scripts/test_access_layers.py`.
+Of 2,537 walkable OSM ways, 117 (4.6%) carry a `lit` tag, 251 (9.9%) a `surface` tag and 98 (3.9%) are stairs. No safety score is claimed. Removing the **61 mapped `highway=steps` ways** (`126` directed edges, exact 1-to-1 `osm:way:<id>` mapping) in memory causes `0` lost / `22` delayed baseline trips (max `+28.1353 min`, `O_PAREL_TATA -> F_S_ELPHINSTONE`), pushes the Tilak marginal delay from `0.3738` to `4.2642 min`, delays `28` trips in `BOTH` (`0` newly lost), and leaves all 15 one-slot policy subsets unchanged. Absence of a `steps` tag does not certify wheelchair accessibility. Details: [ASSUMPTION_ROBUSTNESS.md](ASSUMPTION_ROBUSTNESS.md). Script and tests: `scripts/audit_access_layers.py`, `scripts/test_access_layers.py`.
 
 ## 4. Feature decisions
 
@@ -60,7 +60,7 @@ All avoid API and scoring changes.
 | F1 | Assumption-robustness evidence | Sachin; Srushti reproduces | Built locally (P8-T1) |
 | F2 | Regret card: plain sentence on what usage-first would cost, from existing response fields | Om; Srushti approves wording | Proposed |
 | F3 | Evidence receipt in the provenance drawer: study SHA, run ID, revision, synthetic/proxy/schematic tags | Om; Soham supplies git SHA if needed | Proposed |
-| F4 | Access-evidence coverage report | Sachin | Built locally (P8-T3). Step-free what-if open |
+| F4 | Access-evidence coverage and step-free what-if | Sachin | **Done locally** (`P8-T3`). Unmapped barriers remain unknown |
 | F5 | Failure-severity ladder as a static table in the evidence sheet or video | Srushti | Proposed. Live control rejected |
 | F6 | GitHub Actions CI and badge | Soham | Proposed |
 | F7 | Third-party and AI-tool disclosure | Sachin drafts; Soham links from README | Drafted (P8-T2). Team confirmations open |
@@ -105,8 +105,8 @@ Features F1–F4 and F7 should merge **before** the candidate freeze so the clea
 ### Sachin
 - **P8-T1** Assumption robustness. **Done locally**, see section 3.1.
 - **P8-T2** Third-party notice. **Drafted**. Needs project licence, AI statement, tile credit.
-- **P8-T3** Access coverage. **Done locally**. Step-free what-if open.
-- **P8-T4** Draft updated statuses for `FEATURES.md` and the task board (shared-docs PR). Open.
+- **P8-T3** Access coverage and step-free what-if. **Done locally** (`61` mapped `highway=steps` ways / `126` edges; baseline max `+28.1353 min`, Tilak marginal `0.3738 -> 4.2642 min`, 15/15 policy subsets unchanged). Absence of a `steps` tag does not certify wheelchair accessibility.
+- **P8-T4** Draft updated statuses for `FEATURES.md` and the task board. Waits for a dedicated shared-docs PR per `TEAM_RULES.md`.
 - **P8-T5** D3 packaging of `data/studies/mumbai/study.json` and `NOTICE.txt`. Open, waits on the team decision.
 - **P8-T6** Organizer-pack importer. Only if a pack exists.
 - **P8-T7** Repeat P4-T1, P5-T1 and P5-T5 on the frozen SHA. Open.

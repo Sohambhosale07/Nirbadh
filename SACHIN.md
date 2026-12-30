@@ -13,7 +13,7 @@
 
 ---
 
-**Latest review, 30 December 2026.** The [redesigned dashboard review](data/manifests/DASHBOARD_VALIDATION.md) covers the local `5ff1310` base. The frozen data and live API checks passed. Production installation and final demo sign-off remain open.
+**Latest review, 30 December 2026.** The [redesigned dashboard review](data/manifests/DASHBOARD_VALIDATION.md) passed **6/6** `check_dashboard.py` checks on `main` (`2d3c791`) after local locked install and build. The [step-free what-if](data/manifests/ASSUMPTION_ROBUSTNESS.md#step-free-what-if-mapped-highwaysteps-ways-excluded) (`P8-T3`) is also completed offline. Release remains held on the Tilak wording fix, `V7`/`V9` video, `P5-T4`/D4 access review, and final-candidate replay.
 
 ## Parallel Readiness Summary
 
@@ -207,7 +207,7 @@ Local branch `sachin/dashboard-validation` from PR #20 (`5ff1310`), including Sr
 
 | Task | Local result | Evidence or next checkpoint |
 |---|---|---|
-| P7-T1 · Check dependencies and build | Blocked | The old bundle and two missing packages were detected. Repeat the locked installation, type check, build and asset comparison on the release candidate. |
+| P7-T1 · Check dependencies and build | Verified locally on `2d3c791` | `npm --prefix frontend ci`, `tsc -b && vite build` (`1,591` modules), and `check_dashboard.py --port 8000` passed **6/6** in the primary checkout (`main` `2d3c791`). Repeat on the final frozen release commit after Om's UI changes. |
 | P7-T2 · Review the redesign | Diagnostic preview checked | Manual one-slot analysis retains Dadar East → Tata. The shortcut selects Sewree → Wadia. Repeat on the production bundle. |
 | P7-T3 · Review map and labels | Issue found | Both credits and proxy disclosures were present. Ask the UI owner to align the Tilak badge and comparison dialog with the walking-only action. |
 | P7-T4 · Check recovery metrics and journeys | Passed on local API | [Live checker](scripts/check_dashboard.py) passed all four API tests. The one-slot winner restored 24/24 category pairs while eight named Tata trips remained unavailable. |
@@ -222,7 +222,7 @@ Local branch `sachin/assumption-robustness` from `main` at `a627735`. Offline ch
 
 - **P8-T1 · Assumption robustness.** [Script](scripts/audit_assumptions.py), [tests](scripts/test_assumptions.py) and [results](data/manifests/ASSUMPTION_ROBUSTNESS.md). The one-slot winner with all four failures stayed the Sewree connector in 7 of 7 walking-speed and bus-wait variants. Usage-first disagreed in 4 of 15 subsets, or 8 of 15 with doubled waits.
 - **P8-T2 · Third-party disclosure.** [THIRD_PARTY_NOTICES.md](data/manifests/THIRD_PARTY_NOTICES.md) lists data, Python and frontend licences from installed metadata. Open items for the team: project licence, AI-assistance statement, tile credit in the video.
-- **P8-T3 · Access evidence.** [Script](scripts/audit_access_layers.py) and [tests](scripts/test_access_layers.py). Lighting is tagged on 4.6% of 2,537 walkable ways, so no safety score is claimed. The step-free what-if is not computed.
+- **P8-T3 · Access evidence & step-free what-if.** [Script](scripts/audit_access_layers.py), [tests](scripts/test_access_layers.py) and [report](data/manifests/ASSUMPTION_ROBUSTNESS.md#step-free-what-if-mapped-highwaysteps-ways-excluded). Lighting is tagged on 4.6% of 2,537 walkable ways, so no safety score is claimed. Removing `61` mapped `highway=steps` ways (`126` directed edges) gives `0` lost / `22` delayed baseline trips (max `+28.1353 min`), raises the Tilak marginal delay from `0.3738` to `4.2642 min`, delays `28` trips in `BOTH` (`0` newly lost), and leaves all 15 one-slot policy subsets unchanged. Unmapped barriers remain unknown; no wheelchair accessibility certification is claimed.
 - **Verification (`sachin/assumption-robustness`):** 55/55 root tests, 58/58 script tests (10 new), 101-file `check_clean_replay.py --full-repo`, 25/25 `check_v1_reconciliation.py`, and `validate_study.py --self-test` passed; frozen study `51c72e19...`, frontend, and API untouched.
 - **Not done and not claimed:** D3 shipping decision, organizer-pack importer, shared-document status updates (`FEATURES.md`, `MASTER_TASK_BOARD.md`, `.gitignore` need a dedicated shared PR), frontend features.
 - **Plan and assignments.** The full audit, issue list, plain-English decision notes and per-member tasks are in [FINAL_SPRINT_PLAN.md](data/manifests/FINAL_SPRINT_PLAN.md). The proposed `P8-*` IDs there are not yet on the shared task board.
