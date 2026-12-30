@@ -11,9 +11,30 @@ interface Story {
 }
 
 export const stories: Record<string, Story> = {
-  BOTH: { title: "Street + bus disruption", kind: "both", detail: "Combine a BEST 212 suspension with walking and access closures." },
-  STREET: { title: "Street and access closures", kind: "street", detail: "Close Tilak Bridge walking links plus Tata and Sewree approaches." },
+  BOTH: { title: "Street + bus disruption", kind: "both", detail: "Combine a BEST 212 suspension with one to three walking and access closures." },
+  STREET: { title: "Street and access closures", kind: "street", detail: "Start with Tilak Bridge walking links and add the Tata and Sewree approaches by severity." },
   TRANSIT: { title: "Bus service suspension", kind: "bus", detail: "BEST 212 stops running in direction 1. Other services continue." },
+  DRILL_BRIDGE: {
+    title: "Tilak Bridge damage",
+    kind: "bridge",
+    detail: "Damage closes the walking links on Tilak Bridge. Nearby footbridges stay open.",
+    trip: ["O_DADAR_E", "F_M_CSM"],
+    note: "Compare a short walking detour from Dadar East.",
+  },
+  DRILL_WATER: {
+    title: "Sewree Naka waterlogging",
+    kind: "water",
+    detail: "Heavy rain floods Sewree Naka's only modelled access link.",
+    trip: ["O_SEWREE_NAKA", "F_H_WADIA"],
+    note: "Check hospital access from the isolated location.",
+  },
+  DRILL_CRASH: {
+    title: "Crash near Tata Memorial",
+    kind: "crash",
+    detail: "A collision blocks the modelled entrance to Tata Memorial. Other hospitals remain open.",
+    trip: ["O_DADAR_E", "F_H_TATA"],
+    note: "Check which other hospital can still be reached.",
+  },
 };
 
 export function caseName(id: string) {
@@ -107,6 +128,7 @@ export function ScenarioPicker({
   disasterScenarios,
   activeScenarioId,
   onSelectDisasterScenario,
+  onClearDisasterScenario,
 }: {
   cases: CaseInfo[];
   value: string;
@@ -116,12 +138,48 @@ export function ScenarioPicker({
   disasterScenarios?: DisasterScenario[];
   activeScenarioId?: string | null;
   onSelectDisasterScenario?: (scenario: DisasterScenario) => void;
+  onClearDisasterScenario?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   if (mumbai && disasterScenarios && disasterScenarios.length > 0 && onSelectDisasterScenario) {
-    const activeScen =
-      disasterScenarios.find((s) => s.id === activeScenarioId) ?? disasterScenarios[0];
+    const activeScen = activeScenarioId
+      ? disasterScenarios.find((s) => s.id === activeScenarioId) ?? null
+      : null;
+    const currentCase = cases.find((c) => c.case_id === value);
+    const coreTitle = (c: CaseInfo) => caseName(c.case_id);
+    const coreDetail = (c: CaseInfo) =>
+      stories[c.case_id]?.detail ?? c.label ?? "Standard recovery study case";
+
+    const coreCases = cases.filter((c) => !c.case_id.startsWith("DRILL_"));
+    const drillCases = cases.filter((c) => c.case_id.startsWith("DRILL_"));
+    const renderStudyButton = (c: CaseInfo, isDrill: boolean) => {
+      const selected = !activeScen && c.case_id === value;
+      return (
+        <button
+          key={c.case_id}
+          aria-pressed={selected}
+          onClick={() => {
+            onClearDisasterScenario?.();
+            onSelect(c.case_id);
+            dialog.current?.close();
+          }}
+        >
+          <Scene kind={stories[c.case_id]?.kind ?? (isDrill ? "bridge" : "both")} />
+          <span>
+            <strong>{coreTitle(c)}</strong>
+            <small>{coreDetail(c)}</small>
+            <small className="scen-meta scen-meta-neutral">
+              {isDrill
+                ? "Recorded replay · 80 m/min · stairs allowed"
+                : "Live scoring · Budgets · 15/30/45 min · Backups"}
+            </small>
+          </span>
+          {selected ? <Check /> : <ArrowUpRight />}
+        </button>
+      );
+    };
+
     return (
       <>
         <button
@@ -131,18 +189,23 @@ export function ScenarioPicker({
           disabled={disabled}
           onClick={() => dialog.current?.showModal()}
         >
-          <Scene kind={(activeScen.category as Story["kind"]) || "disaster"} />
+          <Scene kind={activeScen ? ((activeScen.category as Story["kind"]) || "disaster") : (stories[value]?.kind ?? "both")} />
           <span>
             <small>
-              {CAT_LABELS[activeScen.category] ?? activeScen.category} · {activeScen.severity} ·{" "}
-              {disasterScenarios.length} scenarios
+              {activeScen
+                ? `Trip scenario · ${CAT_LABELS[activeScen.category] ?? activeScen.category} · ${activeScen.severity}`
+                : value.startsWith("DRILL_")
+                  ? "Recorded drill · replay"
+                  : `Core study · ${coreCases.length} live · ${drillCases.length} drills`}
             </small>
-            <strong>{activeScen.title}</strong>
+            <strong>{activeScen ? activeScen.title : (currentCase ? coreTitle(currentCase) : value)}</strong>
           </span>
           <ChevronDown />
         </button>
         <p className="scenario-scope">
-          {activeScen.summary}
+          {activeScen
+            ? `${activeScen.summary} (Trip Explorer overlay — Decision Panel stays on the core study.)`
+            : stories[value]?.detail ?? currentCase?.label}
         </p>
         <dialog
           className="scenario-index"
@@ -154,7 +217,7 @@ export function ScenarioPicker({
         >
           <div>
             <div className="index-head">
-              <h2 id="scenario-index-title">Choose a disaster or disruption scenario</h2>
+              <h2 id="scenario-index-title">Choose a scenario</h2>
               <button
                 className="icon-button"
                 aria-label="Close scenarios"
@@ -164,15 +227,23 @@ export function ScenarioPicker({
               </button>
             </div>
             <p>
-              {disasterScenarios.length} realistic Mumbai disruption scenarios. Selecting one
-              blocks the real damaged roads, bridges, or buses in bright red and finds all viable
-              alternate routes with safety, hospital, and police details.
+              Core study cases run live recovery scoring, reopening budgets, 15/30/45 min reach rings, and backup routes. Recorded drills replay single incidents at 80 m/min. Trip scenarios below test synthetic corridor disruptions in Trip Explorer.
             </p>
             <div className="scenario-groups">
               <section>
-                <h3>Disaster &amp; Disruption Scenarios ({disasterScenarios.length})</h3>
+                <h3>Core recovery study ({coreCases.length})</h3>
+                {coreCases.map((c) => renderStudyButton(c, false))}
+              </section>
+              {drillCases.length > 0 && (
+                <section>
+                  <h3>Recorded incident drills ({drillCases.length})</h3>
+                  {drillCases.map((c) => renderStudyButton(c, true))}
+                </section>
+              )}
+              <section>
+                <h3>Synthetic trip disruption scenarios ({disasterScenarios.length})</h3>
                 {disasterScenarios.map((sc) => {
-                  const selected = sc.id === activeScen.id;
+                  const selected = sc.id === activeScen?.id;
                   const impactText =
                     sc.expected_baseline_min !== null && sc.expected_disrupted_min !== null
                       ? `${sc.expected_baseline_min} → ${sc.expected_disrupted_min} min detour`
@@ -191,9 +262,7 @@ export function ScenarioPicker({
                       <Scene kind={(sc.category as Story["kind"]) || "disaster"} />
                       <span>
                         <strong>{sc.title}</strong>
-                        <small>
-                          {sc.summary}
-                        </small>
+                        <small>{sc.summary}</small>
                         <small className={`scen-meta sev-${sc.severity.toLowerCase()}`}>
                           {CAT_LABELS[sc.category] ?? sc.category} · {sc.severity} · {impactText}
                         </small>

@@ -67,7 +67,7 @@ def check_bundle(config: dict, ignore_text: str) -> None:
     for name in (*assets, "backend/**", "nirbadh/**", "scripts/validate_study.py"):
         check(name in bundle, f"Missing from api/index.py includeFiles: {name}")
 
-    for name in (*assets, "api/index.py", "backend/planning.py", "backend/mobility.py", "scripts/validate_study.py",
+    for name in (*assets, "api/index.py", "backend/places.py", "backend/planning.py", "backend/mobility.py", "scripts/validate_study.py",
                  "requirements.txt", "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
                  "frontend/public/mumbai-context.json", "frontend/public/mumbai-drills.json"):
         check((REPO_ROOT / name).is_file(), f"Missing required deployment file: {name}")
@@ -129,7 +129,7 @@ def main() -> None:
     check_bundle(config, VERCEL_IGNORE.read_text(encoding="utf-8"))
     check(config.get("outputDirectory") == "frontend/dist", "Unexpected outputDirectory")
     rewrites = {r["source"]: r["destination"] for r in config.get("rewrites", [])}
-    for route in ("/study", "/compare", "/route", "/healthz"):
+    for route in ("/study", "/compare", "/route", "/trips", "/healthz"):
         check(rewrites.get(route) == "/api/index.py", f"Missing rewrite for {route}")
 
     print(f"Packaged Mumbai study: {DEFAULT_STUDY.stat().st_size:,} bytes")
@@ -184,6 +184,40 @@ def main() -> None:
                 check(route_res.json()["baseline"]["status"] == "reachable", "Missing baseline route")
         check(len(runs) == 9, "Expected 9 distinct run_ids across 3 cases x 3 budgets")
         print("Passed /healthz, /study, 9 comparisons and 9 trip requests")
+        t_perf = perf_counter()
+        perf_trip = client.post(
+            "/trips",
+            json=dict(
+                identity,
+                from_id="O_HINDMATA",
+                to_id="F_H_PURANDARE",
+                stage="baseline",
+                case_id="BOTH",
+                level="default",
+                pace=80,
+                mode="standard",
+                request_id="vercel-trips-perf",
+            ),
+        )
+        perf_trip.raise_for_status()
+        perf_ms = (perf_counter() - t_perf) * 1000
+        perf_json = perf_trip.json()
+        check(perf_json["status"] == "reachable" and perf_json["routes"], "Missing /trips baseline routes")
+        check(perf_ms < 2500, f"/trips O_HINDMATA->F_H_PURANDARE too slow: {perf_ms:.0f} ms")
+        scen_trip = client.post(
+            "/trips",
+            json=dict(
+                identity,
+                from_id="O_DADAR_E",
+                to_id="F_H_TATA",
+                stage="disrupted",
+                scenario_id="SCEN_TATA_APPROACH_CRASH",
+                request_id="vercel-trips-scen",
+            ),
+        )
+        scen_trip.raise_for_status()
+        check(scen_trip.json()["status"] == "no path", "Expected no path for SCEN_TATA_APPROACH_CRASH")
+        print(f"Passed /trips smoke & perf checks (O_HINDMATA->F_H_PURANDARE in {perf_ms:.0f} ms)")
         check_planning(client, study)
         print("Passed planning evidence, light/moderate outages, avoided steps and cross-worker replay")
 

@@ -29,6 +29,7 @@ EMPTY_SET_ID = "none"
 WIRE_WEIGHT_PROFILE = "equal_locations"
 DISPLAY_WEIGHT_LABEL = "equal locations"
 MAX_CACHED_ROUTES = 128
+MAX_CACHED_TRIPS = 64
 
 
 def canonical_sha256(payload: dict[str, Any]) -> str:
@@ -261,6 +262,9 @@ class LoadedStudy:
     profile_impacts: dict[int, dict[str, Any]] = field(default_factory=dict)
     places_index: dict[str, dict[str, Any]] = field(default_factory=dict)
     trip_planner: dict[str, Any] | None = None
+    features_by_id: dict[str, dict[str, Any]] = field(default_factory=dict)
+    lit_edges: set[str] = field(default_factory=set)
+    step_edges: set[str] = field(default_factory=set)
 
 
 class StudyService:
@@ -274,6 +278,7 @@ class StudyService:
         # replayable for older clients, but bound the much larger route space.
         self._runs: dict[str, _CachedRun] = {}
         self._route_cache: OrderedDict[tuple[str, str, str, str], dict[str, Any]] = OrderedDict()
+        self._trips_cache: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
         self._load(study_path=study_path, raw_study=raw_study)
 
     def _load(self, study_path: Path | None, raw_study: dict[str, Any] | None) -> None:
@@ -406,9 +411,15 @@ class StudyService:
             if study_sha == planning.MUMBAI_SHA:
                 for tp_path in tp_candidates:
                     if tp_path.is_file():
-                        loaded_tp = json.loads(tp_path.read_text(encoding="utf-8"))
-                        if loaded_tp.get("study_sha256") == study_sha:
-                            trip_planner_data = loaded_tp
+                        try:
+                            loaded_tp = json.loads(tp_path.read_text(encoding="utf-8"))
+                            if isinstance(loaded_tp, dict) and loaded_tp.get("study_sha256") == study_sha:
+                                trip_planner_data = loaded_tp
+                                break
+                        except (OSError, ValueError):
+                            study_payload.setdefault("display_warnings", []).append(
+                                "Optional trip_planner.json could not be loaded; alternate trip overlays disabled."
+                            )
                             break
             if trip_planner_data is not None:
                 study_payload["ride_geometries"] = trip_planner_data.get("ride_geometries")
@@ -416,13 +427,21 @@ class StudyService:
                 crowding = trip_planner_data.get("crowding") or {}
                 study_payload["crowding_meta"] = {
                     "time_period": crowding.get("time_period"),
-                    "basis": crowding.get("basis"),
+                    "basis": "Illustrative rule-based morning-peak estimate (not live ridership or headway math)",
                     "is_estimated": crowding.get("is_estimated", True),
                 }
                 study_payload["geometry_source"] = trip_planner_data.get("geometry_source")
                 study_payload["police_stations"] = trip_planner_data.get("police_stations")
                 study_payload["hospitals"] = trip_planner_data.get("hospitals")
                 study_payload["disaster_scenarios"] = trip_planner_data.get("disaster_scenarios")
+
+            features_by_id = {
+                str(f.get("properties", {}).get("feature_id") or f.get("id") or ""): f
+                for f in data.get("features", {}).get("features", [])
+            }
+            plan_data = study_payload.get("planning") or {}
+            lit_edges = set(plan_data.get("lit_edges", ()))
+            step_edges = set(plan_data.get("step_edges", ()))
 
             self.loaded = LoadedStudy(
                 raw=data,
@@ -442,6 +461,9 @@ class StudyService:
                 services=mobility.service_assets(study, raw_edges) if study_sha == planning.MUMBAI_SHA else {},
                 places_index=places_index,
                 trip_planner=trip_planner_data,
+                features_by_id=features_by_id,
+                lit_edges=lit_edges,
+                step_edges=step_edges,
             )
             self.load_error = None
         except (OSError, json.JSONDecodeError, ContractAError, ValueError, KeyError, TypeError) as exc:
@@ -908,11 +930,15 @@ class StudyService:
         if to_id not in loaded.places_index:
             raise APIError(404, f"Unknown to_id: {to_id!r}", field="to_id", request_id=request_id)
 
+        req_case_id = req.get("case_id", "BOTH")
+        if req_case_id not in loaded.cases:
+            raise APIError(404, f"Unknown case_id: {req_case_id!r}", field="case_id", request_id=request_id)
+
         scenario_params = {
             "study_id": loaded.study_id,
             "revision": loaded.revision,
             "request_id": request_id,
-            "case_id": req.get("case_id", "BOTH") if req.get("case_id") in loaded.cases else next(iter(loaded.cases)),
+            "case_id": req_case_id,
             "level": req.get("level", "default"),
             "pace": req.get("pace", 80),
             "mode": req.get("mode", "standard"),
@@ -923,48 +949,124 @@ class StudyService:
 
         scenario_id = req.get("scenario_id")
         scenario_obj: dict[str, Any] | None = None
-        if scenario_id and loaded.trip_planner:
+        if scenario_id:
+            if not loaded.trip_planner:
+                raise APIError(404, f"Unknown scenario_id: {scenario_id!r}", field="scenario_id", request_id=request_id)
             scenario_obj = next(
                 (sc for sc in loaded.trip_planner.get("disaster_scenarios", []) if sc["id"] == scenario_id),
                 None,
             )
+            if scenario_obj is None:
+                raise APIError(404, f"Unknown scenario_id: {scenario_id!r}", field="scenario_id", request_id=request_id)
 
         active_failures: tuple[str, ...] = ()
         blocked_assets: tuple[str, ...] = ()
         damaged_labels: list[str] | None = None
         scenario_title: str | None = None
+        run_id = req.get("run_id")
+        set_id = req.get("set_id")
 
         if scenario_obj is not None:
             scenario_title = scenario_obj["title"]
             damaged_labels = list(scenario_obj.get("damaged_labels", []))
-            if stage == "disrupted":
+            # Standalone disaster scenarios carry no repair plan: keep them disrupted on both
+            # disrupted and recovered stages rather than faking full baseline restoration.
+            if stage in {"disrupted", "recovered"}:
                 blocked_assets = tuple(scenario_obj["damaged_assets"])
         elif req.get("blocked_assets"):
-            if stage == "disrupted":
+            if stage in {"disrupted", "recovered"}:
                 blocked_assets = tuple(req["blocked_assets"])
         elif stage == "disrupted":
             active_failures = tuple(failure_ids)
         elif stage == "recovered":
-            run_id = req.get("run_id")
-            set_id = req.get("set_id")
-            if run_id and set_id and run_id in self._runs and set_id in self._runs[run_id].set_to_plan:
-                comp = self._runs[run_id].comparison
-                plan = self._runs[run_id].set_to_plan[set_id]
-                active_failures = tuple(comp.rows[plan].recovered.state.active)
+            if run_id and run_id in self._runs:
+                cached_run = self._runs[run_id]
+                cp = cached_run.compare_payload
+                if cp["case_id"] != req_case_id or cp["level"] != scenario_params["level"]:
+                    raise APIError(
+                        409,
+                        "Scenario case_id/level does not match run_id",
+                        field="run_id",
+                        request_id=request_id,
+                    )
+                if cached_run.comparison.blocked_reason is not None:
+                    if set_id and set_id != EMPTY_SET_ID:
+                        raise APIError(
+                            404,
+                            f"Unknown set_id {set_id!r} for blocked comparison; use {EMPTY_SET_ID!r}",
+                            field="set_id",
+                            request_id=request_id,
+                        )
+                    active_failures = tuple(failure_ids)
+                else:
+                    target_set_id = set_id or EMPTY_SET_ID
+                    if target_set_id not in cached_run.set_to_plan:
+                        raise APIError(
+                            404,
+                            f"Unknown set_id: {target_set_id!r}",
+                            field="set_id",
+                            request_id=request_id,
+                        )
+                    plan = cached_run.set_to_plan[target_set_id]
+                    active_failures = tuple(cached_run.comparison.rows[plan].recovered.state.active)
+            elif set_id and set_id != EMPTY_SET_ID:
+                # Stateless fallback for cold serverless workers where run_id is not cached in memory.
+                case_actions = _filter_case_actions(loaded.actions, frozenset(failure_ids))
+                actions_by_id = {a.id: a for a in case_actions}
+                raw_parts = [part for part in set_id.split("+") if part]
+                canonical = "+".join(sorted(raw_parts))
+                if (
+                    not raw_parts
+                    or len(raw_parts) > 2
+                    or len(set(raw_parts)) != len(raw_parts)
+                    or set_id != canonical
+                    or any(aid not in actions_by_id for aid in raw_parts)
+                ):
+                    raise APIError(
+                        404,
+                        f"Unknown set_id: {set_id!r}",
+                        field="set_id",
+                        request_id=request_id,
+                    )
+                chosen = set(raw_parts)
+                for aid in raw_parts:
+                    act = actions_by_id[aid]
+                    if not set(act.requires).issubset(chosen) or (set(act.conflicts) & chosen):
+                        raise APIError(
+                            404,
+                            f"Infeasible set_id: {set_id!r}",
+                            field="set_id",
+                            request_id=request_id,
+                        )
+                cleared: set[str] = set()
+                for aid in raw_parts:
+                    cleared.update(actions_by_id[aid].clears)
+                active_failures = tuple(fid for fid in failure_ids if fid not in cleared)
             else:
                 active_failures = tuple(failure_ids)
+
+        cache_key = (
+            loaded.study_sha256,
+            from_id,
+            to_id,
+            stage,
+            req_case_id,
+            scenario_params["level"],
+            scenario_params["pace"],
+            scenario_params["mode"],
+            scenario_id,
+            blocked_assets,
+            active_failures,
+            req.get("limit", 12),
+        )
+        cached = self._trips_cache.get(cache_key)
+        if cached is not None:
+            self._trips_cache.move_to_end(cache_key)
+            return {**cached, "request_id": request_id}
 
         from_place = loaded.places_index[from_id]
         to_place = loaded.places_index[to_id]
         to_facility = next((f for f in study.facilities if f.id == to_id), None)
-
-        features_by_id = {
-            str(f.get("properties", {}).get("feature_id") or f.get("id") or ""): f
-            for f in loaded.raw.get("features", {}).get("features", [])
-        }
-        plan_data = loaded.study_payload.get("planning") or {}
-        lit_edges = set(plan_data.get("lit_edges", ()))
-        step_edges = set(plan_data.get("step_edges", ()))
 
         result = places.find_alternate_routes(
             study,
@@ -976,12 +1078,13 @@ class StudyService:
             limit=req.get("limit", 12),
             to_facility=to_facility,
             blocked_assets=blocked_assets,
-            features_by_id=features_by_id,
-            lit_edges=lit_edges,
-            step_edges=step_edges,
+            features_by_id=loaded.features_by_id,
+            lit_edges=loaded.lit_edges,
+            step_edges=loaded.step_edges,
+            only_detours_if_affected=(stage == "disrupted" or scenario_obj is not None or bool(blocked_assets)),
         )
 
-        return {
+        response = {
             "study_id": loaded.study_id,
             "revision": loaded.revision,
             "request_id": request_id,
@@ -1002,3 +1105,7 @@ class StudyService:
             "crowding_meta": loaded.study_payload.get("crowding_meta"),
             "geometry_source": loaded.study_payload.get("geometry_source"),
         }
+        self._trips_cache[cache_key] = response
+        if len(self._trips_cache) > MAX_CACHED_TRIPS:
+            self._trips_cache.popitem(last=False)
+        return response

@@ -119,6 +119,10 @@ def build_places(
     return places
 
 
+def _is_connector(edge_id: str) -> bool:
+    return edge_id.startswith(("attach_", "entrance_", "stop_attach_"))
+
+
 def _dijkstra_path(
     start: str,
     targets: set[str],
@@ -126,20 +130,29 @@ def _dijkstra_path(
     edge_map: dict[str, Edge],
     *,
     walk_only: bool = False,
-    blocked_services: set[str] | None = None,
+    blocked_services: frozenset[str] | set[str] | None = None,
     penalties: dict[str, float] | None = None,
     blocked_edges: set[str] | None = None,
     service_of_edge: dict[str, str] | None = None,
 ) -> tuple[Edge, ...] | None:
-    best: dict[str, tuple[float, int, tuple[str, ...]]] = {start: (0.0, 0, ())}
-    queue: list[tuple[tuple[float, int, tuple[str, ...]], str]] = [(best[start], start)]
+    # Parent pointers + monotonic tie counter avoid O(L) tuple copies & comparisons on every push.
+    best: dict[str, tuple[float, int]] = {start: (0.0, 0)}
+    parent: dict[str, tuple[str, Edge]] = {}
+    seq = 0
+    queue: list[tuple[float, int, int, str]] = [(0.0, 0, 0, start)]
     while queue:
-        label, node = heappop(queue)
-        if label != best[node]:
+        cost, boardings, _, node = heappop(queue)
+        cur = best.get(node)
+        if cur is None or (cost, boardings) != cur:
             continue
         if node in targets:
-            return tuple(edge_map[eid] for eid in label[2])
-        cost, boardings, path = label
+            rev: list[Edge] = []
+            while node in parent:
+                prev, edge = parent[node]
+                rev.append(edge)
+                node = prev
+            rev.reverse()
+            return tuple(rev)
         for edge in outgoing.get(node, ()):
             if blocked_edges and edge.id in blocked_edges:
                 continue
@@ -150,10 +163,13 @@ def _dijkstra_path(
                 if svc and svc in blocked_services:
                     continue
             mult = penalties.get(edge.id, 1.0) if penalties else 1.0
-            cand = (cost + edge.minutes * mult, boardings + (edge.kind == "board"), path + (edge.id,))
-            if edge.end not in best or cand < best[edge.end]:
+            cand = (cost + edge.minutes * mult, boardings + (edge.kind == "board"))
+            prev_best = best.get(edge.end)
+            if prev_best is None or cand < prev_best:
                 best[edge.end] = cand
-                heappush(queue, (cand, edge.end))
+                parent[edge.end] = (node, edge)
+                seq += 1
+                heappush(queue, (cand[0], cand[1], seq, edge.end))
     return None
 
 
@@ -176,7 +192,7 @@ def _route_signature(edges: tuple[Edge, ...], service_of_edge: dict[str, str]) -
             svc = service_of_edge.get(e.id, e.asset)
             if not services or services[-1] != svc:
                 services.append(svc)
-        if not e.id.startswith("attach_") and e.kind in {"walk", "ride"}:
+        if not _is_connector(e.id) and e.kind in {"walk", "ride"}:
             core_edges.add(e.id)
     if not core_edges:
         core_edges = {e.id for e in edges}
@@ -236,24 +252,22 @@ def _summarize_crowding(
         return None, ride_entries
 
     assert worst is not None
-    if worst["level"] == "unknown" or (has_unknown and worst["level"] == "low"):
-        summary = {
-            "level": worst["level"],
-            "label": "Crowding unknown" if worst["level"] == "unknown" else f"{worst['label']} (partial unknown)",
-            "is_estimated": worst.get("is_estimated", False),
-            "source": worst.get("source", ""),
-            "direction": worst.get("direction", ""),
-            "time_period": worst.get("time_period", ""),
-        }
+    if worst["level"] == "unknown":
+        label = "Crowding unknown"
+    elif has_unknown:
+        label = f"{worst['label']} (partial unknown)"
     else:
-        summary = {
-            "level": worst["level"],
-            "label": worst["label"],
-            "is_estimated": worst.get("is_estimated", False),
-            "source": worst.get("source", ""),
-            "direction": worst.get("direction", ""),
-            "time_period": worst.get("time_period", ""),
-        }
+        label = worst["label"]
+    summary = {
+        "level": worst["level"],
+        "label": label,
+        "is_estimated": worst.get("is_estimated", False),
+        "source": "Illustrative rule-based morning-peak estimate (not live ridership or headway math)"
+        if worst.get("is_estimated")
+        else worst.get("source", ""),
+        "direction": worst.get("direction", ""),
+        "time_period": worst.get("time_period", ""),
+    }
     return summary, ride_entries
 
 
@@ -327,7 +341,7 @@ def _summarize_safety(
     for e in edges:
         if e.id in step_edges:
             has_steps = True
-        if e.kind != "walk" or e.id.startswith("attach_"):
+        if e.kind != "walk" or _is_connector(e.id):
             continue
         if e.id in lit_edges:
             walk_lit_min += e.minutes
@@ -336,6 +350,8 @@ def _summarize_safety(
             walk_unknown_min += e.minutes
             unknown_ids.append(e.id)
 
+    walk_lit_disp = round(walk_lit_min, 1)
+    walk_unknown_disp = round(walk_unknown_min, 1)
     total_walk = walk_lit_min + walk_unknown_min
     lit_pct = int(round((walk_lit_min / total_walk) * 100)) if total_walk > 0 else None
 
@@ -346,9 +362,9 @@ def _summarize_safety(
     elif lit_pct >= 55:
         notes.append(f"{lit_pct}% of mapped street walking is tagged lit (OSM lit=yes).")
     elif lit_pct >= 20:
-        notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_min:.1f} min is lighting-unknown.")
+        notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_disp:.1f} min is lighting-unknown.")
     else:
-        notes.append(f"Lighting unknown on most street walking ({walk_unknown_min:.1f} min untagged in OSM) — use extra caution at night.")
+        notes.append(f"Lighting unknown on most street walking ({walk_unknown_disp:.1f} min untagged in OSM) — use extra caution at night.")
 
     if crowd_level in {"high", "moderate"}:
         notes.append(f"Active transit corridor ({crowding['label'].lower() if crowding else ''}) adds visibility/eyes-on-the-street.")
@@ -360,7 +376,7 @@ def _summarize_safety(
     if nearby_police:
         notes.append(f"{len(nearby_police)} police station(s) within 280 m of the route.")
     if nearby_hospitals:
-        notes.append(f"{len(nearby_hospitals)} hospital(s) within 280 m of the route.")
+        notes.append(f"{len(nearby_hospitals)} healthcare POI(s) within 280 m of the route.")
     if has_steps:
         notes.append("Includes mapped stair segments.")
 
@@ -391,8 +407,8 @@ def _summarize_safety(
         "level": safety_level,
         "label": safety_label,
         "lit_pct": lit_pct,
-        "walk_lit_minutes": round(walk_lit_min, 2),
-        "walk_unknown_lit_minutes": round(walk_unknown_min, 2),
+        "walk_lit_minutes": walk_lit_disp,
+        "walk_unknown_lit_minutes": walk_unknown_disp,
         "lit_edge_ids": lit_ids,
         "unknown_lit_edge_ids": unknown_ids,
         "has_steps": has_steps,
@@ -410,10 +426,13 @@ def _build_legs(
     ride_geometries: dict[str, dict[str, Any]],
 ) -> list[dict[str, Any]]:
     legs: list[dict[str, Any]] = []
+    ride_keys: list[tuple[str, str | None, str | None] | None] = []
+    boundary_crossed = False
     for e in edges:
         meta = raw_edges.get(e.id, {})
         kind = e.kind
         svc = meta.get("service_name")
+        direction = meta.get("direction")
         fid = meta.get("feature_id")
         geom_status = meta.get("geometry_status")
         if fid and fid in ride_geometries:
@@ -421,15 +440,54 @@ def _build_legs(
         conn = connector_audit.get(e.id)
         crowd = ride_crowding.get(e.id)
 
-        if kind in {"board", "alight"}:
+        if kind == "alight":
+            boundary_crossed = True
+            if e.minutes > 0:
+                legs.append({
+                    "kind": "wait",
+                    "service_name": svc,
+                    "direction": direction,
+                    "minutes": round(e.minutes, 3),
+                    "from_node": e.start,
+                    "to_node": e.end,
+                    "edge_ids": [e.id],
+                    "feature_ids": [],
+                    "approximate_connector": False,
+                    "connector_note": None,
+                    "geometry_status": None,
+                    "crowding": None,
+                })
+                ride_keys.append(None)
+            continue
+        if kind == "board":
+            boundary_crossed = True
+            if e.minutes > 0:
+                legs.append({
+                    "kind": "wait",
+                    "service_name": svc,
+                    "direction": direction,
+                    "minutes": round(e.minutes, 3),
+                    "from_node": e.start,
+                    "to_node": e.end,
+                    "edge_ids": [e.id],
+                    "feature_ids": [],
+                    "approximate_connector": False,
+                    "connector_note": None,
+                    "geometry_status": None,
+                    "crowding": None,
+                })
+                ride_keys.append(None)
             continue
 
+        cur_ride_key = (e.asset, svc, direction) if kind == "ride" else None
         can_merge = (
-            legs
-            and legs[-1]["kind"] == kind
-            and legs[-1].get("service_name") == svc
+            not boundary_crossed
+            and bool(legs)
             and kind == "ride"
+            and legs[-1]["kind"] == "ride"
+            and ride_keys[-1] == cur_ride_key
         )
+        boundary_crossed = False
         if can_merge:
             legs[-1]["minutes"] = round(legs[-1]["minutes"] + e.minutes, 3)
             legs[-1]["edge_ids"].append(e.id)
@@ -444,7 +502,7 @@ def _build_legs(
             legs.append({
                 "kind": kind,
                 "service_name": svc,
-                "direction": meta.get("direction"),
+                "direction": direction,
                 "minutes": round(e.minutes, 3),
                 "from_node": e.start,
                 "to_node": e.end,
@@ -455,6 +513,7 @@ def _build_legs(
                 "geometry_status": geom_status,
                 "crowding": crowd,
             })
+            ride_keys.append(cur_ride_key)
     return legs
 
 
@@ -472,6 +531,7 @@ def find_alternate_routes(
     features_by_id: dict[str, dict[str, Any]] | None = None,
     lit_edges: set[str] | None = None,
     step_edges: set[str] | None = None,
+    only_detours_if_affected: bool = False,
 ) -> dict[str, Any]:
     """Find bounded, deterministic, materially distinct feasible itineraries."""
     active_set = frozenset(active_failures)
@@ -535,7 +595,7 @@ def find_alternate_routes(
     for edge in study.edges:
         meta = raw_edges.get(edge.id, {})
         svc = meta.get("service_name")
-        if svc:
+        if svc and edge.kind in ("board", "ride"):
             service_of_edge[edge.id] = str(svc)
         all_outgoing[edge.start].append(edge)
         if not (edge.targets & blocked_targets):
@@ -567,23 +627,28 @@ def find_alternate_routes(
 
     _try_add(fastest)
 
-    # Only search for alternate detour paths when in baseline (no blocks) OR when the route is actually disrupted by the disaster
-    if not blocked_targets or affected_by_disaster:
+    # Search for alternate detour paths in baseline/recovered views, or when disrupted by active blocks.
+    if not only_detours_if_affected or not blocked_targets or affected_by_disaster:
         # 1. Walking-only alternative
         walk_path = _dijkstra_path(from_node, target_set, outgoing, edge_map, walk_only=True)
         _try_add(walk_path)
 
-        # 2. Exclude services one by one & pairwise to surface different bus services / transfers
+        # 2. Exclude services one by one & pairwise (deduplicated) to surface alternate bus routes / transfers
         discovered_services: list[str] = []
         for e in fastest:
             svc = service_of_edge.get(e.id)
             if svc and svc not in discovered_services:
                 discovered_services.append(svc)
 
+        tested_masks: set[frozenset[str]] = set()
         for svc in list(discovered_services):
+            mask = frozenset((svc,))
+            if mask in tested_masks:
+                continue
+            tested_masks.add(mask)
             alt = _dijkstra_path(
                 from_node, target_set, outgoing, edge_map,
-                blocked_services={svc}, service_of_edge=service_of_edge,
+                blocked_services=mask, service_of_edge=service_of_edge,
             )
             _try_add(alt)
             if alt:
@@ -594,19 +659,23 @@ def find_alternate_routes(
 
         for i in range(len(discovered_services)):
             for j in range(i + 1, len(discovered_services)):
+                mask = frozenset((discovered_services[i], discovered_services[j]))
+                if mask in tested_masks:
+                    continue
+                tested_masks.add(mask)
                 alt = _dijkstra_path(
                     from_node, target_set, outgoing, edge_map,
-                    blocked_services={discovered_services[i], discovered_services[j]},
+                    blocked_services=mask,
                     service_of_edge=service_of_edge,
                 )
                 _try_add(alt)
 
-        # 3. Same-service & street-corridor diversification
-        for base_path in list(candidates):
+        # 3. Same-service & street-corridor diversification (skip redundant loops once we already have rich choices)
+        for base_path in list(candidates)[:12]:
             penalties = {
                 e.id: 2.3
                 for e in base_path
-                if e.kind in {"walk", "ride"} and not e.id.startswith("attach_")
+                if e.kind in {"walk", "ride"} and not _is_connector(e.id)
             }
             if penalties:
                 div_path = _dijkstra_path(
@@ -620,7 +689,7 @@ def find_alternate_routes(
                     )
                     _try_add(walk_div)
 
-            core = [e for e in base_path if e.kind in {"walk", "ride"} and not e.id.startswith("attach_")]
+            core = [e for e in base_path if e.kind in {"walk", "ride"} and not _is_connector(e.id)]
             for idx in ({0, len(core) // 2, len(core) - 1} if core else set()):
                 alt_edge = _dijkstra_path(
                     from_node, target_set, outgoing, edge_map, blocked_edges={core[idx].id}
@@ -638,14 +707,16 @@ def find_alternate_routes(
     for path in candidates:
         total_min = round(sum(e.minutes for e in path), 3)
         walk_min = round(sum(e.minutes for e in path if e.kind == "walk"), 3)
+        wait_min = round(sum(e.minutes for e in path if e.kind == "board"), 3)
         ride_min = round(sum(e.minutes for e in path if e.kind == "ride"), 3)
+        boardings = sum(1 for e in path if e.kind == "board")
         services: list[str] = []
         for e in path:
             if e.kind == "ride":
                 svc = service_of_edge.get(e.id, e.asset)
                 if not services or services[-1] != svc:
                     services.append(svc)
-        transfers = max(0, sum(1 for e in path if e.kind == "board") - 1)
+        transfers = max(0, boardings - 1)
         crowding_summary, ride_crowding = _summarize_crowding(path, trip_planner_data)
         approx_connectors = [
             e.id for e in path if connector_audit.get(e.id, {}).get("approximate")
@@ -684,7 +755,9 @@ def find_alternate_routes(
         built.append({
             "minutes": total_min,
             "walk_minutes": walk_min,
+            "wait_minutes": wait_min,
             "ride_minutes": ride_min,
+            "boardings": boardings,
             "services": services,
             "transfers": transfers,
             "is_walk_only": len(services) == 0,

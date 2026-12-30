@@ -523,7 +523,7 @@ export function ComparisonStrip({
               )}
               {mumbai && (
                 <p className="muted" style={{ margin: "4px 0 0" }}>
-                  Context note: All 19 Mumbai facilities are routing proxies (physical entrances
+                  Context note: All {study.facilities.length} Mumbai facilities are routing proxies (physical entrances
                   unverified); any “Entrance walk” edge label denotes a derived proxy connector, and
                   Tilak Bridge action changes walking links only. All BEST transit paths are
                   schematic (no GTFS shapes.txt).

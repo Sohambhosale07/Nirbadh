@@ -10,6 +10,13 @@ async function exercise(browser, width, height) {
   const errors = [];
   const button = name => page.getByRole("button", {name, exact: true});
   const get = sel => page.locator(sel);
+  const placeTrigger = field => get(field === "origin" ? "#from-place-trigger" : "#to-place-trigger");
+  const selectPlace = async (field, query) => {
+    const id = field === "origin" ? "from-place" : "to-place";
+    await get(`#${id}-trigger`).click();
+    await get(`#${id}-search`).fill(query);
+    await get(`#${id}-listbox [role='option']`).first().click();
+  };
   const picture = async name => {
     if (process.env.NIRBADH_SCREENSHOTS)
       await page.screenshot({path: process.env.NIRBADH_SCREENSHOTS + "/" + name + "-" + width + ".png",fullPage:true});
@@ -99,8 +106,8 @@ async function exercise(browser, width, height) {
     assert.equal(mid.trip_impact.lost,8);
     await get(".decision .text-button").filter({hasText:"Largest detour"}).click();
     await get(".explorer .journey-impact").waitFor();
-    assert.equal(await page.getByLabel("Pinned origin").inputValue(),"O_PAREL_TATA");
-    assert.equal(await page.getByLabel("Pinned facility").inputValue(),"F_S_ELPHINSTONE");
+    assert.match(await placeTrigger("origin").innerText(), /Parel/i);
+    assert.match(await placeTrigger("facility").innerText(), /Elphinstone/i);
     assert.deepEqual(await get(".explorer tbody td:last-child").allTextContents(),["0","0","0"]);
     await press("Scenario");
     for (const title of ["Tilak Bridge damage","Sewree Naka waterlogging","Crash near Tata Memorial"]) {
@@ -183,10 +190,10 @@ async function exercise(browser, width, height) {
     assert.deepEqual([demo.case_id,demo.level,demo.pace,demo.mode,demo.slots],["BOTH","default",80,"standard",1]);
     await press("Trip Explorer");
     await get(".explorer .journey-impact").waitFor();
-    assert.equal(await page.getByLabel("Pinned origin").inputValue(),"O_SEWREE_NAKA");
-    assert.equal(await page.getByLabel("Pinned facility").inputValue(),"F_H_WADIA");
-    await page.getByLabel("Pinned origin").selectOption("O_DADAR_E");
-    await page.getByLabel("Pinned facility").selectOption("F_H_TATA");
+    assert.match(await placeTrigger("origin").innerText(), /Sewree/i);
+    assert.match(await placeTrigger("facility").innerText(), /Wadia/i);
+    await selectPlace("origin", "Dadar East");
+    await selectPlace("facility", "Tata Memorial");
     await get(".alternative").waitFor();
     await get(".alternative button").click();
     await get(".time.disrupted").filter({hasText:/min/}).waitFor();
@@ -196,17 +203,17 @@ async function exercise(browser, width, height) {
     await press("Close");
     if (width === 1280) {
       await press("Fit study area");
-      for (const [field,id,key] of [
-        ["origin","O_DADAR_W","Enter"], ["origin","O_DADAR_E","Space"],
-        ["facility","F_H_TATA","Space"], ["facility","F_S_BARADEVI","Enter"],
+      for (const [field,id,nameRe,key] of [
+        ["origin","O_DADAR_W",/Dadar West/i,"Enter"], ["origin","O_DADAR_E",/Dadar East/i,"Space"],
+        ["facility","F_H_TATA",/Tata Memorial/i,"Space"], ["facility","F_S_BARADEVI",/Baradevi/i,"Enter"],
       ]) {
         const pin = get(`.point.${field}[data-pin-id="${id}"]`);
-        const dropdown = page.getByLabel("Pinned " + field);
-        assert.notEqual(await dropdown.inputValue(),id);
+        const trigger = placeTrigger(field);
+        assert.doesNotMatch(await trigger.innerText(),nameRe);
         await pin.focus();
         await page.keyboard.press(key);
         await get('.explorer[aria-busy="false"] .trip-profile').waitFor();
-        assert.equal(await dropdown.inputValue(),id);
+        assert.match(await trigger.innerText(),nameRe);
         assert(await pin.evaluate(el => el.classList.contains("pinned") && el === document.activeElement));
       }
     }

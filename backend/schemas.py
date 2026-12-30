@@ -396,21 +396,35 @@ class PlaceInfoJSON(BaseModel):
 class TripsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    study_id: str
-    revision: str
-    request_id: str
-    from_id: str
-    to_id: str
+    study_id: str = Field(min_length=1)
+    revision: str = Field(min_length=1)
+    request_id: str = Field(min_length=1)
+    from_id: str = Field(min_length=1)
+    to_id: str = Field(min_length=1)
     stage: Literal["baseline", "disrupted", "recovered"] = "disrupted"
     case_id: str = "BOTH"
     level: Literal["light", "moderate", "default"] = "default"
-    pace: Literal[50, 80] = 80
+    pace: int = 80
     mode: Literal["standard", "avoid_steps"] = "standard"
     set_id: str | None = None
     run_id: str | None = None
     scenario_id: str | None = None
     blocked_assets: list[str] | None = None
     limit: int = Field(default=12, ge=1, le=20)
+
+    @field_validator("pace", mode="before")
+    @classmethod
+    def _validate_pace(cls, value: Any) -> int:
+        if type(value) is not int or value not in (50, 80):
+            raise ValueError("pace must be 50 or 80 metres per minute")
+        return value
+
+    @field_validator("limit", mode="before")
+    @classmethod
+    def _validate_limit(cls, value: Any) -> int:
+        if type(value) is not int:
+            raise ValueError("limit must be an integer between 1 and 20")
+        return value
 
 
 class TripsResponse(BaseModel):

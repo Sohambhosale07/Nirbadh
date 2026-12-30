@@ -230,6 +230,147 @@ class TripPlannerTests(unittest.TestCase):
         self.assertTrue(found_police_on_route, "Expected at least one scenario route near a police station")
         self.assertTrue(found_hosp_on_route, "Expected at least one scenario route near a hospital")
 
+    def test_filtered_hospitals_exact_scenario_labels_and_stateless_recovered(self) -> None:
+        import json
+
+        raw_study = json.loads(MUMBAI_STUDY.read_text(encoding="utf-8"))
+        hosp_names = [h["name"].lower() for h in (self.study.get("hospitals") or [])]
+        for bad in ("thyrocare", "pathlab", "asylum", "lions club", "research & testing", "fertility centre"):
+            self.assertFalse(any(bad in n for n in hosp_names), f"Unexpected non-hospital POI containing {bad!r}")
+
+        sc_map = {s["id"]: s for s in (self.study.get("disaster_scenarios") or [])}
+        feat_by_id = {f["id"]: f for f in raw_study["features"]["features"]}
+        eq_assets = set(sc_map["SCEN_EARTHQUAKE_3ROADS"]["damaged_assets"])
+        eq_labels = {
+            str(feat_by_id[e["feature_id"]]["properties"].get("label", ""))
+            for e in raw_study["edges"]
+            if e["kind"] == "walk" and e["asset"] in eq_assets and e.get("feature_id") in feat_by_id
+        }
+        self.assertNotIn("Ranade Road Extension", eq_labels)
+
+        ms_assets = set(sc_map["SCEN_MEGA_STORM"]["damaged_assets"])
+        ms_labels = {
+            str(feat_by_id[e["feature_id"]]["properties"].get("label", ""))
+            for e in raw_study["edges"]
+            if e["kind"] == "walk" and e["asset"] in ms_assets and e.get("feature_id") in feat_by_id
+        }
+        self.assertNotIn("Tilak Road Extension", ms_labels)
+
+        # Cold-start worker: no run_id, valid set_id restores Sewree Naka access on stage="recovered"
+        rec = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-stateless-rec",
+                "from_id": "O_SEWREE_NAKA",
+                "to_id": "F_H_WADIA",
+                "stage": "recovered",
+                "case_id": "BOTH",
+                "level": "default",
+                "pace": 80,
+                "mode": "standard",
+                "set_id": "ACT_SEWREE_ACCESS",
+            },
+        )
+        self.assertEqual(rec.status_code, 200)
+        self.assertEqual(rec.json()["status"], "reachable")
+
+        bad_set = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-stateless-bad",
+                "from_id": "O_SEWREE_NAKA",
+                "to_id": "F_H_WADIA",
+                "stage": "recovered",
+                "case_id": "BOTH",
+                "level": "default",
+                "pace": 80,
+                "mode": "standard",
+                "set_id": "NO_SUCH_ACTION",
+            },
+        )
+        self.assertEqual(bad_set.status_code, 404)
+
+        # Connector audit must cover origin, facility entrance, and stop platform connectors.
+        audit = self.study.get("connector_audit") or {}
+        self.assertGreaterEqual(len(audit), 160)
+        self.assertTrue(any(k.startswith("entrance_F_") for k in audit))
+        self.assertTrue(any(k.startswith("stop_attach_") for k in audit))
+
+        # Regression test: walk street names must never trigger O(K^2) service exclusions.
+        import time
+        t0 = time.perf_counter()
+        perf = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-hindmata-perf",
+                "from_id": "O_HINDMATA",
+                "to_id": "F_H_PURANDARE",
+                "stage": "baseline",
+                "case_id": "BOTH",
+                "level": "default",
+                "pace": 80,
+                "mode": "standard",
+            },
+        )
+        elapsed_ms = (time.perf_counter() - t0) * 1000
+        self.assertEqual(perf.status_code, 200)
+        self.assertEqual(perf.json()["status"], "reachable")
+        self.assertLess(elapsed_ms, 2500, f"O_HINDMATA->F_H_PURANDARE took {elapsed_ms:.0f}ms")
+
+        # Unsorted/inapplicable set_id rejected even on cold worker.
+        inapplicable = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-inapplicable-set",
+                "from_id": "O_SEWREE_NAKA",
+                "to_id": "F_H_WADIA",
+                "stage": "recovered",
+                "case_id": "TRANSIT",
+                "level": "default",
+                "pace": 80,
+                "mode": "standard",
+                "set_id": "ACT_SEWREE_ACCESS",
+            },
+        )
+        self.assertEqual(inapplicable.status_code, 404)
+
+        # Warm worker must reject mismatched case_id/level for a cached run_id with 409.
+        cmp_res = self.client.post(
+            "/compare",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-warm-cmp",
+                "case_id": "BOTH",
+                "level": "default",
+                "slots": 1,
+            },
+        ).json()
+        mismatch = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-warm-mismatch",
+                "run_id": cmp_res["run_id"],
+                "set_id": "ACT_SEWREE_ACCESS",
+                "from_id": "O_SEWREE_NAKA",
+                "to_id": "F_H_WADIA",
+                "stage": "recovered",
+                "case_id": "TRANSIT",
+                "level": "default",
+            },
+        )
+        self.assertEqual(mismatch.status_code, 409)
+
 
 if __name__ == "__main__":
     unittest.main()
