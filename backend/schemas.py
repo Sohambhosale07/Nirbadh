@@ -380,6 +380,61 @@ class CaseInfoJSON(BaseModel):
     failures: list[str]
 
 
+class PlaceInfoJSON(BaseModel):
+    place_id: str
+    kind: Literal["origin", "facility", "stop"]
+    name: str
+    display_name: str
+    subtitle: str
+    locality: str | None = None
+    category: str | None = None
+    node_id: str
+    entrance_nodes: list[str]
+    coords: list[float]
+
+
+class TripsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    study_id: str
+    revision: str
+    request_id: str
+    from_id: str
+    to_id: str
+    stage: Literal["baseline", "disrupted", "recovered"] = "disrupted"
+    case_id: str = "BOTH"
+    level: Literal["light", "moderate", "default"] = "default"
+    pace: Literal[50, 80] = 80
+    mode: Literal["standard", "avoid_steps"] = "standard"
+    set_id: str | None = None
+    run_id: str | None = None
+    scenario_id: str | None = None
+    blocked_assets: list[str] | None = None
+    limit: int = Field(default=12, ge=1, le=20)
+
+
+class TripsResponse(BaseModel):
+    study_id: str
+    revision: str
+    request_id: str
+    from_id: str
+    to_id: str
+    from_place: PlaceInfoJSON
+    to_place: PlaceInfoJSON
+    stage: Literal["baseline", "disrupted", "recovered"]
+    scenario_id: str | None = None
+    scenario_title: str | None = None
+    damaged_labels: list[str] | None = None
+    blocked_segments: list[dict[str, Any]] | None = None
+    affected_by_disaster: bool | None = None
+    status: str
+    routes: list[dict[str, Any]]
+    total_found: int
+    has_more: bool
+    crowding_meta: dict[str, Any] | None = None
+    geometry_source: str | None = None
+
+
 class StudyResponse(BaseModel):
     study_id: str
     revision: str
@@ -399,3 +454,11 @@ class StudyResponse(BaseModel):
     scenario_levels: dict[str, dict[str, list[str]]] | None = None
     display_warnings: list[str] | None = None
     planning: dict[str, Any] | None = None
+    places: list[PlaceInfoJSON] | None = None
+    ride_geometries: dict[str, Any] | None = None
+    connector_audit: dict[str, Any] | None = None
+    crowding_meta: dict[str, Any] | None = None
+    geometry_source: str | None = None
+    police_stations: list[dict[str, Any]] | None = None
+    hospitals: list[dict[str, Any]] | None = None
+    disaster_scenarios: list[dict[str, Any]] | None = None

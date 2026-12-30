@@ -512,11 +512,23 @@ def check_register(path: Path, generated: dict) -> None:
         raise ValueError(f"Rebuild differs from {path.name}. Review the v1 inputs before replacing outputs.")
 
 
-def main(*, study_only: bool = False) -> None:
+def main(*, study_only: bool = False, road_bus_geometry: bool = False) -> None:
     t_start = time.perf_counter()
     sources = verified_sources()
     gtfs_src, osm_src = sources["transit"], sources["streets_and_facilities"]
     register = json.loads(REGISTER_PATH.read_text(encoding="utf-8"))
+    bus_road_graph = None
+    if road_bus_geometry:
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import build_trip_planner
+        bus_cache = (
+            json.loads(build_trip_planner.BUS_CACHE_PATH.read_text(encoding="utf-8"))
+            if build_trip_planner.BUS_CACHE_PATH.is_file()
+            else build_trip_planner.extract_bus_roads(OSM_PBF, build_trip_planner.OUTER_BBOX)
+        )
+        bus_road_graph = (build_trip_planner, *build_trip_planner.build_bus_road_graph(bus_cache))
     if not OSM_CACHE.exists():
         print(f"Cache missing at {OSM_CACHE}; auto-extracting from {OSM_PBF} ...")
         try:
@@ -1029,10 +1041,24 @@ def main(*, study_only: bool = False) -> None:
                 p2 = scoords
                 if p1 == p2:
                     p2 = [round(p2[0] + 1e-6, 7), p2[1]]
+                ride_coords = [p1, p2]
+                geom_status = "derived_schematic"
+                ride_label = f"{svc_name} (schematic) {stop_attachments[prev_sid]['name']} -> {st['name']}"
+                if bus_road_graph is not None:
+                    btp, b_adj, b_coords, b_ways, b_reach = bus_road_graph
+                    matched = btp.match_ride_segment(p1, p2, b_adj, b_coords, b_ways, b_reach)
+                    if matched["status"] != "unavailable" and matched["coords"]:
+                        ride_coords = matched["coords"]
+                        geom_status = matched["status"]
+                        via = f" via {', '.join(matched['road_names'][:2])}" if matched["road_names"] else ""
+                        ride_label = f"{svc_name} (est. road{via}) {stop_attachments[prev_sid]['name']} -> {st['name']}"
+                    else:
+                        geom_status = "unavailable"
+                        ride_label = f"{svc_name} (road geometry unavailable) {stop_attachments[prev_sid]['name']} -> {st['name']}"
                 add_feature({
                     "type": "Feature",
                     "id": ride_fid,
-                    "geometry": {"type": "LineString", "coordinates": [p1, p2]},
+                    "geometry": {"type": "LineString", "coordinates": ride_coords},
                     "properties": {
                         "feature_id": ride_fid,
                         "edge_id": ride_id,
@@ -1043,8 +1069,8 @@ def main(*, study_only: bool = False) -> None:
                         "minutes": ride_min,
                         "layer": "transit",
                         "source_status": "public",
-                        "geometry_status": "derived_schematic",
-                        "label": f"{svc_name} (schematic) {stop_attachments[prev_sid]['name']} -> {st['name']}",
+                        "geometry_status": geom_status,
+                        "label": ride_label,
                     },
                 })
                 edges.append({
@@ -1531,4 +1557,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study-only", action="store_true",
                         help="Write only study.json with embedded GeoJSON. Leave the cache and standalone map untouched.")
-    main(study_only=parser.parse_args().study_only)
+    parser.add_argument("--road-bus-geometry", action="store_true",
+                        help="Match transit ride segments onto directed bus-drivable OSM streets (changes canonical hash if written).")
+    args = parser.parse_args()
+    main(study_only=args.study_only, road_bus_geometry=args.road_bus_geometry)

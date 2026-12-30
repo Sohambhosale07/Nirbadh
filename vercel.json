@@ -6,7 +6,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 30,
-      "includeFiles": "{data/studies/mumbai/study.json,data/studies/mumbai/planning.json,data/studies/mumbai/NOTICE.txt,backend/**,nirbadh/**,scripts/validate_study.py}"
+      "includeFiles": "{data/studies/mumbai/study.json,data/studies/mumbai/planning.json,data/studies/mumbai/trip_planner.json,data/studies/mumbai/NOTICE.txt,backend/**,nirbadh/**,scripts/validate_study.py}"
     }
   },
   "headers": [
@@ -24,6 +24,7 @@
     { "source": "/study", "destination": "/api/index.py" },
     { "source": "/compare", "destination": "/api/index.py" },
     { "source": "/route", "destination": "/api/index.py" },
+    { "source": "/trips", "destination": "/api/index.py" },
     { "source": "/healthz", "destination": "/api/index.py" },
     { "source": "/((?!api/|assets/|mumbai-context\\.json|mumbai-drills\\.json|nirbadh\\.svg).*)", "destination": "/index.html" }
   ]

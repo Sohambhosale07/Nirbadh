@@ -22,8 +22,8 @@ from nirbadh.recovery import Action, Comparison, compare, criticality
 from nirbadh.routing import Study, Trip, evaluate
 from scripts.validate_study import ContractAError, validate_contract_a
 
-from . import mobility, planning
-from .schemas import APIError, CompareRequest
+from . import mobility, places, planning
+from .schemas import APIError, CompareRequest, TripsRequest
 
 EMPTY_SET_ID = "none"
 WIRE_WEIGHT_PROFILE = "equal_locations"
@@ -259,6 +259,8 @@ class LoadedStudy:
     slow_avoid_steps: Study | None = None
     services: dict[str, str] = field(default_factory=dict)
     profile_impacts: dict[int, dict[str, Any]] = field(default_factory=dict)
+    places_index: dict[str, dict[str, Any]] = field(default_factory=dict)
+    trip_planner: dict[str, Any] | None = None
 
 
 class StudyService:
@@ -295,6 +297,7 @@ class StudyService:
             raw_edges = {e["id"]: e for e in data["edges"]}
             raw_origins = {o["id"]: o for o in data["origins"]}
             raw_facilities = {f["id"]: f for f in data["facilities"]}
+            raw_nodes = {n["id"]: n for n in data["nodes"]}
 
             proof_trips = self._validate_proof_trips(
                 data.get("proof_trips", []), raw_origins, raw_facilities, cases
@@ -390,6 +393,37 @@ class StudyService:
                 else:
                     study_payload["planning"], avoid_steps = evidence
 
+            places_list = places.build_places(data, raw_origins, raw_facilities, raw_nodes)
+            places_index = {p["place_id"]: p for p in places_list}
+            if study_sha == planning.MUMBAI_SHA:
+                study_payload["places"] = places_list
+
+            trip_planner_data: dict[str, Any] | None = None
+            tp_candidates = []
+            if self.study_path is not None:
+                tp_candidates.append(self.study_path.parent / "trip_planner.json")
+            tp_candidates.append(Path(__file__).resolve().parents[1] / "data" / "studies" / "mumbai" / "trip_planner.json")
+            if study_sha == planning.MUMBAI_SHA:
+                for tp_path in tp_candidates:
+                    if tp_path.is_file():
+                        loaded_tp = json.loads(tp_path.read_text(encoding="utf-8"))
+                        if loaded_tp.get("study_sha256") == study_sha:
+                            trip_planner_data = loaded_tp
+                            break
+            if trip_planner_data is not None:
+                study_payload["ride_geometries"] = trip_planner_data.get("ride_geometries")
+                study_payload["connector_audit"] = trip_planner_data.get("connector_audit")
+                crowding = trip_planner_data.get("crowding") or {}
+                study_payload["crowding_meta"] = {
+                    "time_period": crowding.get("time_period"),
+                    "basis": crowding.get("basis"),
+                    "is_estimated": crowding.get("is_estimated", True),
+                }
+                study_payload["geometry_source"] = trip_planner_data.get("geometry_source")
+                study_payload["police_stations"] = trip_planner_data.get("police_stations")
+                study_payload["hospitals"] = trip_planner_data.get("hospitals")
+                study_payload["disaster_scenarios"] = trip_planner_data.get("disaster_scenarios")
+
             self.loaded = LoadedStudy(
                 raw=data,
                 study=study,
@@ -406,6 +440,8 @@ class StudyService:
                 slow_study=mobility.slower(study) if study_sha == planning.MUMBAI_SHA else None,
                 slow_avoid_steps=mobility.slower(avoid_steps) if avoid_steps else None,
                 services=mobility.service_assets(study, raw_edges) if study_sha == planning.MUMBAI_SHA else {},
+                places_index=places_index,
+                trip_planner=trip_planner_data,
             )
             self.load_error = None
         except (OSError, json.JSONDecodeError, ContractAError, ValueError, KeyError, TypeError) as exc:
@@ -850,3 +886,119 @@ class StudyService:
         if len(self._route_cache) > MAX_CACHED_ROUTES:
             self._route_cache.popitem(last=False)
         return response
+
+    def trips(self, req: dict[str, Any]) -> dict[str, Any]:
+        request_id = req["request_id"]
+        loaded = self.require_loaded(request_id=request_id)
+
+        if req["study_id"] != loaded.study_id:
+            raise APIError(404, f"Unknown study_id: {req['study_id']!r}", field="study_id", request_id=request_id)
+        if req["revision"] != loaded.revision:
+            raise APIError(
+                409,
+                f"Stale revision {req['revision']!r}; loaded revision is {loaded.revision!r}",
+                field="revision",
+                request_id=request_id,
+            )
+
+        from_id = req["from_id"]
+        to_id = req["to_id"]
+        if from_id not in loaded.places_index:
+            raise APIError(404, f"Unknown from_id: {from_id!r}", field="from_id", request_id=request_id)
+        if to_id not in loaded.places_index:
+            raise APIError(404, f"Unknown to_id: {to_id!r}", field="to_id", request_id=request_id)
+
+        scenario_params = {
+            "study_id": loaded.study_id,
+            "revision": loaded.revision,
+            "request_id": request_id,
+            "case_id": req.get("case_id", "BOTH") if req.get("case_id") in loaded.cases else next(iter(loaded.cases)),
+            "level": req.get("level", "default"),
+            "pace": req.get("pace", 80),
+            "mode": req.get("mode", "standard"),
+            "slots": 1,
+        }
+        study, failure_ids = self._scenario(loaded, scenario_params)
+        stage = req.get("stage", "disrupted")
+
+        scenario_id = req.get("scenario_id")
+        scenario_obj: dict[str, Any] | None = None
+        if scenario_id and loaded.trip_planner:
+            scenario_obj = next(
+                (sc for sc in loaded.trip_planner.get("disaster_scenarios", []) if sc["id"] == scenario_id),
+                None,
+            )
+
+        active_failures: tuple[str, ...] = ()
+        blocked_assets: tuple[str, ...] = ()
+        damaged_labels: list[str] | None = None
+        scenario_title: str | None = None
+
+        if scenario_obj is not None:
+            scenario_title = scenario_obj["title"]
+            damaged_labels = list(scenario_obj.get("damaged_labels", []))
+            if stage == "disrupted":
+                blocked_assets = tuple(scenario_obj["damaged_assets"])
+        elif req.get("blocked_assets"):
+            if stage == "disrupted":
+                blocked_assets = tuple(req["blocked_assets"])
+        elif stage == "disrupted":
+            active_failures = tuple(failure_ids)
+        elif stage == "recovered":
+            run_id = req.get("run_id")
+            set_id = req.get("set_id")
+            if run_id and set_id and run_id in self._runs and set_id in self._runs[run_id].set_to_plan:
+                comp = self._runs[run_id].comparison
+                plan = self._runs[run_id].set_to_plan[set_id]
+                active_failures = tuple(comp.rows[plan].recovered.state.active)
+            else:
+                active_failures = tuple(failure_ids)
+
+        from_place = loaded.places_index[from_id]
+        to_place = loaded.places_index[to_id]
+        to_facility = next((f for f in study.facilities if f.id == to_id), None)
+
+        features_by_id = {
+            str(f.get("properties", {}).get("feature_id") or f.get("id") or ""): f
+            for f in loaded.raw.get("features", {}).get("features", [])
+        }
+        plan_data = loaded.study_payload.get("planning") or {}
+        lit_edges = set(plan_data.get("lit_edges", ()))
+        step_edges = set(plan_data.get("step_edges", ()))
+
+        result = places.find_alternate_routes(
+            study,
+            active_failures,
+            from_place["node_id"],
+            tuple(to_place["entrance_nodes"]),
+            loaded.raw_edges,
+            loaded.trip_planner,
+            limit=req.get("limit", 12),
+            to_facility=to_facility,
+            blocked_assets=blocked_assets,
+            features_by_id=features_by_id,
+            lit_edges=lit_edges,
+            step_edges=step_edges,
+        )
+
+        return {
+            "study_id": loaded.study_id,
+            "revision": loaded.revision,
+            "request_id": request_id,
+            "from_id": from_id,
+            "to_id": to_id,
+            "from_place": from_place,
+            "to_place": to_place,
+            "stage": stage,
+            "scenario_id": scenario_id if scenario_obj else None,
+            "scenario_title": scenario_title,
+            "damaged_labels": damaged_labels,
+            "blocked_segments": result.get("blocked_segments", []),
+            "affected_by_disaster": result.get("affected_by_disaster", False),
+            "status": result["status"],
+            "routes": result["routes"],
+            "total_found": result["total_found"],
+            "has_more": result["has_more"],
+            "crowding_meta": loaded.study_payload.get("crowding_meta"),
+            "geometry_source": loaded.study_payload.get("geometry_source"),
+        }

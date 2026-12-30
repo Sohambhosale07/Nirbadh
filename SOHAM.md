@@ -3,7 +3,7 @@
 **Role:** Accountable for Contract C (`backend/` FastAPI), single-server launch (`http://127.0.0.1:8000`), run/request identity, end-to-end integration, memoization, timing/offline benchmarks (`V8`), clean-clone `README.md`, and signed-out link/privacy verification.
 
 > **Exclusive Ownership Lock:** Other members must **not** implement Soham's tasks or edit Soham's owned directories without a logged reassignment on [MASTER_TASK_BOARD.md](MASTER_TASK_BOARD.md).
-> - **Assigned Task IDs (6):** `P0-T3` *(Done)*, `P1-T3` *(Done locally)*, `P2-T3` *(Done locally)*, `P3-T4` *(Done locally)*, `P4-T3` *(Done locally)*, `P5-T4`
+> - **Assigned Task IDs (6):** `P0-T3` *(Done)*, `P1-T3` *(Done)*, `P2-T3` *(Done)*, `P3-T4` *(Done)*, `P4-T3` *(Done)*, `P5-T4` *(In Progress — live Vercel & public repo verified signed out; awaiting final video URL)*
 > - **Owned Directories / Files:** `backend/`, `README.md`, `SOHAM.md`
 > - **Feature Branch Pattern:** `soham/<topic>`
 > - **Second Reviewer & Backup:** Om (response usability); Sachin (clean-copy `README.md` replay)
@@ -13,20 +13,24 @@
 
 ---
 
-## Parallel Readiness Summary (`acc4581` + `soham/p1-t3-integration`)
+## Parallel Readiness Summary (`43676b6` + `soham/p5-t4-live-and-readme-sync`)
 
-- **Completed:**
-  - `P0-T3` (**Done**, merged PR #8): All 12 Contract C rules approved by **Om (`OmvBhoyar`)** (PR #8 / PR #11) and **Srushti (`bagadsrushti`)** (PR #8 / PR #12); `backend/` formally marked **Frozen** (`CONTRACT_C_STATUS = "frozen"`).
-  - **Cross-boundary audit fixes (`C1` & `B3`):** Typed `CaseInfoJSON` explicitly in `backend/schemas.py` with `case_id`/`failure_ids` (plus `id`/`failures` compatibility aliases for `frontend/src/App.tsx`); polished `backend/service.py:_build_asset_labels` to avoid closure-event sentences on frozen `v1` and preserve `(dir 1)` on transit targets.
-  - `P1-T3` (**Done locally** on `soham/p1-t3-integration`): Live hand-case HTTP endpoints, 5 captured responses in `backend/examples/`, clean-clone `README.md`, restart `404`, and `503 → 422 → 404 → 409 → 404` error order verified.
-  - `P2-T3` (**Done locally** on `soham/p1-t3-integration`): Both hand and Mumbai `v1` (`51c72e19...`) loaded through one adapter; gzip `/study` verified; `STREET`/`TRANSIT`/`BOTH` at `0/1` slot match direct `nirbadh/` verbatim (`55/55` repo tests + `17/17` script tests passing, **0 skipped**); live `GET /study` passed **26/26** `scripts/check_v1_reconciliation.py --study-response` checks.
-  - `P3-T4` (**Done locally** on `soham/p1-t3-integration`): Single-process server (`python -m backend --study ...`) verified serving Om's built `frontend/dist` (`tsc -b && vite build`, `1.60 s`) + Contract C API together on `127.0.0.1`; `0 → 1 → 2 → 0` budget swaps verified with zero stale route leaks on both hand and Mumbai `v1`.
-- **Decision Reviews & Handoffs:**
-  - **Decision D3 (`data/manifests/NOTICE_PROPOSED.txt` reviewed by Soham):** ODbL 1.0 Derivative Database vs. Collective Database separation (§§4.4–4.5), machine-readable access offer (§4.6), MIT-0 snapshot preservation (`mdb-3138-202612250028`), and plain-text `https://www.openstreetmap.org/copyright` offline/video attribution are clear and consistent with `README.md`. Ready for team confirmation to ship `data/studies/mumbai/study.json` + `NOTICE.txt` (removing the draft top banner on release).
-  - **Shared-docs handoff note:** Add `*.tsbuildinfo` to `.gitignore` in the next shared-docs PR (left untouched here per exclusive ownership).
-  - `P4-T3` (**Done locally** on `soham/p1-t3-integration`): Completed `V6` & `V8` end-to-end on Mumbai `v1` at `1280×720` (`0` console errors, `17/17` local-only `200 OK` requests — zero external CDN calls, `1,064 ms` browser load, `774 ms` 1-slot Apply wall-clock, `1,894 ms` 2-slot Apply wall-clock, `434 ms` Reset, `0 → 1 → 2 → 0` swaps verified) and finalized `README.md`.
-  - **UI polish handoff for Om (`P4-T4`):** Live `1280×720` browser run noted three minor UI items for Om's pass: (1) initial load sets `draftSlots=1` while bootstrap runs `slots=0`, showing a `Pending` banner before first click (unlike `Reset`); (2) `#case-select` option text truncates `STREET` mid-word; (3) right sidebar overflows vertically at 720 px, pushing `Travel Inspector` leg cards below the fold.
-  - `P5-T4` / **Decision D4** (**Pending**): Audit contributor consent, commit metadata, historical files in `d987779`, and run signed-out + second-phone external link/playback verification after Om's final demo video (`P5-T3`).
+- **Completed & Merged (`P0-T3`–`P4-T3`, PR #8 & PR #14):**
+  - `P0-T3`, `P1-T3`, `P2-T3`, `P3-T4`, `P4-T3` (**Done**, merged PR #14 `b7a7195`): Frozen Contract C (`CaseInfoJSON` `C1` + `_build_asset_labels` `B3`), `backend/examples/`, clean-clone `README.md`, `55/55` repo tests, `26/26` live V1 `--study-response`, and `V6`/`V8` server + `1280×720` offline browser verification.
+  - **Decision D3 (Shipped in PR #25 `43676b6`):** `data/studies/mumbai/study.json` (`51c72e19...`) and `data/studies/mumbai/NOTICE.txt` (plus `data/manifests/THIRD_PARTY_NOTICES.md`) are now tracked in Git; `README.md` updated to launch `data/studies/mumbai/study.json` as Option A out of the box and link `https://nirbadh.vercel.app`.
+- **`P5-T4` & Decision `D4` Audit (`30 Dec 2026`, `43676b6`):**
+  - **Live Vercel signed-out check (`https://nirbadh.vercel.app` — PASS):**
+    - `GET /` → `200 OK` (`98.8 ms`, `938` bytes, `id="root"` present)
+    - `GET /healthz` → `200 OK` (`2,693.9 ms` cold serverless start; `study_id: "mumbai-dadar-best212"`, `revision: "v1"`, `study_sha256: "51c72e19..."`)
+    - `GET /study` → `200 OK` (`797.0 ms`, `gzip`, `8` origins, `19` facilities, `6,673` features, matching `study_sha256`)
+    - `POST /compare` (`BOTH`, `1` slot) → `200 OK` (`968.0 ms`, `compute_ms: 717.26`, `run_id: "run-28741f46665a6afb"`, `recommended: [["ACT_SEWREE_ACCESS"]]`, `usage_first: [["ACT_TATA_HOSP_APPROACH"]]`)
+    - `POST /route` (`O_DADAR_E → F_H_TATA`, `ACT_SEWREE_ACCESS`) → `200 OK` (`227.7 ms`, `17.9038 min` → `no path` → `no path`, alternative `F_H_WADIA` at `18.2918 min`)
+  - **Public GitHub signed-out check (`https://github.com/Sohambhosale07/Nirbadh` — PASS):**
+    - `GET` repo root (`788.7 ms`), `README.md` (`559.8 ms`), `data/studies/mumbai/NOTICE.txt` (`559.0 ms`), and `data/manifests/THIRD_PARTY_NOTICES.md` (`575.1 ms`) all returned **`200 OK`** with zero auth cookies/tokens.
+  - **Decision D4 Git-history & privacy review (team sign-off item):**
+    - Current `HEAD` (`43676b6`) passes `scripts/check_clean_replay.py --full-repo --mumbai-study data/studies/mumbai/study.json` across **106 tracked files** (`0` leaked personal emails, local paths, or raw archives in tracked files).
+    - Public Git commit history (`63` commits) contains **`4` non-noreply personal author emails** (`0` GitHub no-reply) and initial commit **`d987779` (`18` files)** still retains `7` historical reference blobs removed in `5d6cc1e` (`Incursion2027_Track5_Survival_City.pdf`, `Nirbadh.pptx`, `Nirbadh_Submission_Answers.docx`, `RESEARCH_AND_MASTER_PLAN.md`, `SKYDIVE_HANDOFF.md`, and the two early HTML sketches). Confirm all 4 contributors (Sachin, Srushti, Om, Soham) consent to keeping existing commit history public (and enable GitHub `@users.noreply.github.com` for new commits), or publish an authorized clean single-commit public snapshot if any historical blob in `d987779` should not remain public.
+  - **Remaining to close `P5-T4`:** (1) Grant Vercel GitHub App access to `Sohambhosale07/Nirbadh` (kept on Sachin's single `https://nirbadh.vercel.app` project), (2) confirm contributor D4 consent above, and (3) test Om's final 3–5 minute video URL + `https://nirbadh.vercel.app` + repo links signed out and on a second person's phone once `P5-T3` completes.
 
 ---
 
@@ -35,11 +39,11 @@
 | Phase | Task ID | Deliverable & Acceptance Check | Mode | Depends On | Blocks | Status |
 |---|---|---|---|---|---|---|
 | Phase 0 · Kickoff | `P0-T3` | Propose the 12 Contract C decisions in one review, scaffold `backend/`, and obtain Om's and Srushti's confirmation before marking frozen. | Independent | — | `P1-T3` | **Done** *(PR #8 approved & merged)* |
-| Phase 1 · Hand Case | `P1-T3` | Serve the real hand fixture over HTTP (`GET /study`, `POST /compare`, `POST /route`). Save responses in `backend/examples/`, start `README.md`, and test restart plus all four error codes (`422`/`404`/`409`/`503`). | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | **Done locally** *(`soham/p1-t3-integration`)* |
-| Phase 2 · Mumbai | `P2-T3` | Load both hand and Mumbai studies through one adapter, gzip-compress `/study`, and compare all three cases (`STREET`/`TRANSIT`/`BOTH`) at `0/1` slot with direct `nirbadh/` results. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | **Done locally** *(`55/55` tests + `26/26` V1 `--study-response`)* |
-| Phase 3 · Recovery | `P3-T4` | Complete comparison and route responses, cache isolation, and single-server launch (`python -m backend --study ...` serving API + built UI on `127.0.0.1:8000`). Switch budgets with trips between changes. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | **Done locally** *(verified on hand & Mumbai `v1`)* |
-| Phase 4 · Verify | `P4-T3` | Complete `V6` and `V8` on the demo laptop. Finalize `README.md` (supported Python/Node versions, lockfile, offline launch, troubleshooting, credits, limits) and separate engine, API, transfer, and screen timings. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | **Done locally** *(`V6` + `V8` server & `1280×720` browser pass)* |
-| Phase 5 · Package | `P5-T4` | Test the exact repo, setup, and video links signed out and on another person's phone; verify full playback and coordinate Decision **D4** privacy/access review with all contributors. | Dependent | `P5-T3` | `P5-T5` | **Pending** |
+| Phase 1 · Hand Case | `P1-T3` | Serve the real hand fixture over HTTP (`GET /study`, `POST /compare`, `POST /route`). Save responses in `backend/examples/`, start `README.md`, and test restart plus all four error codes (`422`/`404`/`409`/`503`). | Dependent | `P0-T3`, `P1-T1`, `P1-T2` | `P1-T4`, `P2-T3` | **Done** *(merged PR #14)* |
+| Phase 2 · Mumbai | `P2-T3` | Load both hand and Mumbai studies through one adapter, gzip-compress `/study`, and compare all three cases (`STREET`/`TRANSIT`/`BOTH`) at `0/1` slot with direct `nirbadh/` results. | Dependent | `P1-T3`, `P2-T1` | `P2-T4`, `P3-T4` | **Done** *(merged PR #14)* |
+| Phase 3 · Recovery | `P3-T4` | Complete comparison and route responses, cache isolation, and single-server launch (`python -m backend --study ...` serving API + built UI on `127.0.0.1:8000`). Switch budgets with trips between changes. | Dependent | `P2-T3`, `P3-T3` | `P3-T5` | **Done** *(merged PR #14)* |
+| Phase 4 · Verify | `P4-T3` | Complete `V6` and `V8` on the demo laptop. Finalize `README.md` (supported Python/Node versions, lockfile, offline launch, troubleshooting, credits, limits) and separate engine, API, transfer, and screen timings. | Dependent | `P3-T5` | `P5-T1`, `P5-T2` | **Done** *(merged PR #14; `README.md` updated locally for D3 & Vercel)* |
+| Phase 5 · Package | `P5-T4` | Test the exact repo, setup, and video links signed out and on another person's phone; verify full playback and coordinate Decision **D4** privacy/access review with all contributors. | Dependent | `P5-T3` | `P5-T5` | **Pending** *(Vercel + GitHub `200 OK` signed out; awaiting D4 sign-off & `P5-T3` video)* |
 
 ---
 
