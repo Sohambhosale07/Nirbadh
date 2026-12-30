@@ -1,5 +1,11 @@
 # Nirbadh | UI & Interaction Design Specification
 
+## Local planning controls
+
+For the Mumbai study, use Scenario, Trip Explorer and Strengthen. Scenario shows prospective failure names before applying the new level. The map, recovery table and pinned trip follow the last applied analysis. Undo restores all four settings. Reset restores the original standard combined case, zero slots and local map. The bus-only view has one fixed suspension.
+
+Strengthen highlights one asset at a time without spending a repair slot. Lighting and stairs are independent map overlays. Only **Avoid mapped stairs** changes routing. Trip Explorer counts walking links by stage, with missing journeys labelled explicitly. The decision panel links to the largest delay, the largest stair detour when applicable and a restored journey requiring lighting checks. Availability and timing are estimates for the corridor.
+
 **Owner:** Om (`frontend/`, `P0-T4`, `P1-T4`, `P2-T4`, `P3-T5`, `P4-T4`, `P5-T3`) · **Reviewed by:** Srushti (meaning/labels) & Soham (API bindings).
 
 This file is the single source of truth for Nirbadh's screen layout, visual language, state machine, API data bindings, error states and accessibility rules. **Zero scoring logic lives in the browser** — every number, status and path comes directly from Contract C in [ARCHITECTURE.md](ARCHITECTURE.md). Do not copy the two local HTML sketches into `frontend/`.
@@ -52,7 +58,7 @@ This file is the single source of truth for Nirbadh's screen layout, visual lang
 |  [v Expand: Affected list · Lost sites · Criticality · Data gaps & attribution]  |
 +----------------------------------------------------------------------------------+
 ```
-*\*Show `Level` dropdown only when a study provides multiple nested severity levels (bonus `F18`).*
+*Show the severity buttons only when a study provides multiple nested failure sets (bonus F18).*
 
 **Responsive floor:** Target `1280×720` crisp with zero horizontal scroll. At narrower widths, stack the Right Panel below the Map while preserving fixed controls and readable tables.
 

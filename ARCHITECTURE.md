@@ -1,5 +1,16 @@
 # Nirbadh | System Architecture & Parallel Contracts
 
+## Local Mumbai planning extension
+
+This addendum supersedes the original default-only restrictions below for the packaged Mumbai v1 digest. The hand fixture and original default study, action IDs, run identity and Standard V1.0 policy are unchanged.
+
+- `GET /study` supplies `scenario_levels`, `display_warnings` and optional `planning`. The immutable manifest retains historical source labels for reconciliation. Current warnings are used in the dashboard and comparisons. The derived JSON has its own pinned digest and study identity. Failure to validate disables its features.
+- `POST /compare` accepts the advertised `level` keys and either `standard` or, with matching evidence, `avoid_steps`. The latter removes tagged stair edges before baseline and recovery evaluation. All levels filter actions to the active failures. Unsupported choices return 422. Run identity includes non-default failure IDs and the digest for the stair profile.
+- The response identifies active failures, named-trip losses and delays from the matching baseline, and the intact profile effect versus standard. Each plan adds residual named-trip impact and a lighting check for trips that regain a path. Neither changes policy scores. Preventive strengthening is a separate standard-mode comparison across seven candidates and 29 distinct states.
+- `POST /route` optionally accepts `scenario` with applied case_id, level, slots and mode. Recreate an absent run only after deriving the same run ID. Return 409 on mismatch. Without this extension, retain the original 404 and one-client-retry behaviour. The last 128 route responses are cached by run, plan and endpoints.
+
+See [the reproduction instructions](README.md#4-verification--test-commands) and [the evidence generator](scripts/build_planning.py).
+
 **One local SC-1 study, one evaluator, three frozen boundaries.** Every number shown in the browser must come from the same Python evaluator (`nirbadh/`) and study revision. This file defines the system architecture and exact data contracts (**A, B, and C**) so all four team members work in parallel without guessing field names or breaking merges.
 
 [Main File & Phases](MASTER_TASK_BOARD.md) · [UI Design](DESIGN.md) · [Feature List](FEATURES.md) · [Team Rules](TEAM_RULES.md) · [Recovery V1.0](RECOVERY_V1.md) · [Mumbai Data](TRANSPORT_NETWORK.md) · [Validation](VALIDATION_AND_DEMO.md)

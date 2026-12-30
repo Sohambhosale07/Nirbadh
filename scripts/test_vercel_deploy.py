@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from api import index as vercel_api
+from scripts.check_vercel_deploy import VERCEL_IGNORE, check_bundle
 
 HAND_STUDY = vercel_api.REPO_ROOT / "data" / "fixtures" / "hand" / "study.json"
 MUMBAI_STUDY = vercel_api.DEFAULT_STUDY
@@ -14,6 +15,19 @@ VERCEL_CONFIG = vercel_api.REPO_ROOT / "vercel.json"
 
 
 class VercelDeployTests(unittest.TestCase):
+    def test_bundle_keeps_the_dashboard_and_derived_evidence(self):
+        config = json.loads(VERCEL_CONFIG.read_text(encoding="utf-8"))
+        ignore = VERCEL_IGNORE.read_text(encoding="utf-8")
+        check_bundle(config, ignore)
+        with self.assertRaisesRegex(RuntimeError, "frontend/index.html"):
+            check_bundle(config, ignore + "\n*.html")
+        with self.assertRaisesRegex(RuntimeError, "planning.json"):
+            check_bundle(config, ignore + "\ndata/studies/mumbai/planning.json")
+        fn = config["functions"]["api/index.py"]
+        fn["includeFiles"] = fn["includeFiles"].replace("data/studies/mumbai/planning.json,", "")
+        with self.assertRaisesRegex(RuntimeError, "planning.json"):
+            check_bundle(config, ignore)
+
     def test_rejects_non_v1_study(self):
         with self.assertRaisesRegex(RuntimeError, "frozen Mumbai v1"):
             vercel_api.build_app(HAND_STUDY)

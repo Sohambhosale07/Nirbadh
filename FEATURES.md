@@ -1,5 +1,7 @@
 # Nirbadh | Master Feature List & Scope Tracker
 
+**Implementation update.** The F18–F20 rows below reflect the Mumbai planning extension. Other release and review entries retain their original dates. See [verification steps](VALIDATION_AND_DEMO.md).
+
 This file lists **every** feature across Core (Round 2 MVP), SC-1 Bonus, Deferred and Out of Scope — with one owner, task link, honest current status at `origin/main` (`44142e6`), and verification ID.
 
 **Submission truth rule:** Only claim a feature in the Unstop project description or demo video once its **Verification** passes on the final frozen Git revision.
@@ -57,9 +59,9 @@ Attempt **only after** Core `F01`–`F16` pass `V1–V8` on Mumbai. Do not let b
 | ID | Feature | SC-1 Trace | Owner | Current Status | Gate / Note |
 |---|---|---|---|---|---|
 | `F17` | Two-slot Mumbai comparison & complementary-pair inspection | §02 restoration depth | Srushti + Soham + Om | Optional *(engine supports `slots=2`; test on hand fixture first)* | Enable on Mumbai only after 1-slot Mumbai story & `V8` timings pass. |
-| `F18` | Interactive failure severity (`low`/`high` nested failure sets at fixed slot budget) | §06 bonus | Sachin + Srushti + Om | Optional (`V10`) | Budget change alone is **not** severity. |
-| `F19` | Multi-case infrastructure strengthening ranking (avoided harm across multiple documented cases) | §06 bonus | Sachin + Srushti | Optional (`V10`) | Requires multiple reviewed cases; disclose equal case weights. |
-| `F20` | Evidence-backed lighting & step-free accessibility layers (`yes`/`no`/`unknown`) | §06 bonus | Sachin + Srushti + Om | Optional (`V10`) | Unknown never certifies safety or accessibility. |
+| `F18` | Interactive severity | §06 bonus | Sachin + Srushti + Om | Implemented locally | Light, Moderate and High on street and combined cases. Fixed single-service control. |
+| `F19` | Preventive strengthening ranking | §06 bonus | Sachin + Srushti | Implemented locally | Seven selectable assets, seven equally weighted cases per asset. Standard routing. |
+| `F20` | Lighting and accessibility | §06 bonus | Sachin + Srushti + Om | Implemented locally | Tagged lighting, unknown coverage, stairs, rerouting and restored-trip review. No field certification. |
 
 ---
 

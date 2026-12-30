@@ -1,5 +1,15 @@
 # Nirbadh | Validation, Hand Case & Demo Guide
 
+## Local verification for the Mumbai planning extension
+
+Run the [packaged build and checks](README.md). Use the following synthetic examples to verify the local additions. The historical sign-offs below remain separate.
+
+1. Keep the combined case, standard mode and one slot. Apply Light, Moderate and High in turn. Expect 2, 3 and 4 active failures and 0, 8 and 26 lost named trips during disruption. High should recommend Sewree, with 18 named trips restored. The Tata approach remains blocked. The two-slot recommendation reopens both.
+2. Apply the BEST 212 suspension with one slot. The category scores tie. Four named trips slow down. Inspect Dadar West to Municipal TB Hospital and restore the service. Expect about 29.8, 34.9 and 29.8 minutes.
+3. Enable **Avoid mapped stairs**. Inspect the largest detour. The intact routing profile delays 22 of 152 trips compared with standard, with a maximum increase of about 28.1 minutes. Inspect stair counts in all three states. Turn lighting and stairs on in Layers. Preserve “no path” where applicable. Lighting remains unknown on some walking links of all 18 restored Sewree trips in the standard High example.
+4. Select **Strengthen** and inspect both bridges and the Sewree access link. Sewree ranks first on the standard screen. Its seven avoided isolation events are repeated scenario outcomes at one modelled connector. The ranking does not change the selected recovery plan.
+5. Undo a draft change, reset the dashboard, repeat the one-slot demo and open Detailed comparison. Verify working keyboard controls, unchanged endpoints when switching map views, and both wide and narrow layouts.
+
 **Status summary (`origin/main` `44142e6`, 29 December 2026):**
 - **`python -m unittest discover -v`:** **34 discovered — 24 passed, 10 skipped, 0 failed, 0 errors** on a clean clone without gitignored `data/derived/mumbai/study.json` (PR #5 `ae90cc7` / PR #6 `44142e6` passed **34/34** including all 10 `MumbaiRoutingTests` with local `v1` present).
 - **`python -m tests.replay`:** **80 fresh synthetic comparisons (4 rows × 20 runs), 0 failures** *(synthetic evaluator only — not an end-to-end `V8` pass)*.
@@ -80,7 +90,7 @@ Record **`passed`**, **`failed`**, **`blocked`**, or **`out of scope`** with exp
 | `V7` | Om (`P4-T4`) | `1280×720` full-screen, zero horizontal scroll, keyboard-only & grayscale walkthrough, offline tile fallback, partial-zone mock check, Exp 19 reading test & unfamiliar viewer test. | **Pending** | Walkthrough notes, screenshots & UI fixes |
 | `V8` | Soham (`P4-T3`) | 3 offline cold starts (`≤10 s`), ≥20 uncached Applies including largest supported case (`p95 ≤3 s`), ≥20 route selections incl. disconnected (`p95 ≤1 s`); repeatable outputs independent of IDs/timings. | **Pending** *(engine replay timings do not satisfy `V8`)* | Device, versions, median/p95/max, misses; engine, API, transfer & render times separated |
 | `V9` | All, Om operates (`P5-T3`) | Two consecutive timed rehearsals from `Reset` matching the 4-minute evidence sheet; every spoken number traces to commit, revision, SHA-256, run & plan. | **Pending** | Run IDs, signed evidence sheet, timings & limitations |
-| `V10` | Optional (`F18–F20`) | Nested severity (`low`/`high`), multi-case strengthening, or lighting/step-free layers (`yes`/`no`/`unknown`). | **Out of Scope** *(unless core done early)* | Side-by-side runs & coverage report |
+| `V10` | Optional (`F18–F20`) | Severity, strengthening and mapped lighting and stairs | Local checks above | Field validation and production checks remain separate. |
 
 ---
 
