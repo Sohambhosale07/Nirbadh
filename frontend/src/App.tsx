@@ -1,7 +1,7 @@
 import { ScenarioPicker, caseName, stories } from "./components/ScenarioPicker";
 import { withDrills, playCompare, playRoute } from "./scenarioPlayback";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ContractCError, fetchStudy, nextRequestId, postCompare, postRoute } from "./api/client";
+import { ContractCError, fetchStudy, nextRequestId, postCompare, postRoute, postTrips } from "./api/client";
 import { ComparisonStrip } from "./components/ComparisonStrip";
 import { DecisionPanel } from "./components/DecisionPanel";
 import { NetworkMap } from "./components/NetworkMap";
@@ -11,6 +11,7 @@ import type {
   ActiveTab,
   Backup,
   CompareResponse,
+  DisasterScenario,
   MobilityMode,
   Pace,
   TimeLimit,
@@ -19,6 +20,7 @@ import type {
   ProofTrip,
   RouteResponse,
   StudyResponse,
+  TripsResponse,
 } from "./types/contractC";
 import {
   BookOpen, ArrowRight, MapPin, SlidersHorizontal, LoaderCircle, ScanSearch, ChevronRight, BusFront, Construction,
@@ -133,6 +135,16 @@ export function App() {
 
   const [routeData, setRouteData] = useState<RouteResponse | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
+
+  const [fromPlaceId, setFromPlaceId] = useState("");
+  const [toPlaceId, setToPlaceId] = useState("");
+  const [tripsData, setTripsData] = useState<TripsResponse | null>(null);
+  const [tripsLoading, setTripsLoading] = useState(false);
+  const [selectedAltRouteId, setSelectedAltRouteId] = useState<string | null>(null);
+  const [tripsLimit, setTripsLimit] = useState(12);
+  const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
+  const [highlightSafety, setHighlightSafety] = useState(true);
+  const latestTripsReqRef = useRef<string>("");
 
   const [uiError, setUiError] = useState<UiError | null>(null);
 
@@ -383,6 +395,118 @@ export function App() {
     void runRoute(study, compare, selectedSetId, selectedOriginId, selectedFacilityId);
   }, [study, compare, selectedSetId, selectedOriginId, selectedFacilityId, runRoute, comparing]);
 
+  // Keep fromPlaceId/toPlaceId aligned when origin/facility shortcuts change
+  useEffect(() => {
+    if (selectedOriginId) setFromPlaceId(selectedOriginId);
+  }, [selectedOriginId]);
+
+  useEffect(() => {
+    if (selectedFacilityId) setToPlaceId(selectedFacilityId);
+  }, [selectedFacilityId]);
+
+  const handleSelectFromPlace = useCallback((placeId: string) => {
+    setFromPlaceId(placeId);
+    setTripsData(null);
+    setSelectedAltRouteId(null);
+    setTripsLimit(8);
+    if (study?.origins.some((o) => o.id === placeId)) {
+      setSelectedOriginId(placeId);
+    }
+  }, [study]);
+
+  const handleSelectToPlace = useCallback((placeId: string) => {
+    setToPlaceId(placeId);
+    setTripsData(null);
+    setSelectedAltRouteId(null);
+    setTripsLimit(8);
+    if (study?.facilities.some((f) => f.id === placeId)) {
+      setSelectedFacilityId(placeId);
+    }
+  }, [study]);
+
+  const handleSwapPlaces = useCallback(() => {
+    if (!fromPlaceId || !toPlaceId) return;
+    setTripsData(null);
+    setSelectedAltRouteId(null);
+    setFromPlaceId(toPlaceId);
+    setToPlaceId(fromPlaceId);
+    if (study?.origins.some((o) => o.id === toPlaceId)) setSelectedOriginId(toPlaceId);
+    if (study?.facilities.some((f) => f.id === fromPlaceId)) setSelectedFacilityId(fromPlaceId);
+  }, [fromPlaceId, toPlaceId, study]);
+
+  // Auto-select the first rich disaster scenario when Mumbai loads
+  useEffect(() => {
+    const firstScen = study?.disaster_scenarios?.[0];
+    if (firstScen && !activeScenarioId) {
+      setActiveScenarioId(firstScen.id);
+    }
+  }, [study, activeScenarioId]);
+
+  const activeScenario = useMemo(
+    () => study?.disaster_scenarios?.find((s) => s.id === activeScenarioId) ?? null,
+    [study, activeScenarioId],
+  );
+
+  const handleSelectDisasterScenario = useCallback(
+    (scenario: DisasterScenario) => {
+      setActiveScenarioId(scenario.id);
+      setTripsData(null);
+      setSelectedAltRouteId(null);
+      setTripsLimit(12);
+      const [fromId, toId] = scenario.recommended_trip;
+      setFromPlaceId(fromId);
+      setToPlaceId(toId);
+      if (study?.origins.some((o) => o.id === fromId)) setSelectedOriginId(fromId);
+      if (study?.facilities.some((f) => f.id === toId)) setSelectedFacilityId(toId);
+      setActiveTab("disrupted");
+      setPane("trip");
+      setFocusTrip((n) => n + 1);
+    },
+    [study],
+  );
+
+  // Clear stale route highlights and fetch alternate routes whenever endpoints/stage/scenario change
+  useEffect(() => {
+    if (comparing || !study || !study.places?.length || !compare || !fromPlaceId || !toPlaceId) {
+      setTripsData(null);
+      setSelectedAltRouteId(null);
+      return;
+    }
+    const reqId = nextRequestId("trips");
+    latestTripsReqRef.current = reqId;
+    setTripsData(null);
+    setSelectedAltRouteId(null);
+    setTripsLoading(true);
+    void postTrips({
+      study_id: study.study_id,
+      revision: study.revision,
+      request_id: reqId,
+      from_id: fromPlaceId,
+      to_id: toPlaceId,
+      stage: activeTab,
+      case_id: compare.case_id,
+      level: compare.level,
+      pace: compare.pace ?? 80,
+      mode: compare.mode,
+      set_id: selectedSetId,
+      run_id: compare.run_id,
+      scenario_id: activeScenarioId,
+      limit: tripsLimit,
+    })
+      .then((res) => {
+        if (latestTripsReqRef.current !== reqId) return;
+        setTripsData(res);
+        setSelectedAltRouteId(res.routes[0]?.route_id ?? null);
+      })
+      .catch(() => {
+        if (latestTripsReqRef.current !== reqId) return;
+        setTripsData(null);
+      })
+      .finally(() => {
+        if (latestTripsReqRef.current === reqId) setTripsLoading(false);
+      });
+  }, [study, compare, comparing, fromPlaceId, toPlaceId, activeTab, selectedSetId, activeScenarioId, tripsLimit]);
+
   const selectedRow: PlanRow | null = useMemo(() => {
     if (!compare || compare.rows.length === 0) return null;
     return compare.rows.find((r) => r.set_id === selectedSetId) ?? compare.rows[0];
@@ -592,7 +716,10 @@ export function App() {
                 const levels = study.scenario_levels?.[id];
                 if (!levels?.[draftLevel]) setDraftLevel("default");
                 if (!levels) { setDraftMode("standard"); setDraftPace(80); }
-              }} disabled={comparing} mumbai={mumbai}/>
+              }} disabled={comparing} mumbai={mumbai}
+                disasterScenarios={study.disaster_scenarios}
+                activeScenarioId={activeScenarioId}
+                onSelectDisasterScenario={handleSelectDisasterScenario}/>
               <ScenarioOptions study={study} caseId={draftCaseId} level={draftLevel} mode={draftMode}
                 pace={draftPace} onPace={setDraftPace} onLevel={setDraftLevel} onMode={setDraftMode}/>
               <div className="budget-title">Reopening limit
@@ -659,7 +786,18 @@ export function App() {
                 if (id === selectedFacilityId) setFocusTrip(n=>n+1);
                 else { pendingFocus.current = [selectedOriginId,id]; setSelectedFacilityId(id); }
               }}
-              routeData={showing} routeLoading={routeLoading||comparing} isPending={isPending}/>
+              routeData={showing} routeLoading={routeLoading||comparing} isPending={isPending}
+              fromPlaceId={fromPlaceId} toPlaceId={toPlaceId}
+              onSelectFromPlace={handleSelectFromPlace} onSelectToPlace={handleSelectToPlace}
+              onSwapPlaces={handleSwapPlaces}
+              tripsData={tripsData} tripsLoading={tripsLoading}
+              selectedAltRouteId={selectedAltRouteId}
+              onSelectAltRoute={setSelectedAltRouteId}
+              showAllRoutes={tripsLimit > 12}
+              onShowMoreRoutes={()=>setTripsLimit(20)}
+              activeScenario={activeScenario}
+              highlightSafety={highlightSafety}
+              onToggleHighlightSafety={()=>setHighlightSafety(v=>!v)}/>
           </div>
           {study.planning && <div className="side-scroll" hidden={pane!=="strengthen"}>
             <StrengtheningList evidence={study.planning} target={target} onSelect={id=>{
@@ -676,11 +814,21 @@ export function App() {
           routeData={showing} activeTab={activeTab} onChangeTab={setActiveTab}
           selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
           onSelectOrigin={pickOrigin} onSelectFacility={pickFacility}
+          tripsData={tripsData} selectedAltRouteId={selectedAltRouteId}
+          onSelectAltRoute={setSelectedAltRouteId}
+          highlightSafety={highlightSafety}
           recoveredDisabled={blocked} isPending={isPending||comparing}
-          tripSummary={collapse => origin && facility && <button className={"quick-trip"+(trip && trip.status!=="reachable"?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
-            <Route/><span>{backup && "Backup · "}{origin.label.split(" / ")[0]} <ArrowRight/> {facility.name}</span>
-            <strong>{trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—")}</strong><ChevronRight/>
-          </button>}
+          tripSummary={collapse => {
+            const selAlt = tripsData?.routes.find(r => r.route_id === selectedAltRouteId) ?? tripsData?.routes[0];
+            const fromLbl = tripsData?.from_place?.name ?? origin?.label.split(" / ")[0];
+            const toLbl = tripsData?.to_place?.name ?? facility?.name;
+            const summaryMins = selAlt ? selAlt.minutes.toFixed(1) + " min" : (trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—"));
+            if (!fromLbl || !toLbl) return null;
+            return <button className={"quick-trip"+(!selAlt && trip && trip.status!=="reachable"?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
+              <Route/><span>{backup && "Backup · "}{fromLbl} <ArrowRight/> {toLbl}</span>
+              <strong>{summaryMins}</strong><ChevronRight/>
+            </button>;
+          }}
         />
       </main>
       <ComparisonStrip study={study} compare={compare} selectedRow={selectedRow}

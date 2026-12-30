@@ -26,6 +26,8 @@ from .schemas import (
     RouteRequest,
     RouteResponse,
     StudyResponse,
+    TripsRequest,
+    TripsResponse,
 )
 from .service import StudyService
 
@@ -114,6 +116,14 @@ def create_app(
         service.require_loaded(request_id=req_id)
         validated = _validate_model(RouteRequest, payload, parsed_ok, req_id)
         return service.route(validated)
+
+    @app.post("/trips", response_model=TripsResponse, response_model_exclude_unset=True)
+    async def post_trips(request: Request) -> dict[str, Any]:
+        payload, req_id, parsed_ok = await _read_raw_json_and_request_id(request)
+        # 503 MUST precede 422 when the study bundle is unavailable or invalid.
+        service.require_loaded(request_id=req_id)
+        validated = _validate_model(TripsRequest, payload, parsed_ok, req_id)
+        return service.trips(validated)
 
     if frontend_dist is not None:
         dist_path = Path(frontend_dist)

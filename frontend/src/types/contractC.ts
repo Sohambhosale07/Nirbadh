@@ -135,6 +135,42 @@ export interface TripImpact {
   delayed: number;
   worst: (TripPair & {extra_minutes: number}) | null;
 }
+export interface PlaceInfo {
+  place_id: string;
+  kind: "origin" | "facility" | "stop";
+  name: string;
+  display_name: string;
+  subtitle: string;
+  locality: string | null;
+  category: string | null;
+  node_id: string;
+  entrance_nodes: string[];
+  coords: [number, number];
+}
+
+export interface CrowdingInfo {
+  level: "high" | "moderate" | "low" | "unknown";
+  label: string;
+  is_estimated: boolean;
+  source: string;
+  direction: string;
+  time_period: string;
+}
+
+export interface RideGeometryInfo {
+  coords: [number, number][] | null;
+  status: "derived_estimated" | "unavailable" | string;
+  road_names: string[];
+  road_meters: number | null;
+  straight_meters: number;
+}
+
+export interface ConnectorAuditEntry {
+  approximate: boolean;
+  kind: string;
+  note: string;
+}
+
 export interface StudyResponse {
   planning?: PlanningEvidence;
   scenario_levels?: Record<string, Partial<Record<Severity,string[]>>>;
@@ -154,6 +190,18 @@ export interface StudyResponse {
   features: StudyGeoJSON;
   gaps: string[];
   absent: string[];
+  places?: PlaceInfo[];
+  ride_geometries?: Record<string, RideGeometryInfo>;
+  connector_audit?: Record<string, ConnectorAuditEntry>;
+  crowding_meta?: {
+    time_period?: string;
+    basis?: string;
+    is_estimated?: boolean;
+  };
+  geometry_source?: string;
+  police_stations?: SafetyPoi[];
+  hospitals?: SafetyPoi[];
+  disaster_scenarios?: DisasterScenario[];
 }
 
 export interface OriginPair {
@@ -376,6 +424,146 @@ export interface MobilityStage {
   sites: Record<string, SiteTime>;
   standard: SiteTime | null;
   backups: Backup[];
+}
+
+export interface SafetyPoi {
+  id: string;
+  name: string;
+  distance_m?: number;
+  coords: [number, number];
+  source: "study" | "osm" | string;
+}
+
+export interface RouteSafetyInfo {
+  level: "better" | "moderate" | "caution";
+  label: string;
+  lit_pct: number | null;
+  walk_lit_minutes: number;
+  walk_unknown_lit_minutes: number;
+  lit_edge_ids: string[];
+  unknown_lit_edge_ids: string[];
+  has_steps: boolean;
+  police_count: number;
+  hospital_count: number;
+  notes: string[];
+}
+
+export interface DisasterScenario {
+  id: string;
+  title: string;
+  category: "bridge" | "flood" | "disaster" | "roads" | "transit" | "safety" | string;
+  severity: "Moderate" | "High" | "Severe" | "Critical" | string;
+  summary: string;
+  damaged_assets: string[];
+  damaged_labels: string[];
+  recommended_trip: [string, string];
+  highlight_note: string;
+  affected_edges: number;
+  detoured_pairs: number;
+  lost_pairs: number;
+  expected_baseline_min: number | null;
+  expected_disrupted_min: number | null;
+}
+
+export interface BlockedSegment {
+  edge_id: string;
+  feature_id: string;
+  asset: string;
+  kind: string;
+  service_name: string | null;
+  label: string;
+}
+
+export interface AlternateRouteEdge {
+  edge_id: string;
+  kind: string;
+  asset: string;
+  start: string;
+  end: string;
+  minutes: number;
+  service_name: string | null;
+  direction: string | null;
+  feature_id: string | null;
+  geometry_status: string | null;
+  approximate_connector: boolean;
+  is_lit?: boolean | null;
+  crowding: CrowdingInfo | null;
+}
+
+export interface AlternateRouteLeg {
+  kind: "walk" | "ride";
+  service_name: string | null;
+  direction: string | null;
+  minutes: number;
+  from_node: string;
+  to_node: string;
+  edge_ids: string[];
+  feature_ids: string[];
+  approximate_connector: boolean;
+  connector_note: string | null;
+  geometry_status: string | null;
+  crowding: CrowdingInfo | null;
+}
+
+export interface AlternateRoute {
+  route_id: string;
+  minutes: number;
+  walk_minutes: number;
+  ride_minutes: number;
+  services: string[];
+  transfers: number;
+  is_walk_only: boolean;
+  crowding: CrowdingInfo | null;
+  safety?: RouteSafetyInfo;
+  nearby_hospitals?: SafetyPoi[];
+  nearby_police?: SafetyPoi[];
+  approximate_connectors: string[];
+  edges: AlternateRouteEdge[];
+  legs: AlternateRouteLeg[];
+}
+
+export interface TripsRequest {
+  study_id: string;
+  revision: string;
+  request_id: string;
+  from_id: string;
+  to_id: string;
+  stage: ActiveTab;
+  case_id: string;
+  level: Severity;
+  pace: 50 | 80;
+  mode: MobilityMode;
+  set_id?: string | null;
+  run_id?: string | null;
+  scenario_id?: string | null;
+  blocked_assets?: string[] | null;
+  limit?: number;
+}
+
+export interface TripsResponse {
+  study_id: string;
+  revision: string;
+  request_id: string;
+  from_id: string;
+  to_id: string;
+  from_place: PlaceInfo;
+  to_place: PlaceInfo;
+  stage: ActiveTab;
+  scenario_id?: string | null;
+  scenario_title?: string | null;
+  damaged_labels?: string[] | null;
+  blocked_segments?: BlockedSegment[] | null;
+  affected_by_disaster?: boolean | null;
+  status: string;
+  routes: AlternateRoute[];
+  total_found: number;
+  has_more: boolean;
+  crowding_meta?: {
+    time_period?: string;
+    basis?: string;
+    is_estimated?: boolean;
+  };
+  geometry_source?: string;
 }
 
 export interface RouteResponse {

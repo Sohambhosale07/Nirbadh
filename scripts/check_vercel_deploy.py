@@ -18,6 +18,7 @@ from api.index import DEFAULT_STUDY, REPO_ROOT, V1_SHA256, build_app
 
 NOTICE_PATH = DEFAULT_STUDY.parent / "NOTICE.txt"
 PLANNING_PATH = DEFAULT_STUDY.parent / "planning.json"
+TRIP_PLANNER_PATH = DEFAULT_STUDY.parent / "trip_planner.json"
 VERCEL_CONFIG = REPO_ROOT / "vercel.json"
 VERCEL_IGNORE = REPO_ROOT / ".vercelignore"
 RESPONSE_CAP_BYTES = 4_500_000  # Vercel Hobby serverless payload limit (4.5 MB)
@@ -61,7 +62,7 @@ def check(condition: bool, message: str) -> None:
 
 def check_bundle(config: dict, ignore_text: str) -> None:
     """Guard the repository's simple root, directory and basename exclusions offline."""
-    assets = [p.relative_to(REPO_ROOT).as_posix() for p in (DEFAULT_STUDY, NOTICE_PATH, PLANNING_PATH)]
+    assets = [p.relative_to(REPO_ROOT).as_posix() for p in (DEFAULT_STUDY, NOTICE_PATH, PLANNING_PATH, TRIP_PLANNER_PATH)]
     bundle = config["functions"]["api/index.py"]["includeFiles"].strip("{}").split(",")
     for name in (*assets, "backend/**", "nirbadh/**", "scripts/validate_study.py"):
         check(name in bundle, f"Missing from api/index.py includeFiles: {name}")

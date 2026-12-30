@@ -4,8 +4,8 @@
 
 Nirbadh helps a municipal transport or disaster-planning analyst decide where a scarce **reopening slot (`0`, `1`, or `2` slots)** goes first when simultaneous street/access closures and public transit suspensions hit a city corridor. Instead of blindly prioritizing the busiest road (**usage-first**), Nirbadh evaluates walking and bus trips in one pure-Python engine (`nirbadh/`) and applies **Standard Recovery Policy V1.0** with a **70% automatic / 60% review critical-access safeguard** so time savings on already-working routes cannot silently override reconnecting isolated locations to hospitals and markets.
 
-- **City scope:** Mumbai — Dadar–Parel–Matunga corridor (`mumbai-dadar-best212`, `v1`, Tuesday **29 December 2026, 08:00–10:00 IST**), plus the tracked 3-neighbourhood synthetic regression anchor (`data/fixtures/hand/study.json`).
-- **Architecture:** Single local Python process (`backend/` FastAPI + Pydantic wrapping `nirbadh/`) serving both the Contract C JSON API and the built React + TypeScript + Leaflet 2D map (`frontend/dist`) at `http://127.0.0.1:8000`. No database, authentication, cloud hosting, or internet connection is required after setup.
+- **City scope:** Mumbai — Dadar–Parel–Matunga corridor (`mumbai-dadar-best212`, `v1`, Tuesday **29 December 2026, 08:00–10:00 IST**), packaged at `data/studies/mumbai/study.json` alongside `data/studies/mumbai/NOTICE.txt`, plus the tracked 3-neighbourhood synthetic regression anchor (`data/fixtures/hand/study.json`).
+- **Live deployment & local offline mode:** Hosted live at **`https://nirbadh.vercel.app`** (full-stack React/Leaflet UI + Python FastAPI `api/index.py`; see [deploy/DEPLOYMENT_GUIDE.md](deploy/DEPLOYMENT_GUIDE.md)), and runs identically offline in a single local Python process (`backend/` FastAPI + Pydantic wrapping `nirbadh/` + `frontend/dist`) at `http://127.0.0.1:8000` with no database, authentication, or internet connection required after setup.
 
 ---
 
@@ -154,7 +154,7 @@ node scripts/check_ui.cjs 8000
 
 ## 7. Attribution & Honest Limitations
 
-- **Attribution.** © OpenStreetMap contributors ([ODbL 1.0](https://www.openstreetmap.org/copyright), Geofabrik `western-zone-261228.osm.pbf`) and BLRTransit Mumbai GTFS (`mdb-3138-202612250028.zip`, MIT-0 via `croyla/mumbai-gtfs`). See the [packaged notice](data/studies/mumbai/NOTICE.txt).
+- **Attribution.** © OpenStreetMap contributors ([ODbL 1.0](https://www.openstreetmap.org/copyright), Geofabrik `western-zone-261228.osm.pbf`) and BLRTransit Mumbai GTFS (`mdb-3138-202612250028.zip`, MIT-0 via `croyla/mumbai-gtfs`). See the [packaged notice](data/studies/mumbai/NOTICE.txt) and [third-party notices](data/manifests/THIRD_PARTY_NOTICES.md).
 - **Limitations:**
   1. **Synthetic disruptions:** All street/access closures and transit suspensions are team-authored planning scenarios, not live incidents.
   2. **Shape-free transit:** `mdb-3138-202612250028` omits `shapes.txt`; transit geometry is tagged `derived_schematic` with `depends_on: []` (zero proximity-guessed road-to-bus dependencies).

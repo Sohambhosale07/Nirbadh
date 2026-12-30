@@ -5,6 +5,8 @@ import type {
   RouteRequest,
   RouteResponse,
   StudyResponse,
+  TripsRequest,
+  TripsResponse,
 } from "../types/contractC";
 
 export class ContractCError extends Error {
@@ -88,4 +90,17 @@ export async function postRoute(payload: RouteRequest): Promise<RouteResponse> {
     body: JSON.stringify(payload),
   });
   return parseJsonOrThrow<RouteResponse>(res, payload.request_id);
+}
+
+export async function postTrips(payload: TripsRequest): Promise<TripsResponse> {
+  const res = await fetch("/trips", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "X-Request-Id": payload.request_id,
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<TripsResponse>(res, payload.request_id);
 }
