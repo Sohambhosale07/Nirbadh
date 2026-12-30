@@ -169,7 +169,7 @@ export function TravelInspector({
         </p>
       )}
       {activeTrip?.status === "reachable" ? (
-        <details className="itinerary">
+        <details className="itinerary" open>
           <summary>
             <Footprints />
             {fmtMin(activeTrip.walk_minutes)} walk
@@ -186,7 +186,7 @@ export function TravelInspector({
           <h3>Journey legs</h3>
           <ol>
             {activeTrip.legs.map((leg, i) => (
-              <li key={i}>
+              <li key={i} className={"leg-" + leg.kind}>
                 {leg.kind === "walk" ? (
                   <Footprints />
                 ) : leg.kind === "wait" ? (

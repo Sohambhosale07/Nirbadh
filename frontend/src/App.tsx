@@ -553,7 +553,7 @@ export function App() {
               <div className="section-title"><h2>Scenario disruptions</h2><span className="count">{events.length}</span></div>
               {events.map(event=>{
                 const clear = activeTab==="recovered" && selectedRow?.action_ids.some(id=>study.actions.find(a=>a.id===id)?.clears.includes(event.id));
-                return <div className="event" key={event.id}>
+                return <div className={"event " + (activeTab==="baseline"?"is-normal":clear?"is-clear":"is-closed")} key={event.id}>
                   {event.cause.includes("transit")?<BusFront/>:<Construction/>}
                   <span>{failureName(event)}</span>
                   <small className={activeTab==="baseline"?"normal":clear?"clear":"closed"}>{activeTab==="baseline"?"Planned":clear?"Restored":"Disrupted"}</small>

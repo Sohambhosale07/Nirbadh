@@ -71,7 +71,13 @@ export function ComparisonStrip({
     >
       <div className="strip-top">
         <h2>Impact overview</h2>
-        <span className="muted">{compare?.weight_profile_label ?? "Equal locations"} · {compare?.slots??0} {compare?.slots===1?"slot":"slots"}</span>
+        <span className="muted">
+          {compare?.weight_profile_label ?? "Equal locations"} · {compare?.slots ?? 0}{" "}
+          {compare?.slots === 1 ? "slot" : "slots"}
+          {selectedRow && selectedRow.action_ids.length > 0 && activeTab === "recovered" && (
+            <> · Plan: {formatActionList(selectedRow.action_ids, study.actions)}</>
+          )}
+        </span>
         <button className="text-button" disabled={!compare} onClick={() => panel.current?.showModal()}>
           Detailed comparison <ArrowUpRight />
         </button>
@@ -84,6 +90,10 @@ export function ComparisonStrip({
             before: b && b.connected + "/" + b.total_origins,
             from: d && d.connected + "/" + d.total_origins,
             to: r && r.connected + "/" + r.total_origins,
+            delta:
+              diff && compare && compare.slots > 0 && diff.connected !== 0
+                ? { text: fmtSigned(diff.connected, "", 0), tone: diff.connected > 0 ? "pos" : "neg" }
+                : null,
           },
           {
             label: "Isolated zones",
@@ -91,6 +101,13 @@ export function ComparisonStrip({
             before: b?.isolated_zones.complete.length,
             from: d?.isolated_zones.complete.length,
             to: r?.isolated_zones.complete.length,
+            delta:
+              diff && compare && compare.slots > 0 && (diff.isolated_zone_change.complete ?? 0) !== 0
+                ? {
+                    text: fmtSigned(diff.isolated_zone_change.complete ?? 0, "", 0),
+                    tone: (diff.isolated_zone_change.complete ?? 0) < 0 ? "pos" : "neg",
+                  }
+                : null,
           },
           {
             label: "Reachable service pairs",
@@ -98,6 +115,13 @@ export function ComparisonStrip({
             before: b && b.reachable_pairs + "/" + b.total_pairs,
             from: d && d.reachable_pairs + "/" + d.total_pairs,
             to: r && r.reachable_pairs + "/" + r.total_pairs,
+            delta:
+              diff && compare && compare.slots > 0 && diff.reachable_pairs !== 0
+                ? {
+                    text: fmtSigned(diff.reachable_pairs, "", 0),
+                    tone: diff.reachable_pairs > 0 ? "pos" : "neg",
+                  }
+                : null,
           },
           {
             label: "Network connectivity",
@@ -105,19 +129,49 @@ export function ComparisonStrip({
             before: b && fmtPct(b.connectivity_pct),
             from: d && fmtPct(d.connectivity_pct),
             to: r && fmtPct(r.connectivity_pct),
+            delta:
+              diff && compare && compare.slots > 0 && diff.connectivity_pp != null && Math.abs(diff.connectivity_pp) >= 0.05
+                ? {
+                    text: fmtSigned(
+                      diff.connectivity_pp,
+                      "pp",
+                      Number.isInteger(diff.connectivity_pp) ? 0 : 1,
+                    ),
+                    tone: diff.connectivity_pp > 0 ? "pos" : "neg",
+                  }
+                : null,
           },
           {
-            label: "Matched time"+(matched?" · "+matched.common_count+" pairs":""),
+            label: "Matched time" + (matched ? " · " + matched.common_count + " pairs" : ""),
             Icon: Clock3,
             before: matched && fmtMin(matched.baseline),
             from: matched && fmtMin(matched.disrupted),
             to: matched && fmtMin(matched.recovered),
+            delta:
+              matched &&
+              compare &&
+              compare.slots > 0 &&
+              matched.disrupted !== null &&
+              matched.recovered !== null &&
+              Math.abs(matched.recovered - matched.disrupted) >= 0.05
+                ? {
+                    text: fmtSigned(matched.recovered - matched.disrupted, "m"),
+                    tone: matched.recovered < matched.disrupted ? "pos" : "neg",
+                  }
+                : null,
           },
-        ].map(({ label, Icon, before, from, to }) => (
+        ].map(({ label, Icon, before, from, to, delta }) => (
           <section key={label} className="metric">
-            <div>
-              <Icon />
-              {label}
+            <div className="metric-head">
+              <span className="metric-label">
+                <Icon />
+                {label}
+              </span>
+              {delta && (
+                <span className={"delta-pill " + delta.tone} title="Change from During to After recovery">
+                  {delta.text}
+                </span>
+              )}
             </div>
             <div className="metric-values">
               {[before,from,to].map((v,j)=><span key={j} className={["baseline","disrupted","recovered"][j]+(["baseline","disrupted","recovered"][j]===activeTab?" current":"")}>
@@ -170,7 +224,9 @@ export function ComparisonStrip({
                 <td>
                   {r ? `${r.connected}/${r.total_origins} (${fmtPct(r.connected_pct)})` : "—"}
                 </td>
-                <td>{diff ? fmtSigned(diff.connected_pp, " pp") : "—"}</td>
+                <td className={diff ? (diff.connected_pp > 0 ? "delta-pos" : diff.connected_pp < 0 ? "delta-neg" : "delta-neutral") : ""}>
+                  {diff ? fmtSigned(diff.connected_pp, " pp") : "—"}
+                </td>
                 <td className="muted">{compare?.weight_profile_label ?? "equal locations"}</td>
               </tr>
               <tr>
@@ -178,7 +234,9 @@ export function ComparisonStrip({
                 <td>{isoStr(b)}</td>
                 <td>{isoStr(d)}</td>
                 <td>{isoStr(r)}</td>
-                <td>{isoDeltaStr}</td>
+                <td className={diff ? ((diff.isolated_zone_change.complete ?? 0) < 0 ? "delta-pos" : (diff.isolated_zone_change.complete ?? 0) > 0 ? "delta-neg" : "delta-neutral") : ""}>
+                  {isoDeltaStr}
+                </td>
                 <td className="muted">Overlaps — never sum</td>
               </tr>
               <tr>
@@ -192,7 +250,9 @@ export function ComparisonStrip({
                 <td>
                   {r ? `${r.reachable_pairs}/${r.total_pairs} (${r.missing_pairs} miss)` : "—"}
                 </td>
-                <td>{diff ? fmtSigned(diff.reachable_pairs, " pairs", 0) : "—"}</td>
+                <td className={diff ? (diff.reachable_pairs > 0 ? "delta-pos" : diff.reachable_pairs < 0 ? "delta-neg" : "delta-neutral") : ""}>
+                  {diff ? fmtSigned(diff.reachable_pairs, " pairs", 0) : "—"}
+                </td>
                 <td className="muted">Location × service type</td>
               </tr>
               <tr>
@@ -221,7 +281,7 @@ export function ComparisonStrip({
                     ? ` / matched ${fmtMin(matched.recovered)}`
                     : ""}
                 </td>
-                <td>
+                <td className="delta-neutral">
                   {diff?.mean_minutes != null
                     ? `${fmtSigned(diff.mean_minutes, " min")} (unmatched)`
                     : "—"}
@@ -247,7 +307,7 @@ export function ComparisonStrip({
                     ? `${r.connections}/${r.possible_connections} (${fmtPct(r.connectivity_pct)})`
                     : "—"}
                 </td>
-                <td>
+                <td className={diff?.connectivity_pp != null ? (diff.connectivity_pp > 0 ? "delta-pos" : diff.connectivity_pp < 0 ? "delta-neg" : "delta-neutral") : ""}>
                   {diff?.connectivity_pp != null ? fmtSigned(diff.connectivity_pp, " pp") : "—"}
                 </td>
                 <td className="muted">Percentage points</td>
