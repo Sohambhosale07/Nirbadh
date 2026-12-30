@@ -62,6 +62,7 @@ export function ComparisonStrip({
         ? selectedRow?.residual_from_baseline.lost_sites
         : null;
   const mumbai = isMumbaiStudy(study);
+  const warnings = study.display_warnings ?? study.manifest.warnings ?? [];
   const proxyStudy = isProxyFacilityStudy(study);
 
   return (
@@ -213,6 +214,15 @@ export function ComparisonStrip({
               </tr>
             </thead>
             <tbody>
+              {compare?.trip_impact && selectedRow?.trip_impact && (["lost", "delayed"] as const).map(key =>
+                <tr key={key}>
+                  <td>Individual trips {key}</td><td>0</td>
+                  <td>{compare.trip_impact![key]}</td>
+                  <td>{selectedRow.trip_impact![key]}</td>
+                  <td>{fmtSigned(selectedRow.trip_impact![key] - compare.trip_impact![key], "", 0)}</td>
+                  <td className="muted">Of {compare.trip_impact!.total} named trips vs before</td>
+                </tr>
+              )}
               <tr>
                 <td>Connected locations</td>
                 <td>
@@ -390,7 +400,8 @@ export function ComparisonStrip({
                       <span>
                         <strong>{o.label}</strong>
                         <span className="muted" style={{ display: "block", fontSize: 12 }}>
-                          {isIso ? "◆ Isolated" : "● Connected"}
+                          {iso?.complete ? "◆ Isolated" : isIso ? (iso?.critical ? "No hospital or market" : "No hospital") : "● Connected"}
+                          {(lost?.[o.id]?.length ?? 0) > 0 && " · " + lost![o.id].length + " sites lost"}
                         </span>
                       </span>
                     </button>
@@ -438,7 +449,9 @@ export function ComparisonStrip({
           )}
 
           {drawerTab === "criticality" && (
-            <div className="table-scroll" role="region" tabIndex={0} aria-label="Infrastructure criticality"><table className="data-table">
+            <div className="table-scroll" role="region" tabIndex={0} aria-label="Infrastructure criticality">
+              {study.planning && <p className="muted">One outage at a time, standard routing and nearest-service access. Strengthen also tests paired failures and trips to individual sites.</p>}
+              <table className="data-table">
               <thead>
                 <tr>
                   <th>Target</th>
@@ -501,9 +514,9 @@ export function ComparisonStrip({
                 <strong>Coverage gaps:</strong> {study.gaps.join(", ") || "None"} ·{" "}
                 <strong>Absent:</strong> {study.absent.join(", ") || "None"}
               </p>
-              {study.manifest.warnings && study.manifest.warnings.length > 0 && (
+              {warnings.length > 0 && (
                 <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
-                  {study.manifest.warnings.map((w, i) => (
+                  {warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
                 </ul>

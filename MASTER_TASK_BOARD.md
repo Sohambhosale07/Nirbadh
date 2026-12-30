@@ -1,5 +1,12 @@
 # Nirbadh | Master Project Plan & Task Board
 
+## Local integration handoff · SC-1 extensions
+
+**Integration scope.** The SC-1 extension includes the dashboard update at 291648a and the Corridor Atlas at ff018c8. For this patch only, Sachin's integration work covers the UI (Om), API (Soham), simulation (Srushti), data and verification (Sachin). The original owners retain review of their areas.
+
+The three [planning features](FEATURES.md) run against the original v1 study. The local sweep covered 7 failure sets × 2 routing modes × 3 budgets, with 134 candidate plans. The [demo checks](VALIDATION_AND_DEMO.md) distinguish named-trip impacts from policy scores. Default one-slot recovery still selects Sewree. The original hand case remains available.
+
+
 **Main file · Track 5 · Survival City · SC-1 Urban Mobility · Team Psychopan, VIT Pune**
 
 **Round 2 window:** 27–31 December 2026 (official Unstop cutoff: **31 December 2026, 11:59 PM IST**; internal team target: **9:00 PM IST**). Evaluation runs **1–5 January 2027** and Top 50 finalists are scheduled for **6 January 2027**. The separate 24-hour on-campus final runs **30–31 January 2027** at Dr. D. Y. Patil Institute of Technology, Pimpri, Pune, for confirmed finalists only.

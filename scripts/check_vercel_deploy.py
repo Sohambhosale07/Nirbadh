@@ -9,7 +9,7 @@ from __future__ import annotations
 import gzip
 import json
 import sys
-from pathlib import Path
+from pathlib import PurePosixPath
 from time import perf_counter
 
 from fastapi.testclient import TestClient
@@ -17,8 +17,9 @@ from fastapi.testclient import TestClient
 from api.index import DEFAULT_STUDY, REPO_ROOT, V1_SHA256, build_app
 
 NOTICE_PATH = DEFAULT_STUDY.parent / "NOTICE.txt"
+PLANNING_PATH = DEFAULT_STUDY.parent / "planning.json"
 VERCEL_CONFIG = REPO_ROOT / "vercel.json"
-REQUIREMENTS = REPO_ROOT / "requirements.txt"
+VERCEL_IGNORE = REPO_ROOT / ".vercelignore"
 RESPONSE_CAP_BYTES = 4_500_000  # Vercel Hobby serverless payload limit (4.5 MB)
 FUNCTION_MEM_BYTES = 2_000_000_000  # Vercel Hobby function memory (2 GB)
 UPLOAD_CAP_BYTES = 100_000_000  # Vercel CLI upload limit (100 MB)
@@ -58,17 +59,80 @@ def check(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def main() -> None:
-    for required in (DEFAULT_STUDY, NOTICE_PATH, VERCEL_CONFIG, REQUIREMENTS):
-        check(required.is_file(), f"Missing required deployment file: {required}")
+def check_bundle(config: dict, ignore_text: str) -> None:
+    """Guard the repository's simple root, directory and basename exclusions offline."""
+    assets = [p.relative_to(REPO_ROOT).as_posix() for p in (DEFAULT_STUDY, NOTICE_PATH, PLANNING_PATH)]
+    bundle = config["functions"]["api/index.py"]["includeFiles"].strip("{}").split(",")
+    for name in (*assets, "backend/**", "nirbadh/**", "scripts/validate_study.py"):
+        check(name in bundle, f"Missing from api/index.py includeFiles: {name}")
 
+    for name in (*assets, "api/index.py", "backend/planning.py", "scripts/validate_study.py",
+                 "requirements.txt", "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
+                 "frontend/public/mumbai-context.json", "frontend/public/mumbai-drills.json"):
+        check((REPO_ROOT / name).is_file(), f"Missing required deployment file: {name}")
+        path = PurePosixPath("/") / name
+        for line in ignore_text.splitlines():
+            pattern = line.strip().rstrip("/")
+            if not pattern or pattern.startswith("#"):
+                continue
+            # /*.html only excludes root documents. *.html also drops Vite's entry point.
+            if "/" in pattern and not pattern.startswith("/"):
+                pattern = "/" + pattern
+            if any(part.match(pattern) for part in (path, *path.parents)):
+                raise RuntimeError(f".vercelignore excludes {name} via {line}")
+
+
+def check_planning(client: TestClient, study: dict) -> None:
+    """Exercise the optional evidence and reconstruct a trip on another worker."""
+    evidence = study.get("planning")
+    check(evidence == json.loads(PLANNING_PATH.read_bytes()), "Missing or stale /study planning evidence")
+    check(evidence["study_sha256"] == V1_SHA256, "Planning evidence belongs to another study")
+    levels = study["scenario_levels"]["BOTH"]
+    check(set(levels["light"]) < set(levels["moderate"]) < set(levels["default"]), "Expected nested outages")
+    identity = {"study_id": study["study_id"], "revision": study["revision"]}
+    runs = set()
+    for level, mode in (("light", "standard"), ("moderate", "standard"), ("moderate", "avoid_steps")):
+        scenario = dict(case_id="BOTH", slots=1, level=level, mode=mode)
+        comparison = client.post("/compare", json=dict(identity, **scenario, request_id="vercel-scenario"))
+        comparison.raise_for_status()
+        result = comparison.json()
+        check(set(result["active_failure_ids"]) == set(levels[level]), "Wrong failures in /compare")
+        check(result["mode"] == mode and result["trip_impact"]["total"] == 152, "Wrong mode or trip count")
+        runs.add(result["run_id"])
+    check(len(runs) == 3, "Run identifiers must distinguish levels and travel modes")
+    check(result["profile_impact"]["delayed"] == 22, "Expected 22 baseline delays avoiding steps")
+    request = dict(identity, run_id=result["run_id"], scenario=scenario, set_id="none",
+                   origin_id="O_PAREL_TATA", facility_id="F_S_ELPHINSTONE", request_id="vercel-replay")
+    warm = client.post("/route", json=request)
+    warm.raise_for_status()
+    reference = warm.json()
+    check(reference["baseline"]["status"] == "reachable", "Missing step-avoidance trip")
+    steps = set(evidence["step_edges"])
+    for phase in ("baseline", "disrupted", "recovered"):
+        trip = reference[phase]
+        if trip:
+            check(steps.isdisjoint(e["edge_id"] for e in trip["edges"]), f"Mapped steps in {phase} route")
+    with TestClient(build_app(DEFAULT_STUDY)) as other:
+        stale = other.post("/route", json=dict(request, scenario=dict(scenario, level="light")))
+        check(stale.status_code == 409, "Mismatched replay should fail before recomputing")
+        replay = other.post("/route", json=request)
+        replay.raise_for_status()
+        rebuilt = replay.json()
+        for trip in (reference, rebuilt):
+            trip.pop("execution_mode")
+        check(reference == rebuilt, "Replayed /route changed across workers")
+
+
+def main() -> None:
     config = json.loads(VERCEL_CONFIG.read_text(encoding="utf-8"))
+    check_bundle(config, VERCEL_IGNORE.read_text(encoding="utf-8"))
     check(config.get("outputDirectory") == "frontend/dist", "Unexpected outputDirectory")
     rewrites = {r["source"]: r["destination"] for r in config.get("rewrites", [])}
     for route in ("/study", "/compare", "/route", "/healthz"):
         check(rewrites.get(route) == "/api/index.py", f"Missing rewrite for {route}")
 
     print(f"Packaged Mumbai study: {DEFAULT_STUDY.stat().st_size:,} bytes")
+    print(f"Planning evidence: {PLANNING_PATH.stat().st_size:,} bytes")
     print(f"Release notice: {NOTICE_PATH.stat().st_size:,} bytes")
 
     started = perf_counter()
@@ -119,6 +183,8 @@ def main() -> None:
                 check(route_res.json()["baseline"]["status"] == "reachable", "Missing baseline route")
         check(len(runs) == 9, "Expected 9 distinct run_ids across 3 cases x 3 budgets")
         print("Passed /healthz, /study, 9 comparisons and 9 trip requests")
+        check_planning(client, study)
+        print("Passed planning evidence, light/moderate outages, avoided steps and cross-worker replay")
 
     peak = peak_bytes()
     print(f"Peak process memory: {peak / 1_000_000:.1f} MB (Vercel Hobby: 2,000 MB)")
