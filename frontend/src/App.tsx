@@ -1,3 +1,5 @@
+import { ScenarioPicker, caseName, stories } from "./components/ScenarioPicker";
+import { withDrills, playCompare, playRoute } from "./scenarioPlayback";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ContractCError, fetchStudy, nextRequestId, postCompare, postRoute } from "./api/client";
 import { ComparisonStrip } from "./components/ComparisonStrip";
@@ -13,7 +15,7 @@ import type {
   StudyResponse,
 } from "./types/contractC";
 import {
-  BookOpen, ArrowRight, MapPin, SlidersHorizontal, LoaderCircle, TriangleAlert, ChevronDown, ChevronRight, BusFront, Construction,
+  BookOpen, ArrowRight, MapPin, SlidersHorizontal, LoaderCircle, ScanSearch, ChevronRight, BusFront, Construction,
   CircleHelp,
   Moon, Sun,
   Maximize,
@@ -32,7 +34,7 @@ const steps = [
   ],
   [
     "Choose a disruption",
-    "Simulate street closures, a bus suspension or both. The map marks closures with dashed lines and crosses.",
+    "Open the scenario list to compare network disruptions or replay a single incident when available. The map marks closures with dashed lines and crosses.",
   ],
   [
     "Set the reopening budget",
@@ -51,15 +53,6 @@ const steps = [
     "Run the combined scenario with one reopening. This replaces your current selection. Use Reset at any time to return to the original network.",
   ],
 ];
-
-function caseName(id: string) {
-  const labels: Record<string, string> = {
-    BOTH: "Street + bus disruption",
-    STREET: "Street and access closures",
-    TRANSIT: "Bus service suspension",
-  };
-  return labels[id] ?? id;
-}
 
 function windowLabel(value?: string) {
   const [start, end] = value?.split("/") ?? [];
@@ -102,6 +95,7 @@ export function App() {
   const [fullscreen, setFullscreen] = useState(false);
   const [resetMap,setResetMap] = useState(0);
   const [focusTrip, setFocusTrip] = useState(0);
+  const pendingFocus = useRef<[string,string] | null>(null);
   useEffect(() => {
     const update = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", update);
@@ -154,12 +148,13 @@ export function App() {
       latestCompareReqRef.current = requestId;
       latestRouteReqRef.current = "";
       setRouteLoading(false);
+      pendingFocus.current=null;
       setComparing(true);
       setUiError(null);
       setRouteData(null); // Clear stale itinerary until matching /route arrives
 
       try {
-        const res = await postCompare({
+        const request = {
           study_id: targetStudy.study_id,
           revision: targetStudy.revision,
           case_id: caseId,
@@ -170,7 +165,8 @@ export function App() {
           weight_profile: "equal_locations",
           clock_ref: null,
           request_id: requestId,
-        });
+        } as const;
+        const res = playCompare(targetStudy, request) ?? await postCompare(request);
 
         // Ignore stale or out-of-order response
         if (latestCompareReqRef.current !== requestId) return null;
@@ -236,7 +232,7 @@ export function App() {
       setRouteLoading(true);
 
       try {
-        const res = await postRoute({
+        const request = {
           study_id: targetStudy.study_id,
           revision: targetStudy.revision,
           run_id: activeCompare.run_id,
@@ -244,11 +240,15 @@ export function App() {
           origin_id: originId,
           facility_id: facilityId,
           request_id: requestId,
-        });
+        } as const;
+        const res = playRoute(targetStudy, activeCompare, request) ?? await postRoute(request);
 
         if (latestRouteReqRef.current !== requestId) return;
         retried.current=false;
         setRouteData(res);
+        if (pendingFocus.current?.[0]===originId && pendingFocus.current[1]===facilityId)
+          setFocusTrip(n=>n+1);
+        pendingFocus.current=null;
       } catch (err) {
         if (latestRouteReqRef.current !== requestId) return;
 
@@ -304,7 +304,7 @@ export function App() {
     setLoadingStudy(true);
     setUiError(null);
     try {
-      const s = await fetchStudy();
+      const s = await withDrills(await fetchStudy());
       if (ticket !== latestStudy.current) return;
       setStudy(s);
       const initCase = defaultCaseId(s);
@@ -359,7 +359,7 @@ export function App() {
   }, [compare, selectedSetId]);
 
   const showDecision = () => requestAnimationFrame(()=>{
-    const panel = document.querySelector<HTMLElement>(".decision");
+    const panel = document.querySelector<HTMLElement>(".study-trip, .decision");
     if (panel && !panel.closest("[hidden]")) panel.scrollIntoView({block:"nearest"});
   });
 
@@ -425,11 +425,11 @@ export function App() {
     </main>
   );
 
-  const demo = async () => {
-    const scenario = defaultCaseId(study);
+  const demo = async (fromGuide = false) => {
+    const scenario = !fromGuide && stories[appliedCaseId]?.trip ? appliedCaseId : defaultCaseId(study);
     setDraftCaseId(scenario);
     setDraftSlots(1);
-    if (isMumbaiStudy(study) && study.origins.some(o=>o.id==="O_SEWREE_NAKA") && study.facilities.some(f=>f.id==="F_H_WADIA")) {
+    if (scenario === "BOTH" && isMumbaiStudy(study) && study.origins.some(o=>o.id==="O_SEWREE_NAKA") && study.facilities.some(f=>f.id==="F_H_WADIA")) {
       setSelectedOriginId("O_SEWREE_NAKA");
       setSelectedFacilityId("F_H_WADIA");
     }
@@ -442,6 +442,7 @@ export function App() {
   const origin = study.origins.find(o=>o.id===selectedOriginId);
   const facility = study.facilities.find(f=>f.id===selectedFacilityId);
   const scenario = study.cases.find(c=>c.case_id===appliedCaseId);
+  const exercise = mumbai ? stories[appliedCaseId] : undefined;
   const events = study.failures.filter(f=>scenario?.failure_ids?.includes(f.id));
   const showing = compare && !comparing && routeData?.origin_id===selectedOriginId && routeData.facility_id===selectedFacilityId && routeData.run_id===compare.run_id && routeData.set_id===selectedSetId ? routeData : null;
   const openTrip = () => {
@@ -460,7 +461,7 @@ export function App() {
           <div><strong>{mumbai && "Mumbai · "}{study.manifest.area_label ?? study.study_id}</strong>
           <span>{windowLabel(study.manifest.service_window)}</span></div>
         </div>
-        <span className="simulation">{mumbai ? "Synthetic disruptions" : "Synthetic study"}</span>
+        <span className="simulation">{compare?.execution_mode==="recorded_playback" ? "Synthetic · replay" : mumbai ? "Synthetic disruptions" : "Synthetic study"}</span>
         <div className="header-actions">
           <button className="header-btn" aria-label="Guide" onClick={()=>openInfo(0)}><BookOpen/><span>Guide</span></button>
           <button className="header-btn" aria-label="Help" onClick={()=>openInfo(-1)}><CircleHelp/><span>Help</span></button>
@@ -485,7 +486,7 @@ export function App() {
             {guide>0 && <button className="btn" onClick={()=>setGuide(guide-1)}>Back</button>}
             <button className="btn btn-primary" disabled={comparing} onClick={()=>{
               if(guide<steps.length-1) setGuide(guide+1);
-              else { info.current?.close();void demo(); }
+              else { info.current?.close();void demo(true); }
             }}>{guide===steps.length-1?"Run one-slot demo":"Next"} <ArrowRight/></button>
           </div>
         </> : <>
@@ -524,14 +525,9 @@ export function App() {
               <div className="section-title"><h2>Scenario setup</h2>
                 <button className="text-button reset" onClick={handleReset}><RotateCcw/>Reset</button>
               </div>
-              <label htmlFor="case-select">Disruption scenario</label>
-              <div className="picker">
-                <TriangleAlert/>
-                <select id="case-select" value={draftCaseId} onChange={e=>setDraftCaseId(e.target.value)}>
-                  {study.cases.map(c=><option key={c.case_id} value={c.case_id}>{caseName(c.case_id)}</option>)}
-                </select><ChevronDown/>
-              </div>
-              <div className="budget-title">Reopening budget
+              <ScenarioPicker cases={study.cases} value={draftCaseId} onSelect={setDraftCaseId}
+                disabled={comparing} mumbai={mumbai}/>
+              <div className="budget-title">Reopening limit
                 <button className="text-button" aria-label="Explain reopening budget" title="One slot funds one reopening" onClick={()=>openInfo(2)}><CircleHelp/></button>
               </div>
               <div className="slot-group" role="group" aria-label="Reopening budget">
@@ -542,7 +538,19 @@ export function App() {
                 {comparing ? <><LoaderCircle className="spin"/>Analyzing…</>:<><Play fill="currentColor"/>Run analysis</>}
               </button>
             </section>
-            <DecisionPanel unavailable={uiError?.retryKind==="compare"} onDemo={demo} study={study} compare={compare} selectedSetId={selectedSetId}
+            {exercise?.trip && !isPending && !comparing && compare?.execution_mode==="recorded_playback" &&
+              <button className="study-trip" onClick={()=>{
+                const [from,to] = exercise.trip!;
+                setSelectedOriginId(from);
+                setSelectedFacilityId(to);
+                setActiveTab("disrupted");
+                if (from === selectedOriginId && to === selectedFacilityId) setFocusTrip(n=>n+1);
+                else pendingFocus.current = [from,to];
+                openTrip();
+              }}>
+                <ScanSearch/><span><strong>Inspect an affected trip</strong><small>{exercise.note}</small></span><ChevronRight/>
+              </button>}
+            <DecisionPanel unavailable={uiError?.retryKind==="compare"} onDemo={()=>void demo()} study={study} compare={compare} selectedSetId={selectedSetId}
               onSelectSetId={id=>{
                 setSelectedSetId(id);
                 if(!blocked)setActiveTab("recovered");

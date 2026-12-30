@@ -108,11 +108,11 @@ function makeFacilityIcon(
   state: "reachable" | "origin_lost" | "global_gap" | "site_closed",
   pinned: boolean,
 ): L.DivIcon {
-  const key = state === "reachable" ? category : state === "origin_lost" ? "lost" : "closed";
+  const key = category;
   const path = symbols[key] ?? "M4 4h16v16H4Z";
   return L.divIcon({
     className: "point facility " + category + " " + state + (pinned ? " pinned" : ""),
-    html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>',
+    html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>' + (state === "reachable" ? "" : '<i aria-hidden="true"></i>'),
     iconSize: [24, 24],
     iconAnchor: [12, 12],
   });
@@ -286,7 +286,7 @@ export function NetworkMap({
     if (start && end) points.push(lonLatToLatLng(start.coords), lonLatToLatLng(end.coords));
     if (points.length) {
       lastFocus.current = focusTrip;
-      map.fitBounds(points, { padding: [62, 85], maxZoom: 17, animate: false });
+      map.fitBounds(points, { padding: [76, 105], maxZoom: 17, animate: false });
       hostRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [focusTrip, routeData, activeTab, featureById, selectedOriginId, selectedFacilityId, study]);
@@ -297,7 +297,8 @@ export function NetworkMap({
     if(base==="local") {
       setContextFailed(false);
       setLoadingTiles(false);
-      return addContext(map, buildings, dark, ()=>setContextFailed(true));
+      const extent = study.manifest.bounds;
+      if (extent) return addContext(map, buildings, dark, L.latLngBounds([extent[1], extent[0]], [extent[3], extent[2]]), ()=>setContextFailed(true));
     }
   },[base,buildings,dark,mumbai,study]);
 
@@ -558,13 +559,17 @@ export function NetworkMap({
         activeTrip.minutes !== null &&
         activeTrip.minutes > routeData.baseline.minutes + 0.005;
 
-      for (const edge of activeTrip.edges) {
+      // Lay all casings down first to avoid white breaks at each junction.
+      const paths = activeTrip.edges.flatMap(edge => {
         const feat = featureById.get(edge.feature_id);
-        if (!feat || feat.geometry.type !== "LineString") continue;
+        return feat?.geometry.type === "LineString" ? [{edge,feat}] : [];
+      });
+      for (const {feat} of paths) {
         L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
-          interactive:false,
-          style:{color:colors.halo,weight:7.5,opacity:.86}
+          interactive:false, style:{color:colors.halo,weight:7.5,opacity:.86}
         }).addTo(overlayGroup);
+      }
+      for (const {feat,edge} of paths) {
         const isRide = edge.kind === "ride";
         const color = isRide ? colors.ride : isDetour ? colors.detour : colors.walk;
         const dashArray = isRide ? "10, 4" : isDetour ? "8, 3, 2, 3" : undefined;
@@ -651,8 +656,8 @@ export function NetworkMap({
     };
     function reserve(position:L.LatLng, preferRight:boolean) {
       const p = map!.latLngToLayerPoint(position);
-      const extent = (map!.getSize().x <= 525 ? 124 : 186) * (labelRight(position,preferRight) ? 1 : -1);
-      labels.push(L.bounds(p.add([Math.sign(extent)*13,-23]),p.add([extent,23])));
+      const extent = (map!.getSize().x <= 525 ? 132 : 190) * (labelRight(position,preferRight) ? 1 : -1);
+      labels.push(L.bounds(p.add([Math.sign(extent)*10,-33]),p.add([extent,33])));
     }
     if(startPosition)reserve(startPosition,true);
     if(sitePosition)reserve(sitePosition,false);
@@ -664,9 +669,31 @@ export function NetworkMap({
       const icon = reopened
         ? makeBadgeIcon("✓", colors.open, colors.openRing)
         : makeBadgeIcon("×", colors.closed, colors.closedRing);
-      L.marker(place([lon, lat], false), { icon, title: tip, zIndexOffset: 350 })
+      const position = place([lon, lat], false);
+      L.marker(position, { icon, title: tip, zIndexOffset: 350 })
         .bindTooltip(tipText(tip), { direction: "top" })
         .addTo(markerGroup);
+      // One labelled callout on a single-incident playback. Never move its
+      // geographic anchor or let it hide a pinned destination.
+      if (compare?.execution_mode==="recorded_playback" && badges.current.length===1 &&
+          map.getSize().x>570) {
+        const names:Record<string,string> = {DRILL_BRIDGE:"Tilak footway",DRILL_CRASH:"Tata approach",DRILL_WATER:"Sewree access"};
+        const name=names[compare.case_id];
+        const pt=map.latLngToLayerPoint(position);
+        const screen=map.latLngToContainerPoint(position);
+        if(name && screen.y>75 && screen.y<map.getSize().y-72){
+          for(const sign of [1,-1]){
+            const box=L.bounds(pt.add([sign*12,-27]),pt.add([sign*205,27]));
+            if(screen.x+sign*203<0 || screen.x+sign*203>map.getSize().x-48 ||
+              labels.some(l=>l.intersects(box)) || occupied.some(q=>q!==occupied[occupied.length-1] && box.contains(q))) continue;
+            labels.push(box);
+            L.tooltip({permanent:true,direction:sign===1?"right":"left", offset:[16*sign,0],
+              className:"pin-label incident-label "+(reopened?"opened":"shut"),opacity:1})
+              .setLatLng(position).setContent(tipText(name+(reopened?" reopened":" closed"))).addTo(markerGroup);
+            break;
+          }
+        }
+      }
     }
     function pinLabel(marker: L.Marker, text: string, start: boolean) {
       const right = labelRight(marker.getLatLng(),start);
@@ -755,6 +782,7 @@ export function NetworkMap({
       m.on("click", () => onSelectFacility(f.id));
       m.addTo(markerGroup);
     }
+    map.fire("pinschanged");
   }, [
     study,
     compare,
@@ -767,6 +795,14 @@ export function NetworkMap({
     mapZoom, showSites, expanded,
     proxyFacilities, colors,
   ]);
+
+  // Changing the incident should not leave a new closure outside a previous
+  // close-up. Switching views or budgets within one incident keeps the zoom.
+  const previousCase = useRef<string>();
+  useEffect(()=>{
+    if (compare && previousCase.current && previousCase.current !== compare.case_id) handleFitBounds();
+    previousCase.current = compare?.case_id;
+  }, [compare?.case_id]);
 
   useEffect(()=>{
     if (!resetMap) return;
@@ -835,7 +871,7 @@ export function NetworkMap({
                 if(map && map.getZoom()<15.5) map.setZoom(15.5);
               }
             }}/>3D buildings</label>
-            <p className="muted">Local map only. OSM heights or 3 m per tagged floor. Partial coverage, oblique projection.</p>
+            <p className="muted">Local map only. Heights use OSM data or 3 m per tagged floor. Surrounding streets and buildings are for orientation only.</p>
           </>:<p className="muted">Synthetic hand fixture. No geographic imagery is used.</p>}
           <label><input type="checkbox" checked={showWalk} onChange={e=>setShowWalk(e.target.checked)}/>Walking network</label>
           <label><input type="checkbox" checked={showTransit} onChange={e=>setShowTransit(e.target.checked)}/>Bus routes and stops</label>
