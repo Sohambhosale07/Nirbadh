@@ -1,0 +1,40 @@
+.slot-group.pace { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.slot-group.pace button { padding-inline: 3px; font-size: 12px; line-height: 1.35 }
+.explorer .trip-profile { display: grid; gap: 4px; color: var(--text-muted); font-size: 12px; line-height: 1.5 }
+.explorer .route-switch { font-size: 13px; line-height: 1.55; padding-left: 10px; border-left: 2px solid var(--accent) }
+.mobility-panel .fit-places { font-size: 13px; min-height: 36px; margin-bottom: 5px }
+.trip-profile span { font-weight: 560; color: var(--copy) }
+.mobility-panel { border-block-start: 1px solid var(--line); padding-top: 12px; font-size: 13px; line-height: 1.45; color: var(--copy) }
+.mobility-panel h3, .mobility-panel .mobility-toggle { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--ink); text-align: left }
+.mobility-toggle { width: 100%; justify-content: flex-start }
+.mobility-toggle span { flex: 1 }
+.mobility-toggle[aria-expanded=true] > svg:last-child { transform: rotate(180deg) }
+.mobility-toggle svg,.backup-panel h3 svg { width: 17px; height: 17px; color: var(--accent) }
+.mobility-panel small,.mobility-panel p { display: block; font-size: 12px; color: var(--text-muted); font-weight: 420 }
+.mobility-panel .slot-group { margin: 12px 0 9px }
+.mobility-panel .access-summary { color: var(--copy); font-weight: 550 }
+.access-counts { display: flex; justify-content: space-around; text-align: center; gap: 4px; padding: 9px 3px; background: var(--well); border-radius: 6px; margin-block: 9px; font-size: 12px }
+.access-counts strong { display: block; color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums }
+.access-counts span { text-transform: capitalize }
+.mobility-panel .place-option { width: 100%; min-height: 44px; justify-content: space-between; text-align: left; gap: 12px; padding: 8px 5px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--copy) }
+.place-option span { overflow-wrap: anywhere }
+.place-option small { text-transform: capitalize }
+.place-option strong { flex: none; font-size: 12px; font-weight: 580; font-variant-numeric: tabular-nums }
+.place-option:hover { background: var(--hover) }
+.place-option[aria-pressed=true],.backup-caption { background: var(--selection); color: var(--accent) }
+.mobility-panel summary { padding: 10px 0; font-weight: 550; color: var(--accent); cursor: pointer }
+.backup-panel { display: grid; gap: 7px }
+.primary-service { display: flex; gap: 8px; justify-content: space-between; color: var(--ink) }
+.primary-service strong { white-space: nowrap }
+.backup-option { border-left: 2px solid var(--line); padding: 3px 0 3px 10px }
+.backup-option:has([aria-pressed=true]) { border-color: var(--accent) }
+.backup-option strong { display: inline-block; margin-block: 3px; color: var(--ink); font-weight: 600 }
+.backup-option .delta { margin-left: 8px; font-size: 12px; color: var(--text-muted) }
+.backup-option .text-button { font-size: 13px; padding: 5px 0 }
+.backup-caption { padding: 9px; border-radius: 5px; font-size: 13px; line-height: 1.4 }
+.map-panel .point.facility.within-limit { outline: 3px solid #087c66; outline-offset: 2px; box-shadow: 0 0 0 6px white }
+.map-panel .point.pinned.facility.within-limit { outline-offset: 5px; box-shadow: 0 0 0 9px white }
+.map-panel .reach-key span::before { content: ""; width: 10px; height: 10px; border: 2px solid #087c66; background: white; border-radius: 4px }
+@media (max-width:735px) {
+  .backup-option .text-button,.mobility-panel summary,.slot-group.pace button,.mobility-panel .fit-places { min-height: 44px }
+}

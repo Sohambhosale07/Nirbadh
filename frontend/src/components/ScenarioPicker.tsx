@@ -85,7 +85,7 @@ export function ScenarioPicker({cases, value, onSelect, disabled, mumbai}:{
       <span><small>{story?.trip ? "Recorded drill" : "Scenario"} · {cases.length} available</small>
         <strong>{current && title(current)}</strong></span><ChevronDown/>
     </button>
-    {story?.trip && <p className="scenario-scope">{story.detail} Recorded with standard routing.</p>}
+    {story?.trip && <p className="scenario-scope">{story.detail} Recorded with standard routing at 80 m/min. Use a live scenario for pace, stairs, nearby places and backups.</p>}
     <dialog className="scenario-index" ref={dialog} aria-labelledby="scenario-index-title"
       onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       <div>

@@ -107,6 +107,8 @@ export interface StudyGeoJSON {
 
 export type Severity = "light" | "moderate" | "default";
 export type MobilityMode = "standard" | "avoid_steps";
+export type Pace = 80 | 50;
+export type TimeLimit = 15 | 30 | 45;
 export interface PlanningEvidence {
   study_sha256: string;
   step_edges: string[];
@@ -272,6 +274,7 @@ export interface PlanRow {
 }
 
 export interface CompareRequest {
+  pace?: Pace;
   study_id: string;
   revision: string;
   case_id: string;
@@ -285,6 +288,7 @@ export interface CompareRequest {
 }
 
 export interface CompareResponse {
+  pace?: Pace;
   active_failure_ids?: string[];
   trip_impact?: TripImpact;
   profile_impact?: TripImpact;
@@ -350,7 +354,7 @@ export interface AlternativeFacility {
 }
 
 export interface RouteRequest {
-  scenario?: Pick<CompareRequest, "case_id" | "slots" | "level" | "mode">;
+  scenario?: Pick<CompareRequest, "case_id" | "slots" | "level" | "mode" | "pace">;
   study_id: string;
   revision: string;
   run_id: string;
@@ -360,7 +364,22 @@ export interface RouteRequest {
   request_id: string;
 }
 
+export type SiteTime = Pick<Trip, "minutes" | "status">;
+
+export interface Backup {
+  suspended: string[];
+  shared_walk_links: number;
+  trip: Trip;
+}
+
+export interface MobilityStage {
+  sites: Record<string, SiteTime>;
+  standard: SiteTime | null;
+  backups: Backup[];
+}
+
 export interface RouteResponse {
+  mobility?: Partial<Record<ActiveTab, MobilityStage>>;
   run_id: string;
   request_id: string;
   study_id: string;
