@@ -107,6 +107,70 @@ function tipText(text: string) {
   return node;
 }
 
+// All collision checks use Leaflet layer pixels. Reserve the actual controls,
+// including the variable-width trip summary, scale and reach-count overlays.
+function controlBounds(map: L.Map): L.Bounds[] {
+  const host = map.getContainer();
+  const root = host.parentElement!;
+  const frame = host.getBoundingClientRect();
+  const controls = root.querySelectorAll(
+    ".state-tabs, .map-toolbar-right, .planning-key > div, .map-tools, .quick-trip, .mini-key, .leaflet-control-scale",
+  );
+  return Array.from(controls, el => {
+    const r = el.getBoundingClientRect();
+    return L.bounds(
+      map.containerPointToLayerPoint([r.left - frame.left, r.top - frame.top]),
+      map.containerPointToLayerPoint([r.right - frame.left, r.bottom - frame.top]),
+    );
+  });
+}
+
+// Search outwards in screen pixels. Prefer enough room for the decorative
+// rings, then preserve the 24px click targets even if the rings must touch.
+function pinPoint(anchor: L.Point, frame: L.Bounds, controls: L.Bounds[], labels: L.Bounds[],
+  occupied: L.Point[], margin: number): L.Point {
+  for (const [gap, limit] of [[margin > 14 ? 36 : 29, 88], [25, 160]]) {
+    for (let radius = 0; radius <= limit; radius += 8) {
+      const samples = Math.max(1, Math.ceil(2 * Math.PI * radius / 8));
+      for (let i = 0; i < samples; i++) {
+        const angle = (Math.PI * 2 * i) / samples;
+        const q = anchor.add([Math.cos(angle) * radius, Math.sin(angle) * radius]).round();
+        const box = L.bounds(q.subtract([margin, margin]), q.add([margin, margin]));
+        if (!frame.contains(box) || controls.some(rect => rect.intersects(box))) continue;
+        if (occupied.some(point => point.distanceTo(q) < gap)) continue;
+        if (labels.some(rect => rect.intersects(box))) continue;
+        return q;
+      }
+    }
+  }
+  // Very small panels may run out of label-free space. A label is passive,
+  // so permit it to overlap before ever stacking interactive targets.
+  let nearest: L.Point | undefined;
+  for (let y = frame.min!.y + 13; y <= frame.max!.y - 13; y += 12) {
+    for (let x = frame.min!.x + 13; x <= frame.max!.x - 13; x += 12) {
+      const q = L.point(x, y);
+      if (nearest && anchor.distanceTo(nearest) <= anchor.distanceTo(q)) continue;
+      if (occupied.some(point => point.distanceTo(q) < 25)) continue;
+      const box = L.bounds(q.subtract([12, 12]), q.add([12, 12]));
+      if (!controls.some(rect => rect.intersects(box))) nearest = q;
+    }
+  }
+  return nearest ?? anchor;
+}
+
+function selectablePin(marker: L.Marker, group: L.LayerGroup, id: string, select: () => void, restore: boolean) {
+  marker.on("click", select).addTo(group);
+  const pin = marker.getElement()!;
+  pin.dataset.pinId = id;
+  pin.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) select();
+  });
+  if (restore) pin.focus({ preventScroll: true });
+}
+
 function isSchematicFeature(props: Record<string, unknown>): boolean {
   const gs = String(props.geometry_status ?? "").toLowerCase();
   const layer = String(props.layer ?? "").toLowerCase();
@@ -296,8 +360,10 @@ export function NetworkMap({
     if (study.manifest.bounds?.length === 4) {
       map.fitBounds(boundsToLeaflet(study.manifest.bounds), {padding:[40,60]});
     } else map.setView([0,0],12);
-    setMapZoom(map.getZoom());
-    map.on("zoomend", () => setMapZoom(map.getZoom()));
+    const updateView = () => setMapView({ zoom: map.getZoom() });
+    updateView();
+    // Panning can put a previously clear marker under a fixed control.
+    map.on("moveend resize", updateView);
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
     let previousSize = map.getSize();
     const observer = new ResizeObserver(() => {
@@ -374,7 +440,8 @@ export function NetworkMap({
   }, [evidence, showLighting, showSteps, lightingColor, stepsColor, targetColor, target]);
 
   const [expanded, setExpanded] = useState(false);
-  const [mapZoom, setMapZoom] = useState(0);
+  const [mapView, setMapView] = useState({ zoom: 0 });
+  const mapZoom = mapView.zoom;
   const lastFocus = useRef(0);
   useEffect(() => {
     if (!expanded) return;
@@ -759,6 +826,8 @@ export function NetworkMap({
   useEffect(() => {
     const markerGroup = markerLayerRef.current;
     if (!markerGroup) return;
+    const focused = document.activeElement instanceof HTMLElement
+      ? document.activeElement.dataset.pinId : undefined;
     markerGroup.clearLayers();
 
     const activeSnap = getActiveSnapshot(activeTab, compare, selectedRow);
@@ -778,28 +847,25 @@ export function NetworkMap({
     if (!map) return;
     const occupied: L.Point[] = [];
     const labels: L.Bounds[] = [];
-    function place(coords: [number, number], pinned: boolean): L.LatLng {
+    const controls = controlBounds(map);
+    const size = map.getSize();
+    const frame = L.bounds(map.containerPointToLayerPoint([0, 0]), map.containerPointToLayerPoint(size));
+    const compactReach = !!times && size.x <= 525;
+    function place(coords: [number, number], pinned: boolean, ring = false): L.LatLng {
       const anchor = L.latLng(lonLatToLatLng(coords));
       const p = map!.latLngToLayerPoint(anchor);
-      for (const radius of [0, 16, 28, 40, 56, 70]) {
-        for (let i = 0; i < (radius ? 12 : 1); i++) {
-          const angle = (Math.PI * i) / 6;
-          const q = p.add([Math.cos(angle) * radius, Math.sin(angle) * radius]);
-          if (occupied.some((point) => point.distanceTo(q) < (pinned ? 32 : 26))) continue;
-          if (labels.some(box=>box.contains(q))) continue;
-          occupied.push(q);
-          const pos = map!.layerPointToLatLng(q);
-          if (radius)
-            L.polyline([anchor, pos], { color: colors.leader, weight: 1, interactive: false }).addTo(
-              markerGroup!,
-            );
-          return pos;
-        }
-      }
-      return anchor;
+      // Offscreen geography stays offscreen. Don't pull it into a trip close-up.
+      if (!frame.contains(p)) return anchor;
+      const margin = ring ? (pinned ? 21 : 18) : 14;
+      const q = pinPoint(p, frame, controls, labels, occupied, margin);
+      occupied.push(q);
+      if (q.equals(p)) return anchor;
+      const pos = map!.layerPointToLatLng(q);
+      L.polyline([anchor, pos], { color: colors.leader, weight: 1, interactive: false }).addTo(markerGroup!);
+      return pos;
     }
     const pinnedSite = study.facilities.find((f) => f.id === selectedFacilityId);
-    const sitePosition = pinnedSite && place(pinnedSite.coords, true);
+    const sitePosition = pinnedSite && place(pinnedSite.coords, true, !!times && !!timeLimit && within(times[pinnedSite.id],timeLimit));
     const pinnedOrigin = study.origins.find((o) => o.id === selectedOriginId);
     const startPosition = pinnedOrigin && place(pinnedOrigin.coords, true);
     // Keep permanent endpoint labels clear of closures and other markers.
@@ -814,8 +880,20 @@ export function NetworkMap({
       const extent = (map!.getSize().x <= 525 ? 132 : 190) * (labelRight(position,preferRight) ? 1 : -1);
       labels.push(L.bounds(p.add([Math.sign(extent)*10,-33]),p.add([extent,33])));
     }
-    if(startPosition)reserve(startPosition,true);
-    if(sitePosition)reserve(sitePosition,false);
+    if (!compactReach) {
+      if(startPosition)reserve(startPosition,true);
+      if(sitePosition)reserve(sitePosition,false);
+    }
+    // Give the requested places first choice before claiming space for the
+    // other symbols. Keep the original DOM order for keyboard navigation.
+    const nearby = new Map<string,L.LatLng>();
+    if (showSites && times && timeLimit) {
+      for (const f of study.facilities) {
+        if (f.id !== selectedFacilityId && within(times[f.id], timeLimit)) {
+          nearby.set(f.id, place(f.coords, false, true));
+        }
+      }
+    }
     for (const {
       latlng: [lat, lon],
       tip,
@@ -851,6 +929,9 @@ export function NetworkMap({
       }
     }
     function pinLabel(marker: L.Marker, text: string, start: boolean) {
+      // The quick trip and selectors still identify both endpoints. Permanent
+      // callouts would cover the reachable places on a narrow map.
+      if (compactReach) return;
       const right = labelRight(marker.getLatLng(),start);
       const node = document.createElement("span");
       node.textContent = text.replace(/\s*\(proxy\)$/i, "").split(" / ")[0];
@@ -898,8 +979,7 @@ export function NetworkMap({
         direction: "top",
       });
       if (pinned) pinLabel(m, o.label, true);
-      m.on("click", () => onSelectOrigin(o.id));
-      m.addTo(markerGroup);
+      selectablePin(m, markerGroup, o.id, () => onSelectOrigin(o.id), focused === o.id);
     }
 
     for (const f of study.facilities) {
@@ -932,7 +1012,7 @@ export function NetworkMap({
         : f.name;
       const icon = makeFacilityIcon(f.category, state, pinned);
       if (inRange) icon.options.className += " within-limit";
-      const m = L.marker(pinned && sitePosition ? sitePosition : place(f.coords, false), {
+      const m = L.marker(pinned && sitePosition ? sitePosition : nearby.get(f.id) ?? place(f.coords, false), {
         title, icon,
         zIndexOffset: pinned ? 500 : 180,
       });
@@ -940,8 +1020,7 @@ export function NetworkMap({
         direction: "top",
       });
       if (pinned) pinLabel(m, f.name, false);
-      m.on("click", () => onSelectFacility(f.id));
-      m.addTo(markerGroup);
+      selectablePin(m, markerGroup, f.id, () => onSelectFacility(f.id), focused === f.id);
     }
     map.fire("pinschanged");
   }, [
@@ -953,7 +1032,7 @@ export function NetworkMap({
     selectedFacilityId,
     onSelectOrigin,
     onSelectFacility,
-    mapZoom, showSites, expanded, times, timeLimit,
+    mapView, showSites, expanded, times, timeLimit, showLighting, showSteps, target, preview,
     proxyFacilities, colors,
   ]);
 
