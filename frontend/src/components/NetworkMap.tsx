@@ -851,7 +851,7 @@ export function NetworkMap({
             <button className="icon-button" aria-label="Zoom out" title="Zoom out" disabled={mapZoom<=(mumbai?12:10)} onClick={()=>mapRef.current?.zoomOut()}><Minus/></button>
           </div>
         </div>
-        {!expanded && tripSummary}
+        {tripSummary}
         <button className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" aria-expanded={showLegend}>
           <ListFilter/> <span>Legend</span> <ChevronDown/>
         </button>
@@ -873,7 +873,7 @@ export function NetworkMap({
       </div>
       <div className="map-attribution-bar" role="contentinfo" aria-label="Map data attribution">
         {mumbai ? <>
-          <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> (ODbL) · <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">BLRTransit Mumbai GTFS</a> (mdb-3138, MIT-0) · Proxy sites · Schematic buses</span>
+          <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> (ODbL, openstreetmap.org/copyright) · <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">BLRTransit Mumbai GTFS</a> (mdb-3138, MIT-0) · Proxy sites · Schematic buses</span>
           {base==="satellite" && <span>EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noreferrer">https://cloudless.eox.at</a> by <a href="https://eox.at" target="_blank" rel="noreferrer">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a></span>}
           <span role="status">{tileFailed?"Tiles unavailable · ":""}{loadingTiles?"Loading tiles…":base!=="local"?base==="satellite"?"Satellite · 2024":"OSM streets":contextFailed?"Network only":buildings?"3D · estimated heights":"Local map"}</span>
         </>: <span>{study.manifest.attribution??"Synthetic study geometry"}</span>}

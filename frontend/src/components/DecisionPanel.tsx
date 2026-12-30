@@ -185,12 +185,28 @@ export function DecisionPanel({
               return (
                 <button
                   key={id}
+                  className={isRecommended && recommended.includes(id) ? "is-recommended" : undefined}
                   aria-pressed={selectedSetId === id}
                   title={planName(row, study)}
                   onClick={() => onSelectSetId(id)}
                 >
-                  <span>{label}<small>{id==="none"?"Keep disruptions in place":planName(row,study)}</small></span>
-                  <strong>{fmtNum(row.rb,3)} pts</strong>
+                  <span className="plan-main">
+                    <span className="plan-role">{label}</span>
+                    <small>{id === "none" ? "Keep disruptions in place" : planName(row, study)}</small>
+                    <span className="plan-meta">
+                      <span className={"mini-badge " + (zero ? "neutral" : row.status)}>
+                        {zero
+                          ? "No limit"
+                          : row.status.charAt(0).toUpperCase() + row.status.slice(1)}
+                      </span>
+                      <span className="plan-ret">
+                        {row.retention === null
+                          ? "Ret. N/A"
+                          : `${fmtPct(row.retention * 100, Number.isInteger(row.retention) ? 0 : 1)} critical`}
+                      </span>
+                    </span>
+                  </span>
+                  <strong>{fmtNum(row.rb, 3)} pts</strong>
                 </button>
               );
             })}
@@ -233,7 +249,7 @@ export function DecisionPanel({
               </thead>
               <tbody>
                 {compare.rows.map((r) => (
-                  <tr key={r.set_id}>
+                  <tr key={r.set_id} className={selectedSetId === r.set_id ? "is-selected" : undefined}>
                     <td>
                       <button
                         className="text-button"
@@ -248,9 +264,13 @@ export function DecisionPanel({
                     <td>{fmtNum(r.cas)}</td>
                     <td>{fmtNum(r.esc)}</td>
                     <td>{fmtNum(r.ls)}</td>
-                    <td>{fmtNum(r.rb, 3)}</td>
+                    <td><strong>{fmtNum(r.rb, 3)}</strong></td>
                     <td>{r.retention === null ? "N/A" : fmtPct(r.retention * 100)}</td>
-                    <td>{r.status}</td>
+                    <td>
+                      <span className={"mini-badge " + (zero ? "neutral" : r.status)}>
+                        {zero ? "No limit" : r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
