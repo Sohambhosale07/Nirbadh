@@ -1,5 +1,11 @@
 # Nirbadh | Master Project Plan & Task Board
 
+## Local integration handoff · Dashboard QA
+
+**IM-1 follow-up · Done locally, pending review.** Sachin requested the four dashboard audit fixes on top of `3f8fe04`. The handoff covers map target placement, keyboard selection, credit wrapping, demo wording and the corresponding browser tests. Om retains frontend review. The study, routing rules, API and release status stay unchanged.
+
+**Verification.** On the local production build, `scripts/check_ui.cjs` and `scripts/check_mobility.cjs` passed at all four test sizes. At 320 × 650, choose Dadar West → Baradevi, During, 30 minutes and Show places on map. Tapping Elphinstone Road Municipal School should change only the destination. The local touch test reproduced the intended selection. Desktop keyboard tests checked both Enter and Space on origins and facilities.
+
 ## Local integration handoff · Inclusive mobility
 
 **IM-1 · Done locally, pending team review.** Sachin requested local integration on top of `eea0d49` across the API (Soham), dashboard (Om) and verification (Sachin). This handoff covers the four inclusive mobility features only. The implementation reuses Srushti's routing engine. The original owners retain review. The frozen Mumbai v1 graph and recorded drills stay unchanged. No release or approval is implied.

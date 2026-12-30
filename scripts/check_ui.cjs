@@ -161,6 +161,9 @@ async function exercise(browser, width, height) {
     await get("[aria-label='Infrastructure criticality'] tbody").waitFor();
     await press("Data gaps, scope & attribution");
     assert.doesNotMatch(await get(".drawer-panel").innerText(),/pending|carriageway/i);
+    for (const selector of [".drawer-panel", ".detail-dialog"]) {
+      assert(await get(selector).evaluate(el => el.scrollWidth <= el.clientWidth + 1), selector);
+    }
     await page.keyboard.press("Escape");
     await press("Switch to dark mode");
     await picture("dark");
@@ -168,7 +171,16 @@ async function exercise(browser, width, height) {
     assert.equal(await get(".planning-key").count(),0);
     assert.equal(await button("0 reopenings").getAttribute("aria-pressed"),"true");
     assert.equal(await get(".state-tab.baseline").getAttribute("aria-pressed"),"true");
-    await update("Try the one-slot demo");
+    await choose("Bus service suspension");
+    await press("Slower · 50 m/min");
+    await page.getByLabel("Avoid mapped stairs").check();
+    await update("Run analysis");
+    const note = get("#demo-note");
+    assert(await note.isVisible());
+    assert.equal(await button("Try the one-slot demo").getAttribute("aria-describedby"),"demo-note");
+    assert.match(await note.innerText(),/Street \+ bus.*High.*Sewree.*Wadia.*80 m\/min.*stairs allowed/);
+    const demo = await update("Try the one-slot demo");
+    assert.deepEqual([demo.case_id,demo.level,demo.pace,demo.mode,demo.slots],["BOTH","default",80,"standard",1]);
     await press("Trip Explorer");
     await get(".explorer .journey-impact").waitFor();
     assert.equal(await page.getByLabel("Pinned origin").inputValue(),"O_SEWREE_NAKA");
@@ -182,6 +194,22 @@ async function exercise(browser, width, height) {
     await press("Skip guide");
     await press("Help");
     await press("Close");
+    if (width === 1280) {
+      await press("Fit study area");
+      for (const [field,id,key] of [
+        ["origin","O_DADAR_W","Enter"], ["origin","O_DADAR_E","Space"],
+        ["facility","F_H_TATA","Space"], ["facility","F_S_BARADEVI","Enter"],
+      ]) {
+        const pin = get(`.point.${field}[data-pin-id="${id}"]`);
+        const dropdown = page.getByLabel("Pinned " + field);
+        assert.notEqual(await dropdown.inputValue(),id);
+        await pin.focus();
+        await page.keyboard.press(key);
+        await get('.explorer[aria-busy="false"] .trip-profile').waitFor();
+        assert.equal(await dropdown.inputValue(),id);
+        assert(await pin.evaluate(el => el.classList.contains("pinned") && el === document.activeElement));
+      }
+    }
     await noOverflow();
     assert.deepEqual(errors,[]);
     console.log("PASS", width, height, "scenarios, trips, recovery, map layers, ranks, details, reset and demo");

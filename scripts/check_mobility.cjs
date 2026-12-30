@@ -45,6 +45,19 @@ async function exercise(browser, width, height) {
     if (totals) assert.deepEqual(await el(".access-counts strong").allTextContents(),totals);
     await checkLayout();
   };
+  const fitAndCheckPins = async n => {
+    await click("Show places on map");
+    await el(".leaflet-container").scrollIntoViewIfNeeded();
+    await page.waitForFunction(expected => {
+      const pins = [...document.querySelectorAll(".within-limit")];
+      const frame = document.querySelector(".leaflet-container").getBoundingClientRect();
+      return pins.length === expected && pins.every(pin => {
+        const r = pin.getBoundingClientRect();
+        return r.left >= frame.left && r.top >= frame.top && r.right <= frame.right &&
+          r.bottom <= frame.bottom && pin.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+      });
+    }, n);
+  };
   try {
     await page.goto(base);
     await el('.decision[aria-busy="false"] .journey-impact').waitFor();
@@ -71,6 +84,18 @@ async function exercise(browser, width, height) {
     assert.deepEqual(await el(".backup-option strong").allTextContents(),["Walk only · 49.7 min"]);
     await el(".mobility-toggle").press("Enter");
     await counts(11,["2","5","4"]);
+    await fitAndCheckPins(11);
+    if (phone) {
+      const school = el('.within-limit[title*="Elphinstone Road Municipal School"]');
+      const box = await school.boundingBox();
+      await page.touchscreen.tap(box.x + box.width/2, box.y + box.height/2);
+      await ready();
+      assert.equal(await page.getByLabel("Pinned origin").inputValue(),"O_DADAR_W");
+      assert.equal(await page.getByLabel("Pinned facility").inputValue(),"F_S_ELPHINSTONE");
+      await click("Dadar West → Baradevi");
+      await ready();
+      await el(".time.disrupted").click();
+    }
     await click("15 min");
     await counts(5,["1","3","1"]);
     await click("Show places on map");
@@ -87,6 +112,7 @@ async function exercise(browser, width, height) {
     await shot("places");
     await click("45 min");
     await counts(18,["5","8","5"]);
+    await fitAndCheckPins(18);
     await el("#place-list summary").filter({hasText:"Unavailable"}).click();
     await el(".place-option").filter({hasText:"Tata Memorial"}).click();
     await ready();
@@ -94,6 +120,7 @@ async function exercise(browser, width, height) {
     assert.match(await el(".time.disrupted").innerText(),/No path/);
     await el(".time.baseline").click();
     await counts(19);
+    await fitAndCheckPins(19);
     await click("Scenario");
     await click("Slower · 50 m/min");
     await click("Undo");
