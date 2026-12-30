@@ -94,12 +94,12 @@ def create_app(
         envelope = ErrorEnvelope(error=exc.error, field=exc.field, request_id=exc.request_id)
         return JSONResponse(status_code=exc.status_code, content=envelope.model_dump())
 
-    @app.get("/study", response_model=StudyResponse)
+    @app.get("/study", response_model=StudyResponse, response_model_exclude_unset=True)
     async def get_study(request: Request) -> dict[str, Any]:
         req_id = request.query_params.get("request_id") or request.headers.get("x-request-id")
         return service.get_study(request_id=req_id)
 
-    @app.post("/compare", response_model=CompareResponse)
+    @app.post("/compare", response_model=CompareResponse, response_model_exclude_unset=True)
     async def post_compare(request: Request) -> dict[str, Any]:
         payload, req_id, parsed_ok = await _read_raw_json_and_request_id(request)
         # 503 MUST precede 422 when the study bundle is unavailable or invalid.

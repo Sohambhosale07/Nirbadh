@@ -12,6 +12,7 @@ import json
 import math
 import re
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -21,11 +22,13 @@ from nirbadh.recovery import Action, Comparison, compare, criticality
 from nirbadh.routing import Study, Trip, evaluate
 from scripts.validate_study import ContractAError, validate_contract_a
 
-from .schemas import APIError
+from . import planning
+from .schemas import APIError, CompareRequest
 
 EMPTY_SET_ID = "none"
 WIRE_WEIGHT_PROFILE = "equal_locations"
 DISPLAY_WEIGHT_LABEL = "equal locations"
+MAX_CACHED_ROUTES = 128
 
 
 def canonical_sha256(payload: dict[str, Any]) -> str:
@@ -251,6 +254,8 @@ class LoadedStudy:
     raw_origins: dict[str, dict[str, Any]]
     raw_facilities: dict[str, dict[str, Any]]
     study_payload: dict[str, Any]
+    avoid_steps: Study | None = None
+    profile_impact: dict[str, Any] | None = None
 
 
 class StudyService:
@@ -260,8 +265,10 @@ class StudyService:
         self.study_path = study_path
         self.loaded: LoadedStudy | None = None
         self.load_error: str | None = None
+        # Mumbai has only 7 closure bundles × 2 profiles × 3 budgets. Keep each
+        # replayable for older clients, but bound the much larger route space.
         self._runs: dict[str, _CachedRun] = {}
-        self._route_cache: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+        self._route_cache: OrderedDict[tuple[str, str, str, str], dict[str, Any]] = OrderedDict()
         self._load(study_path=study_path, raw_study=raw_study)
 
     def _load(self, study_path: Path | None, raw_study: dict[str, Any] | None) -> None:
@@ -341,6 +348,7 @@ class StudyService:
                 ],
                 "cases": [
                     {
+                        "level": "default",
                         **c,
                         "id": c["case_id"],
                         "failures": list(c["failure_ids"]),
@@ -367,6 +375,18 @@ class StudyService:
                 "absent": list(study.absent),
             }
 
+            avoid_steps = None
+            if study_sha == planning.MUMBAI_SHA:
+                study_payload["scenario_levels"] = planning.scenario_levels(cases)
+                study_payload["display_warnings"] = planning.display_warnings(manifest.get("warnings", []))
+                evidence = planning.load_evidence(study, canonical_sha256)
+                if evidence is None:
+                    study_payload["display_warnings"].append(
+                        "Planning evidence unavailable. Mapped steps, lighting and strengthening are disabled."
+                    )
+                else:
+                    study_payload["planning"], avoid_steps = evidence
+
             self.loaded = LoadedStudy(
                 raw=data,
                 study=study,
@@ -379,6 +399,7 @@ class StudyService:
                 raw_origins=raw_origins,
                 raw_facilities=raw_facilities,
                 study_payload=study_payload,
+                avoid_steps=avoid_steps,
             )
             self.load_error = None
         except (OSError, json.JSONDecodeError, ContractAError, ValueError, KeyError, TypeError) as exc:
@@ -491,7 +512,26 @@ class StudyService:
             "weight_profile": params["weight_profile"],
             "clock_ref": params["clock_ref"],
         }
+        if params["mode"] == "avoid_steps":
+            digest_input["evidence_sha256"] = planning.EVIDENCE_SHA
+        if params["level"] != "default":
+            digest_input["active"] = loaded.study_payload["scenario_levels"][params["case_id"]][params["level"]]
         return f"run-{canonical_sha256(digest_input)[:16]}"
+
+    @staticmethod
+    def _scenario(loaded: LoadedStudy, params: dict[str, Any]) -> tuple[Study, list[str]]:
+        case_id, level, request_id = params["case_id"], params["level"], params["request_id"]
+        if case_id not in loaded.cases:
+            raise APIError(404, f"Unknown case_id: {case_id!r}", field="case_id", request_id=request_id)
+        levels = loaded.study_payload.get("scenario_levels", {}).get(case_id)
+        if levels is None:
+            levels = {"default": list(loaded.cases[case_id])}
+        if level not in levels:
+            raise APIError(422, f"Unsupported level for {case_id}", field="level", request_id=request_id)
+        study = loaded.avoid_steps if params["mode"] == "avoid_steps" else loaded.study
+        if study is None:
+            raise APIError(422, "Mapped steps unavailable for this study", field="mode", request_id=request_id)
+        return study, levels[level]
 
     def compare(self, req: dict[str, Any]) -> dict[str, Any]:
         request_id = req["request_id"]
@@ -506,9 +546,7 @@ class StudyService:
                 field="revision",
                 request_id=request_id,
             )
-        if req["case_id"] not in loaded.cases:
-            raise APIError(404, f"Unknown case_id: {req['case_id']!r}", field="case_id", request_id=request_id)
-
+        study, failure_ids = self._scenario(loaded, req)
         run_id = self._compute_run_id(loaded, req)
         cached = self._runs.get(run_id)
         if cached is not None:
@@ -518,11 +556,16 @@ class StudyService:
                 "execution_mode": "cached",
             }
 
-        active = frozenset(loaded.cases[req["case_id"]])
+        active = frozenset(failure_ids)
         applicable = _filter_case_actions(loaded.actions, active)
 
         t0 = time.perf_counter()
-        comp = compare(loaded.study, active, applicable, req["slots"])
+        comp = compare(study, active, applicable, req["slots"])
+        extended = "scenario_levels" in loaded.study_payload
+        evidence = loaded.study_payload.get("planning")
+        lit_edges = set(evidence["lit_edges"]) if evidence else None
+        if study is loaded.avoid_steps and loaded.profile_impact is None:
+            loaded.profile_impact = planning.trip_impact(evaluate(loaded.study), comp.baseline.state)
         compute_ms = round((time.perf_counter() - t0) * 1000.0, 3)
 
         baseline_json = serialize_snapshot(comp.baseline)
@@ -583,6 +626,12 @@ class StudyService:
                         },
                     }
                 )
+                if extended:
+                    rows_out[-1]["trip_impact"] = planning.trip_impact(comp.baseline.state, row.recovered.state)
+                if lit_edges is not None:
+                    rows_out[-1]["lighting_review"] = planning.lighting_review(
+                        comp.disrupted.state, row.recovered.state, lit_edges
+                    )
 
         excluded_out = [
             {
@@ -592,7 +641,7 @@ class StudyService:
             }
             for plan, reason in comp.excluded.items()
         ]
-        warnings = list(loaded.raw["manifest"].get("warnings", []))
+        warnings = loaded.study_payload.get("display_warnings", loaded.raw["manifest"].get("warnings", []))
 
         payload = {
             "run_id": run_id,
@@ -627,6 +676,14 @@ class StudyService:
             "rows": rows_out,
         }
 
+        if extended:
+            payload["active_failure_ids"] = failure_ids
+            payload["trip_impact"] = planning.trip_impact(comp.baseline.state, comp.disrupted.state)
+            payload["profile_impact"] = (
+                loaded.profile_impact if study is loaded.avoid_steps
+                else planning.trip_impact(comp.baseline.state, comp.baseline.state)
+            )
+
         self._runs[run_id] = _CachedRun(
             run_id=run_id,
             study_id=loaded.study_id,
@@ -652,6 +709,17 @@ class StudyService:
             )
 
         run_id = req["run_id"]
+        if req.get("scenario") is not None:
+            # Serverless /route may land on a different instance from /compare.
+            # Bind the supplied reconstruction inputs to the original run first.
+            params = CompareRequest(
+                study_id=loaded.study_id, revision=loaded.revision, request_id=request_id, **req["scenario"]
+            ).model_dump()
+            self._scenario(loaded, params)
+            if self._compute_run_id(loaded, params) != run_id:
+                raise APIError(409, "Scenario does not match run_id", field="run_id", request_id=request_id)
+            if run_id not in self._runs:
+                self.compare(params)
         cached_run = self._runs.get(run_id)
         if cached_run is None:
             raise APIError(
@@ -696,6 +764,7 @@ class StudyService:
         cache_key = (run_id, set_id, origin_id, facility_id)
         cached_route = self._route_cache.get(cache_key)
         if cached_route is not None:
+            self._route_cache.move_to_end(cache_key)
             return {
                 **cached_route,
                 "request_id": request_id,
@@ -736,4 +805,6 @@ class StudyService:
             "alternative_reachable_facility": alt_facility,
         }
         self._route_cache[cache_key] = response
+        if len(self._route_cache) > MAX_CACHED_ROUTES:
+            self._route_cache.popitem(last=False)
         return response

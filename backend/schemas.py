@@ -34,19 +34,13 @@ class APIError(Exception):
         self.request_id = request_id
 
 
-class CompareRequest(BaseModel):
+class Scenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    study_id: str = Field(min_length=1)
-    revision: str = Field(min_length=1)
     case_id: str = Field(min_length=1)
-    level: str = "default"
+    level: Literal["default", "light", "moderate"] = "default"
     slots: int
-    policy_version: str = "V1.0"
-    mode: str = "standard"
-    weight_profile: str = "equal_locations"
-    clock_ref: str | None = None
-    request_id: str = Field(min_length=1)
+    mode: Literal["standard", "avoid_steps"] = "standard"
 
     @field_validator("slots", mode="before")
     @classmethod
@@ -55,25 +49,20 @@ class CompareRequest(BaseModel):
             raise ValueError("slots must be an integer in {0, 1, 2}")
         return value
 
-    @field_validator("level")
-    @classmethod
-    def _validate_level(cls, value: str) -> str:
-        if value != "default":
-            raise ValueError("Unsupported level; only 'default' is supported")
-        return value
+
+class CompareRequest(Scenario):
+    study_id: str = Field(min_length=1)
+    revision: str = Field(min_length=1)
+    policy_version: str = "V1.0"
+    weight_profile: str = "equal_locations"
+    clock_ref: str | None = None
+    request_id: str = Field(min_length=1)
 
     @field_validator("policy_version")
     @classmethod
     def _validate_policy_version(cls, value: str) -> str:
         if value != "V1.0":
             raise ValueError("Unsupported policy_version; only 'V1.0' is supported")
-        return value
-
-    @field_validator("mode")
-    @classmethod
-    def _validate_mode(cls, value: str) -> str:
-        if value != "standard":
-            raise ValueError("Unsupported mode; only 'standard' is supported")
         return value
 
     @field_validator("weight_profile")
@@ -87,7 +76,7 @@ class CompareRequest(BaseModel):
     @classmethod
     def _validate_clock_ref(cls, value: str | None) -> str | None:
         if value is not None:
-            raise ValueError("clock_ref must be null in standard mode")
+            raise ValueError("clock_ref must be null for this study")
         return value
 
 
@@ -101,6 +90,7 @@ class RouteRequest(BaseModel):
     origin_id: str = Field(min_length=1)
     facility_id: str = Field(min_length=1)
     request_id: str = Field(min_length=1)
+    scenario: Scenario | None = None
 
 
 ExecutionMode = Literal["live", "cached", "recorded_playback"]
@@ -202,6 +192,30 @@ class RolesJSON(BaseModel):
     usage_first: list[list[str]]
 
 
+class DelayedTripJSON(BaseModel):
+    origin_id: str
+    facility_id: str
+    extra_minutes: float
+
+
+class TripImpactJSON(BaseModel):
+    total: int
+    lost: int
+    delayed: int
+    worst: DelayedTripJSON | None
+
+
+class RouteWitnessJSON(BaseModel):
+    origin_id: str
+    facility_id: str
+
+
+class LightingReviewJSON(BaseModel):
+    restored: int
+    unknown: int
+    witness: RouteWitnessJSON | None
+
+
 class PlanRowJSON(BaseModel):
     set_id: str
     action_ids: list[str]
@@ -221,6 +235,8 @@ class PlanRowJSON(BaseModel):
     change_from_disrupted: DifferenceJSON
     residual_from_baseline: DifferenceJSON
     matched_means: MatchedMeansJSON
+    trip_impact: TripImpactJSON | None = None
+    lighting_review: LightingReviewJSON | None = None
 
 
 class CompareResponse(BaseModel):
@@ -248,6 +264,9 @@ class CompareResponse(BaseModel):
     baseline: SnapshotJSON
     disrupted: SnapshotJSON
     impact_from_baseline: DifferenceJSON
+    active_failure_ids: list[str] | None = None
+    trip_impact: TripImpactJSON | None = None
+    profile_impact: TripImpactJSON | None = None
     rows: list[PlanRowJSON]
 
 
@@ -350,3 +369,6 @@ class StudyResponse(BaseModel):
     features: dict[str, Any]
     gaps: list[str]
     absent: list[str]
+    scenario_levels: dict[str, dict[str, list[str]]] | None = None
+    display_warnings: list[str] | None = None
+    planning: dict[str, Any] | None = None
