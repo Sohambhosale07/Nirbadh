@@ -1,5 +1,5 @@
 import {
-  Cross,
+  Cross, Plus, Minus, Navigation2, ChevronDown, X, Satellite, Map as MapIcon, MapPinned,
   GraduationCap,
   ShoppingBasket,
   Layers,
@@ -9,6 +9,8 @@ import {
   Scan,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { addContext } from "./Cartography";
+import { displayAsset, failureName } from "../utils/coords";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type {
@@ -27,7 +29,23 @@ import {
   lonLatToLatLng,
 } from "../utils/coords";
 
+const darkRoutes = {
+  street: "#9eafbe", transit: "#8994ff", stop: "#202954",
+  closed: "#ff525e", open: "#20cd8f", halo: "#081827",
+  ride: "#ffbd53", detour: "#44e0d1", walk: "#53f6cc",
+  leader: "#bed0df", openRing: "#064E3B", closedRing: "#7F1D1D",
+};
+const lightRoutes: typeof darkRoutes = {
+  street: "#637685", transit: "#5259ad", stop: "#f8f8ff",
+  closed: "#c52539", open: "#07864c", halo: "#ffffff",
+  ride: "#ac5700", detour: "#00748b", walk: "#006b59",
+  leader: "#546470", openRing: "#ffffff", closedRing: "#ffffff",
+};
+
 interface NetworkMapProps {
+  dark: boolean;
+  resetMap: number;
+  tripSummary: React.ReactNode;
   focusTrip: number;
   study: StudyResponse;
   compare: CompareResponse | null;
@@ -41,6 +59,13 @@ interface NetworkMapProps {
   onSelectFacility: (facilityId: string) => void;
   recoveredDisabled: boolean;
   isPending: boolean;
+}
+
+// Leaflet interprets string tooltips as HTML. Treat all study text as plain text.
+function tipText(text: string) {
+  const node = document.createElement("span");
+  node.textContent = text;
+  return node;
 }
 
 function isSchematicFeature(props: Record<string, unknown>): boolean {
@@ -86,7 +111,7 @@ function makeFacilityIcon(
   const key = state === "reachable" ? category : state === "origin_lost" ? "lost" : "closed";
   const path = symbols[key] ?? "M4 4h16v16H4Z";
   return L.divIcon({
-    className: "point facility " + state + (pinned ? " pinned" : ""),
+    className: "point facility " + category + " " + state + (pinned ? " pinned" : ""),
     html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>',
     iconSize: [24, 24],
     iconAnchor: [12, 12],
@@ -96,7 +121,7 @@ function makeFacilityIcon(
 function makeBadgeIcon(text: string, bg: string, border: string): L.DivIcon {
   return L.divIcon({
     className: "nirbadh-edge-badge",
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:${bg};border:2px solid ${border};color:#fff;font-size:11px;font-weight:800;line-height:1">${text}</div>`,
+    html: `<div style="background:${bg};box-shadow:0 0 0 3px ${border}">${text}</div>`,
     iconSize: [18, 18],
     iconAnchor: [9, 9],
   });
@@ -112,7 +137,7 @@ function midpointOfLine(coords: unknown): [number, number] | null {
 }
 
 export function NetworkMap({
-  focusTrip,
+  dark, resetMap, focusTrip, tripSummary,
   study,
   compare,
   selectedRow,
@@ -126,6 +151,7 @@ export function NetworkMap({
   recoveredDisabled,
   isPending,
 }: NetworkMapProps) {
+  const colors = dark ? darkRoutes : lightRoutes;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const canvasRef = useRef<L.Canvas | null>(null);
@@ -134,11 +160,18 @@ export function NetworkMap({
   // Badges share the same collision layout as stops and facilities.
   const badges = useRef<Array<{ latlng: [number, number]; tip: string; reopened: boolean }>>([]);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
-  const tileLayerRef = useRef<L.TileLayer | null>(null);
+
 
   const [showLegend, setShowLegend] = useState(false);
-  const [remoteTiles, setRemoteTiles] = useState(false);
+  const [base,setBase] = useState<"local"|"streets"|"satellite">("local");
+  const [layers,setLayers] = useState(false);
+  const [buildings,setBuildings] = useState(false);
+  const [contextFailed,setContextFailed] = useState(false);
+  const [showWalk,setShowWalk] = useState(true);
+  const [showTransit,setShowTransit] = useState(true);
+  const [showSites,setShowSites] = useState(true);
   const [tileFailed, setTileFailed] = useState(false);
+  const [loadingTiles,setLoadingTiles] = useState(false);
 
   const mumbai = isMumbaiStudy(study);
   const proxyFacilities = isProxyFacilityStudy(study);
@@ -162,7 +195,11 @@ export function NetworkMap({
     if (!hostRef.current || mapRef.current) return;
     const canvas = L.canvas({ padding: 0.5 });
     const map = L.map(hostRef.current, {
-      zoomControl: true,
+      zoomControl: false,
+      minZoom: mumbai ? 12 : 10,
+      maxZoom: 19,
+      maxBounds: mumbai ? [[18.955,72.77],[19.075,72.925]] : undefined,
+      maxBoundsViscosity: 1,
       // The observer below handles window, panel and presentation-size changes.
       trackResize: false,
       zoomSnap: 0.1,
@@ -178,13 +215,23 @@ export function NetworkMap({
     overlayLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
+    map.on("click",()=>{setShowLegend(false);setLayers(false)});
+    if (study.manifest.bounds?.length === 4) {
+      map.fitBounds(boundsToLeaflet(study.manifest.bounds), {padding:[40,60]});
+    } else map.setView([0,0],12);
+    setMapZoom(map.getZoom());
     map.on("zoomend", () => setMapZoom(map.getZoom()));
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
+    let previousSize = map.getSize();
     const observer = new ResizeObserver(() => {
       map.invalidateSize({ animate: false });
-      if (study.manifest.bounds?.length === 4) {
+      const size = map.getSize();
+      // Keep the viewport when status messages or credits change the available height.
+      const refit = size.x !== previousSize.x || Math.abs(size.y - previousSize.y) > 75;
+      previousSize = size;
+      if (refit && study.manifest.bounds?.length === 4) {
         map.fitBounds(boundsToLeaflet(study.manifest.bounds), {
-          padding: [16, 20],
+          padding: [40, 60],
           animate: false,
         });
       }
@@ -212,7 +259,7 @@ export function NetworkMap({
       element.inert = true;
     });
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setExpanded(false);
+      if (e.key === "Escape" && !showLegend && !layers) setExpanded(false);
     };
     document.addEventListener("keydown", close);
     return () => {
@@ -221,7 +268,7 @@ export function NetworkMap({
       });
       document.removeEventListener("keydown", close);
     };
-  }, [expanded]);
+  }, [expanded,layers,showLegend]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -239,33 +286,48 @@ export function NetworkMap({
     if (start && end) points.push(lonLatToLatLng(start.coords), lonLatToLatLng(end.coords));
     if (points.length) {
       lastFocus.current = focusTrip;
-      map.fitBounds(points, { padding: [52, 48], maxZoom: 17, animate: false });
+      map.fitBounds(points, { padding: [62, 85], maxZoom: 17, animate: false });
       hostRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [focusTrip, routeData, activeTab, featureById, selectedOriginId, selectedFacilityId, study]);
 
-  // Optional remote OSM basemap tiles (defaults to OFF for instant offline clarity)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (tileLayerRef.current) {
-      map.removeLayer(tileLayerRef.current);
-      tileLayerRef.current = null;
+  useEffect(()=>{
+    const map=mapRef.current;
+    if(!map || !mumbai) return;
+    if(base==="local") {
+      setContextFailed(false);
+      setLoadingTiles(false);
+      return addContext(map, buildings, dark, ()=>setContextFailed(true));
     }
-    if (!remoteTiles) {
-      setTileFailed(false);
-      return;
-    }
-    const tl = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      opacity: 0.45,
-    });
-    tl.on("tileerror", () => {
-      setTileFailed(true);
-    });
-    tl.addTo(map);
-    tileLayerRef.current = tl;
-  }, [remoteTiles]);
+  },[base,buildings,dark,mumbai,study]);
+
+  // Tile styling changes in CSS. Keep loaded imagery and the current viewport.
+  useEffect(()=>{
+    const map=mapRef.current;
+    if(!map || !mumbai || base==="local") return;
+    setBuildings(false);
+    const satellite=base==="satellite";
+    const tiles=L.tileLayer(satellite
+      ? "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"
+      : "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      { maxZoom:19, maxNativeZoom:satellite?14:19, className:satellite?"satellite-tiles":"street-tiles",updateWhenIdle:true });
+    const fallback=()=>{setTileFailed(true);setBase("local")};
+    setLoadingTiles(true);
+    tiles.on("loading",()=>setLoadingTiles(true));
+    tiles.on("load",()=>setLoadingTiles(false));
+    tiles.once("tileerror",fallback);
+    tiles.addTo(map);
+    return ()=>{tiles.off("tileerror loading load");tiles.remove()};
+  },[base,mumbai,study]);
+
+  useEffect(()=>{
+    if(!layers && !showLegend)return;
+    const close=(e:KeyboardEvent)=>{
+      if(e.key==="Escape"){setShowLegend(false);setLayers(false)}
+    };
+    document.addEventListener("keydown",close);
+    return ()=>document.removeEventListener("keydown",close);
+  },[layers,showLegend]);
 
   // Render static study GeoJSON base layers & fit bounds once per study revision
   useEffect(() => {
@@ -295,29 +357,29 @@ export function NetworkMap({
       }
     }
 
-    if (streetFeatures.length > 0) {
+    if (showWalk && streetFeatures.length > 0) {
       L.geoJSON(
         { type: "FeatureCollection", features: streetFeatures } as unknown as GeoJSON.GeoJsonObject,
         {
           style: {
-            color: "#64748B",
-            weight: mumbai ? 1.1 : 2.5,
-            opacity: mumbai ? 0.42 : 0.85,
+            color: colors.street,
+            weight: mumbai ? 1.15 : 2.5,
+            opacity: mumbai ? (dark ? 0.32 : 0.26) : 0.85,
           },
           onEachFeature: (feat, layer) => {
             const p = (feat.properties ?? {}) as Record<string, unknown>;
-            const rawLabel = String(p.label ?? p.asset ?? p.edge_id ?? "Street");
+            const rawLabel = displayAsset(String(p.label ?? p.asset ?? p.edge_id ?? "Street"));
             const proxyNote =
               proxyFacilities && rawLabel.toLowerCase().includes("entrance walk")
                 ? " (derived proxy connector — gate unverified)"
                 : "";
-            layer.bindTooltip(`${rawLabel}${proxyNote}`, { sticky: true });
+            layer.bindTooltip(()=>tipText(`${rawLabel}${proxyNote}`), { sticky: true });
           },
         },
       ).addTo(baseGroup);
     }
 
-    if (transitFeatures.length > 0) {
+    if (showTransit && transitFeatures.length > 0) {
       L.geoJSON(
         {
           type: "FeatureCollection",
@@ -325,15 +387,15 @@ export function NetworkMap({
         } as unknown as GeoJSON.GeoJsonObject,
         {
           style: {
-            color: "#4338CA",
+            color: colors.transit,
             weight: 2,
-            dashArray: "3, 6",
+            dashArray: "5, 5",
             opacity: 0.9,
           },
           onEachFeature: (feat, layer) => {
             const p = (feat.properties ?? {}) as Record<string, unknown>;
             const lbl = String(p.label ?? p.service_name ?? p.asset ?? "Transit");
-            layer.bindTooltip(`${lbl} — Schematic transit (unverified road alignment)`, {
+            layer.bindTooltip(()=>tipText(`${lbl} — Schematic transit (unverified road alignment)`), {
               sticky: true,
             });
           },
@@ -341,27 +403,24 @@ export function NetworkMap({
       ).addTo(baseGroup);
     }
 
-    for (const sf of stopFeatures) {
+    for (const sf of showTransit ? stopFeatures : []) {
       const coords = sf.geometry.coordinates as [number, number];
       if (!Array.isArray(coords) || coords.length < 2) continue;
       const p = sf.properties ?? {};
       const lbl = String(p.label ?? p.node_id ?? "Stop");
       L.circleMarker(lonLatToLatLng(coords), {
         renderer: canvas,
-        radius: 2.5,
-        color: "#4338CA",
-        fillColor: "#FFFFFF",
+        radius: 2.1,
+        color: colors.transit,
+        fillColor: colors.stop,
         fillOpacity: 1,
         weight: 1.5,
       })
-        .bindTooltip(`Stop: ${lbl}`, { direction: "top" })
+        .bindTooltip(tipText(`Stop: ${lbl}`), { direction: "top" })
         .addTo(baseGroup);
     }
 
-    if (study.manifest.bounds && study.manifest.bounds.length === 4) {
-      map.fitBounds(boundsToLeaflet(study.manifest.bounds), { padding: [16, 20], animate: false });
-    }
-  }, [study, mumbai, proxyFacilities]);
+  }, [study, mumbai, proxyFacilities,showTransit,showWalk,colors,dark]);
 
   // Render dynamic overlays: closed edges, reopened edges, active route
   useEffect(() => {
@@ -400,10 +459,10 @@ export function NetworkMap({
       if (!feat || feat.geometry.type !== "LineString") continue;
       closedFeaturesDrawn.add(fid);
 
-      const reasonLabels = reasons.map((r) => failureById.get(r)?.label ?? r).join("; ");
+      const reasonLabels = reasons.map((r) => failureById.has(r) ? failureName(failureById.get(r)!) : r).join("; ");
       const props = feat.properties ?? {};
       const asset = String(props.asset ?? edgeId);
-      const title = String(props.label ?? props.asset ?? edgeId);
+      const title = asset === "STREET_TILAK_BRIDGE" ? "Tilak Bridge walking links only" : displayAsset(String(props.label ?? props.asset ?? edgeId));
       const schematic = isSchematicFeature(props);
       const isProxyConnector =
         proxyFacilities &&
@@ -414,14 +473,14 @@ export function NetworkMap({
 
       L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
         style: {
-          color: "#DC2626",
+          color: colors.closed,
           weight: 4.5,
           dashArray: "8, 5",
           opacity: 0.95,
         },
       })
         .bindTooltip(
-          `CLOSED · ${title}${proxySuffix}${schematic ? " (schematic)" : ""} — ${reasonLabels}`,
+          tipText(`CLOSED · ${title}${proxySuffix}${schematic ? " (schematic)" : ""} — ${reasonLabels}`),
           { sticky: true },
         )
         .addTo(overlayGroup);
@@ -451,7 +510,7 @@ export function NetworkMap({
 
       const props = feat.properties ?? {};
       const asset = String(props.asset ?? edgeId);
-      const title = String(props.label ?? props.asset ?? edgeId);
+      const title = asset === "STREET_TILAK_BRIDGE" ? "Tilak Bridge walking links only" : displayAsset(String(props.label ?? props.asset ?? edgeId));
       const isProxyConnector =
         proxyFacilities &&
         (asset === "APPROACH_F_H_TATA" ||
@@ -460,12 +519,12 @@ export function NetworkMap({
       const proxySuffix = isProxyConnector ? " (derived proxy connector — gate unverified)" : "";
       L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
         style: {
-          color: "#059669",
+          color: colors.open,
           weight: 5,
           opacity: 0.95,
         },
       })
-        .bindTooltip(`REOPENED · ${title}${proxySuffix}`, { sticky: true })
+        .bindTooltip(tipText(`REOPENED · ${title}${proxySuffix}`), { sticky: true })
         .addTo(overlayGroup);
 
       if (!reopenedBadgeAssets.has(asset)) {
@@ -502,8 +561,12 @@ export function NetworkMap({
       for (const edge of activeTrip.edges) {
         const feat = featureById.get(edge.feature_id);
         if (!feat || feat.geometry.type !== "LineString") continue;
+        L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
+          interactive:false,
+          style:{color:colors.halo,weight:7.5,opacity:.86}
+        }).addTo(overlayGroup);
         const isRide = edge.kind === "ride";
-        const color = isRide ? "#D97706" : isDetour ? "#0D9488" : "#0284C7";
+        const color = isRide ? colors.ride : isDetour ? colors.detour : colors.walk;
         const dashArray = isRide ? "10, 4" : isDetour ? "8, 3, 2, 3" : undefined;
 
         L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
@@ -529,7 +592,7 @@ export function NetworkMap({
     activeTab,
     featureById,
     failureById,
-    proxyFacilities,
+    proxyFacilities, colors,
   ]);
 
   // Render Origin & Facility markers synced with selection & isolation status
@@ -554,18 +617,20 @@ export function NetworkMap({
     const map = mapRef.current;
     if (!map) return;
     const occupied: L.Point[] = [];
+    const labels: L.Bounds[] = [];
     function place(coords: [number, number], pinned: boolean): L.LatLng {
       const anchor = L.latLng(lonLatToLatLng(coords));
       const p = map!.latLngToLayerPoint(anchor);
-      for (const radius of [0, 16, 28, 40, 56]) {
+      for (const radius of [0, 16, 28, 40, 56, 70]) {
         for (let i = 0; i < (radius ? 12 : 1); i++) {
           const angle = (Math.PI * i) / 6;
           const q = p.add([Math.cos(angle) * radius, Math.sin(angle) * radius]);
           if (occupied.some((point) => point.distanceTo(q) < (pinned ? 32 : 26))) continue;
+          if (labels.some(box=>box.contains(q))) continue;
           occupied.push(q);
           const pos = map!.layerPointToLatLng(q);
           if (radius)
-            L.polyline([anchor, pos], { color: "#475569", weight: 1, interactive: false }).addTo(
+            L.polyline([anchor, pos], { color: colors.leader, weight: 1, interactive: false }).addTo(
               markerGroup!,
             );
           return pos;
@@ -577,28 +642,43 @@ export function NetworkMap({
     const sitePosition = pinnedSite && place(pinnedSite.coords, true);
     const pinnedOrigin = study.origins.find((o) => o.id === selectedOriginId);
     const startPosition = pinnedOrigin && place(pinnedOrigin.coords, true);
+    // Keep permanent endpoint labels clear of closures and other markers.
+    const labelRight = (position:L.LatLng, preferRight:boolean) => {
+      const pt = map.latLngToContainerPoint(position);
+      const width = map.getSize().x;
+      const room = width<=525 ? 120 : 182;
+      return pt.x < room || (pt.x < width-room && preferRight);
+    };
+    function reserve(position:L.LatLng, preferRight:boolean) {
+      const p = map!.latLngToLayerPoint(position);
+      const extent = (map!.getSize().x <= 525 ? 124 : 186) * (labelRight(position,preferRight) ? 1 : -1);
+      labels.push(L.bounds(p.add([Math.sign(extent)*13,-23]),p.add([extent,23])));
+    }
+    if(startPosition)reserve(startPosition,true);
+    if(sitePosition)reserve(sitePosition,false);
     for (const {
       latlng: [lat, lon],
       tip,
       reopened,
     } of badges.current) {
       const icon = reopened
-        ? makeBadgeIcon("✓", "#059669", "#064E3B")
-        : makeBadgeIcon("×", "#DC2626", "#7F1D1D");
+        ? makeBadgeIcon("✓", colors.open, colors.openRing)
+        : makeBadgeIcon("×", colors.closed, colors.closedRing);
       L.marker(place([lon, lat], false), { icon, title: tip, zIndexOffset: 350 })
-        .bindTooltip(tip, { direction: "top" })
+        .bindTooltip(tipText(tip), { direction: "top" })
         .addTo(markerGroup);
     }
-    function pinLabel(marker: L.Marker, text: string, right: boolean) {
+    function pinLabel(marker: L.Marker, text: string, start: boolean) {
+      const right = labelRight(marker.getLatLng(),start);
       const node = document.createElement("span");
       node.textContent = text.replace(/\s*\(proxy\)$/i, "").split(" / ")[0];
       L.tooltip({
         permanent: true,
-        pane: "shadowPane",
+        pane: "tooltipPane",
         direction: right ? "right" : "left",
-        className: "pin-label",
+        className: "pin-label " + (start ? "start" : "end"),
         opacity: 1,
-        offset: [right ? 84 : -84, 0],
+        offset: [right ? 18 : -18, 0],
       })
         .setLatLng(marker.getLatLng())
         .setContent(node)
@@ -615,6 +695,7 @@ export function NetworkMap({
           ? "partial"
           : "connected";
       const pinned = o.id === selectedOriginId;
+      if (!pinned && !showSites) continue;
 
       const flags: string[] = [];
       if (iso?.complete) flags.push("Complete");
@@ -631,7 +712,7 @@ export function NetworkMap({
         icon: makeOriginIcon(state, pinned),
         zIndexOffset: pinned ? 500 : 200,
       });
-      m.bindTooltip(`<strong>${o.label}</strong><br/>Origin (${o.id}) · ${statusText}`, {
+      m.bindTooltip(tipText(`${o.label} · Origin (${o.id}) · ${statusText}`), {
         direction: "top",
       });
       if (pinned) pinLabel(m, o.label, true);
@@ -648,6 +729,7 @@ export function NetworkMap({
             ? "origin_lost"
             : "reachable";
       const pinned = f.id === selectedFacilityId;
+      if (!pinned && !showSites) continue;
       const statusText =
         state === "site_closed"
           ? "Site closed"
@@ -658,7 +740,7 @@ export function NetworkMap({
               : "Reachable";
 
       const proxyTag = proxyFacilities
-        ? "<br/><em>Routing proxy — physical entrance unverified</em>"
+        ? " · Routing proxy — physical entrance unverified"
         : "";
 
       const m = L.marker(pinned && sitePosition ? sitePosition : place(f.coords, false), {
@@ -666,7 +748,7 @@ export function NetworkMap({
         icon: makeFacilityIcon(f.category, state, pinned),
         zIndexOffset: pinned ? 500 : 180,
       });
-      m.bindTooltip(`<strong>${f.name}</strong> (${f.category})<br/>${statusText}${proxyTag}`, {
+      m.bindTooltip(tipText(`${f.name} (${f.category}) · ${statusText}${proxyTag}`), {
         direction: "top",
       });
       if (pinned) pinLabel(m, f.name, false);
@@ -682,198 +764,119 @@ export function NetworkMap({
     selectedFacilityId,
     onSelectOrigin,
     onSelectFacility,
-    mapZoom,
-    proxyFacilities,
+    mapZoom, showSites, expanded,
+    proxyFacilities, colors,
   ]);
 
-  const handleFitBounds = () => {
+  useEffect(()=>{
+    if (!resetMap) return;
+    setLayers(false);
+    setShowLegend(false);
+    setShowTransit(true);
+    setShowSites(true);
+    setShowWalk(true);
+    setBuildings(false);
+    setBase("local");
+    setTileFailed(false);
+    handleFitBounds();
+  }, [resetMap]);
+
+  function handleFitBounds() {
     if (mapRef.current && study.manifest.bounds && study.manifest.bounds.length === 4) {
       mapRef.current.fitBounds(boundsToLeaflet(study.manifest.bounds), {
-        padding: [16, 20],
+        padding: [40, 60],
         animate: false,
       });
     }
   };
 
   return (
-    <section
-      className={"map-panel" + (expanded ? " enlarged" : "")}
-      aria-busy={isPending}
-      aria-label="Interactive 2D network map"
-    >
-      <div className="map-toolbar">
-        <div className="state-tabs" role="group" aria-label="Map view">
-          {(["baseline", "disrupted", "recovered"] as const).map((tab, i) => (
-            <button
-              key={tab}
-              type="button"
-              className="state-tab"
-              aria-pressed={activeTab === tab}
-              disabled={recoveredDisabled && tab === "recovered"}
-              onClick={() => onChangeTab(tab)}
-            >
-              <span className="view-full">
-                {["Before disruption", "During disruption", "After recovery"][i]}
-              </span>
-              <span className="view-short">{["Before", "Disrupted", "Recovered"][i]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="map-toolbar-right">
-          <button
-            className="icon-button"
-            title="Fit study area"
-            aria-label="Fit study area"
-            onClick={handleFitBounds}
-          >
-            <Scan />
-          </button>
-          <button
-            className="icon-button"
-            aria-pressed={remoteTiles}
-            onClick={() => setRemoteTiles((v) => !v)}
-            title="Toggle online OpenStreetMap background"
-            aria-label="Online map tiles"
-          >
-            <Layers />
-          </button>
-          <button
-            className="icon-button"
-            title="Map legend"
-            aria-label="Map legend"
-            aria-expanded={showLegend}
-            onClick={() => setShowLegend((v) => !v)}
-          >
-            <ListFilter />
-          </button>
-          <button
-            className="icon-button"
-            aria-label={expanded ? "Exit large map" : "Enlarge map"}
-            title={expanded ? "Exit large map" : "Enlarge map"}
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded ? <Minimize2 /> : <Maximize2 />}
-          </button>
-        </div>
-      </div>
-      <div className={"map-container-wrap" + (remoteTiles && !tileFailed ? " online" : "")}>
-        <div
-          ref={hostRef}
-          className="leaflet-host"
-          role="region"
-          aria-label="Study network map. Use Trip Explorer or Detailed comparison to select locations with the keyboard."
-        />
-
-        <div className="north" aria-hidden="true">
-          N
-          <svg viewBox="0 0 20 24">
-            <path d="M10 1 19 22 10 18 1 22Z" fill="currentColor" />
-            <path d="M10 5 16 19 10 16Z" fill="white" />
-          </svg>
-        </div>
-        {!showLegend && (
-          <button
-            className="mini-key"
-            onClick={() => setShowLegend(true)}
-            aria-label="Open map key"
-          >
-            <span>
-              <i />
-              Origin
-            </span>
-            <span>
-              <Cross />
-              Hospital
-            </span>
-            <span>
-              <ShoppingBasket />
-              Market
-            </span>
-            <span>
-              <GraduationCap />
-              School
-            </span>
-          </button>
-        )}
-        {showLegend && (
-          <div className="map-legend" aria-label="Map symbology legend">
-            <button
-              className="icon-button close"
-              onClick={() => setShowLegend(false)}
-              aria-label="Close map key"
-            >
-              ×
-            </button>
-            <strong>Map key</strong>
-            <div className="map-legend-row">
-              <span className="swatch-line" style={{ borderTop: "2px solid #64748B" }} />
-              <span>Walking network</span>
-            </div>
-            <div className="map-legend-row">
-              <span className="swatch-line" style={{ borderTop: "2.5px dashed #4338CA" }} />
-              <span>{mumbai ? "BEST transit (schematic)" : "Transit (schematic)"}</span>
-            </div>
-            <div className="map-legend-row">
-              <span className="swatch-line" style={{ borderTop: "4px dashed #DC2626" }} />
-              <span>Closed</span>
-            </div>
-            <div className="map-legend-row">
-              <span className="swatch-line" style={{ borderTop: "4px solid #059669" }} />
-              <span>Reopened</span>
-            </div>
-            <div className="map-legend-row">
-              <span className="swatch-line" style={{ borderTop: "4px solid #0284C7" }} />
-              <span>Walk or detour</span>
-            </div>
-            <div className="map-legend-row">
-              <span className="swatch-line" style={{ borderTop: "4px dashed #D97706" }} />
-              <span>Bus ride</span>
-            </div>
-            <div className="map-legend-row">
-              <span>● Origin / ◆ Isolated / △ Partial</span>
-            </div>
-            {proxyFacilities && (
-              <div className="map-legend-row">{study.facilities.length} facilities are routing proxies</div>
-            )}
-            <div className="map-legend-row places">
-              <Cross />
-              Hospital
-              <ShoppingBasket />
-              Market
-              <GraduationCap />
-              School
-            </div>
-            <div className="map-legend-row">
-              <span>☒ Lost / ⊘ Closed or unreachable</span>
-            </div>
+    <section style={{
+      "--walk": colors.walk, "--ride": colors.ride, "--transit": colors.transit,
+      "--street": colors.street, "--closed": colors.closed, "--open": colors.open,
+    } as React.CSSProperties} id="network" tabIndex={-1} className={"map-panel"+(expanded?" enlarged":"")} aria-busy={isPending}
+      aria-label={mumbai?"Mumbai network map":"Synthetic study diagram"}>
+      <div className="map-container-wrap">
+        <div ref={hostRef} className="leaflet-host" role="region"
+          aria-label="Study network map. Use Trip Explorer or Detailed comparison to select locations with the keyboard."/>
+        <div className="map-toolbar">
+          <div className="state-tabs" role="group" aria-label="Map view">
+            {(["baseline","disrupted","recovered"] as const).map((tab,i)=>
+              <button key={tab} className={"state-tab "+tab} aria-pressed={activeTab===tab}
+                disabled={!compare && i!==0 || recoveredDisabled && tab==="recovered"}
+                onClick={()=>onChangeTab(tab)}>
+                <i/><span className="view-full">{["Before disruption","During disruption","After recovery"][i]}</span>
+                <span className="view-short">{["Before","During","After"][i]}</span>
+              </button>)}
           </div>
-        )}
-
-        <div className="map-attribution-bar" role="contentinfo" aria-label="Map data attribution">
-          <span>
-            {mumbai ? (
-              <>
-                <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-                  © OpenStreetMap contributors
-                </a>{" "}
-                (ODbL) /{" "}
-                <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">
-                  BLRTransit Mumbai GTFS (mdb-3138, MIT-0)
-                </a>{" "}
-                / Public data / Derived origins / Proxy sites / Schematic buses
-              </>
-            ) : (
-              <span>{study.manifest.attribution ?? "Local study geometry"}</span>
-            )}
-          </span>
-          <span className="map-offline-pill">
-            {!remoteTiles || tileFailed
-              ? tileFailed
-                ? "Tiles unavailable • Local map"
-                : "Local map"
-              : "Online tiles"}
-          </span>
+          <div className="map-toolbar-right">
+            <button className="icon-button layer-switch" aria-label="Map layers" title="Map layers" aria-expanded={layers}
+              onClick={()=>{setLayers(!layers);setShowLegend(false)}}><Layers/><span>Layers</span><ChevronDown/></button>
+            <button className="icon-button" aria-label={expanded?"Exit large map":"Enlarge map"} title={expanded?"Exit large map":"Enlarge map"} onClick={()=>setExpanded(!expanded)}>
+              {expanded?<Minimize2/>:<Maximize2/>}
+            </button>
+          </div>
         </div>
+        {layers && <div className="map-menu" role="group" aria-label="Map settings">
+          <div className="section-title"><h3>Map layers</h3><button className="icon-button" aria-label="Close layers" onClick={()=>setLayers(false)}><X/></button></div>
+          {mumbai ? <>
+            <div className="base-options">
+              {(["local","streets","satellite"] as const).map((item,i)=>
+                <button key={item} aria-pressed={base===item} onClick={()=>{setTileFailed(false);setBase(item); if(item!=="local")setBuildings(false)}}>
+                  {i===0?<MapIcon/>:i===1?<MapPinned/>:<Satellite/>}{["Local","Streets","Satellite"][i]}
+                </button>)}
+            </div>
+            <p className="muted">Streets and satellite need internet. Satellite uses 2024 Sentinel imagery for non-commercial use.</p>
+            <label><input type="checkbox" checked={buildings} onChange={e=>{
+              setBuildings(e.target.checked);
+              if(e.target.checked){
+                setBase("local"); setTileFailed(false);
+                const map=mapRef.current;
+                if(map && map.getZoom()<15.5) map.setZoom(15.5);
+              }
+            }}/>3D buildings</label>
+            <p className="muted">Local map only. OSM heights or 3 m per tagged floor. Partial coverage, oblique projection.</p>
+          </>:<p className="muted">Synthetic hand fixture. No geographic imagery is used.</p>}
+          <label><input type="checkbox" checked={showWalk} onChange={e=>setShowWalk(e.target.checked)}/>Walking network</label>
+          <label><input type="checkbox" checked={showTransit} onChange={e=>setShowTransit(e.target.checked)}/>Bus routes and stops</label>
+          <label><input type="checkbox" checked={showSites} onChange={e=>setShowSites(e.target.checked)}/>All locations and facilities</label>
+          <p className="muted">Pinned endpoints and disruption markers stay visible.</p>
+        </div>}
+        {!study.features?.features?.length && <span className="map-message" role="status">No network geometry for this study.</span>}
+        <div className="map-tools">
+          <div className="north" aria-hidden="true">N<Navigation2 fill="currentColor"/></div>
+          <button className="icon-button" aria-label="Fit study area" title="Fit study area" onClick={handleFitBounds}><Scan/></button>
+          <div>
+            <button className="icon-button" aria-label="Zoom in" title="Zoom in" disabled={mapZoom>=19} onClick={()=>mapRef.current?.zoomIn()}><Plus/></button>
+            <button className="icon-button" aria-label="Zoom out" title="Zoom out" disabled={mapZoom<=(mumbai?12:10)} onClick={()=>mapRef.current?.zoomOut()}><Minus/></button>
+          </div>
+        </div>
+        {!expanded && tripSummary}
+        <button className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" aria-expanded={showLegend}>
+          <ListFilter/> <span>Legend</span> <ChevronDown/>
+        </button>
+        {showLegend && <div className="map-legend" aria-label="Map symbology legend">
+          <div className="section-title"><h3>Map legend</h3>
+            <button className="icon-button" onClick={()=>setShowLegend(false)} aria-label="Close map key"><X/></button>
+          </div>
+          <div className="key-grid">
+            <span><i className="origin-key"/>Origin</span><span><Cross/>Hospital</span>
+            <span><ShoppingBasket/>Market</span><span><GraduationCap/>School</span>
+            <span><i className="line-key"/>Walking trip</span><span><i className="line-key ride"/>Bus ride</span>
+            <span><i className="line-key street"/>Walk network</span><span><i className="line-key transit"/>Bus network</span>
+            <span><i className="line-key closure"/>Closed ×</span><span><i className="line-key reopen"/>Reopened ✓</span>
+          </div>
+          <p>◆ Isolated · △ Partial zone loss<br/>× Lost site · ⊘ Closed or unreachable</p>
+          <p className="muted">Dashed teal indicates a walking detour. Leader lines connect offset symbols to their anchors. Bus lines are schematic.</p>
+          {proxyFacilities && <p className="muted">{study.facilities.length} facilities are routing proxies with unverified entrances. Tilak Bridge closures affect walking links only.</p>}
+        </div>}
+      </div>
+      <div className="map-attribution-bar" role="contentinfo" aria-label="Map data attribution">
+        {mumbai ? <>
+          <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> (ODbL) · <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">BLRTransit Mumbai GTFS</a> (mdb-3138, MIT-0) · Proxy sites · Schematic buses</span>
+          {base==="satellite" && <span>EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noreferrer">https://cloudless.eox.at</a> by <a href="https://eox.at" target="_blank" rel="noreferrer">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a></span>}
+          <span role="status">{tileFailed?"Tiles unavailable · ":""}{loadingTiles?"Loading tiles…":base!=="local"?base==="satellite"?"Satellite · 2024":"OSM streets":contextFailed?"Network only":buildings?"3D · estimated heights":"Local map"}</span>
+        </>: <span>{study.manifest.attribution??"Synthetic study geometry"}</span>}
       </div>
     </section>
   );

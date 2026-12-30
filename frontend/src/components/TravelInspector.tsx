@@ -10,7 +10,7 @@ import {
   Signpost,
 } from "lucide-react";
 import type { ActiveTab, ProofTrip, RouteResponse, StudyResponse, Trip } from "../types/contractC";
-import { fmtMin, isProxyFacilityStudy } from "../utils/coords";
+import { fmtMin, isMumbaiStudy, isProxyFacilityStudy } from "../utils/coords";
 
 interface TravelInspectorProps {
   onFocus: () => void;
@@ -70,6 +70,12 @@ export function TravelInspector({
         : routeData.recovered;
 
   const alt = routeData?.alternative_reachable_facility;
+  // These shortcuts only change endpoints. Keep the analyst's applied scenario.
+  const examples = isMumbaiStudy(study) ? [
+    ["Dadar East → Tata", "O_DADAR_E", "F_H_TATA"],
+    ["Sewree → Wadia", "O_SEWREE_NAKA", "F_H_WADIA"],
+    ["Dadar West → TB Hospital", "O_DADAR_W", "F_H_TB"],
+  ].filter(([,from,to])=>study.origins.some(o=>o.id===from) && study.facilities.some(f=>f.id===to)) : [];
   return (
     <section
       className="card explorer"
@@ -86,6 +92,8 @@ export function TravelInspector({
           Show on map
         </button>
       </div>
+      <p className="muted">Choose endpoints below or select markers on the map.</p>
+      {(!study.origins.length || !study.facilities.length) && <p role="status">This study has no selectable origin and destination pair.</p>}
       {study.proof_trips.length > 0 && (
         <div className="proof-row">
           {study.proof_trips.map((pt) => (
@@ -145,9 +153,9 @@ export function TravelInspector({
               onClick={() => onView(state)}
               disabled={!trip}
               aria-pressed={activeTab === state}
-              className={"time " + (trip && trip.status !== "reachable" ? "lost" : "")}
+              className={"time " + state + " " + (trip && trip.status !== "reachable" ? "lost" : "")}
             >
-              <span>{["Before", "Disrupted", "Recovered"][i]}</span>
+              <span>{["Before", "During", "After"][i]}</span>
               <strong>{routeData ? formatTripCell(trip) : "—"}</strong>
               {delta && <small>{delta}</small>}
             </button>
@@ -157,7 +165,7 @@ export function TravelInspector({
       {alt && (
         <p className="alternative">
           <Signpost />
-          During disruption, {alt.name} is reachable in {fmtMin(alt.minutes_in_disrupted)}.
+          <span>During disruption, <button className="text-button" onClick={()=>onSelectFacility(alt.facility_id)}>{alt.name}</button> is reachable in {fmtMin(alt.minutes_in_disrupted)}.</span>
         </p>
       )}
       {activeTrip?.status === "reachable" ? (
@@ -175,6 +183,7 @@ export function TravelInspector({
             )}
             <ChevronDown />
           </summary>
+          <h3>Journey legs</h3>
           <ol>
             {activeTrip.legs.map((leg, i) => (
               <li key={i}>
@@ -212,6 +221,14 @@ export function TravelInspector({
           {routeLoading ? "Loading trip…" : "No trip available in this view."}
         </p>
       )}
+      {examples.length>0 && <div className="examples">
+        <h3>Example trips</h3>
+        {examples.map(([label,from,to])=>
+          <button key={label} aria-pressed={selectedOriginId===from && selectedFacilityId===to}
+            onClick={()=>{onSelectOrigin(from);onSelectFacility(to)}}>
+            <Route/>{label}
+          </button>)}
+      </div>}
       {proxyStudy && selectedFacility && (
         <p className="proxy">This destination is a routing proxy. Entrance unverified.</p>
       )}

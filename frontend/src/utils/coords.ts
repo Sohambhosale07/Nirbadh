@@ -1,5 +1,5 @@
 import type { LatLngBoundsExpression, LatLngTuple } from "leaflet";
-import type { ActionInfo, StudyResponse } from "../types/contractC";
+import type { FailureInfo, ActionInfo, StudyResponse } from "../types/contractC";
 
 /**
  * Single coordinate conversion boundary:
@@ -56,8 +56,23 @@ export function planIdsToSetId(plan: string[]): string {
   return plan.length === 0 ? "none" : [...plan].sort().join("+");
 }
 
+// The frozen bridge action affects walking links, never motor traffic.
+export function displayAsset(label: string) {
+  return label.replace(/Tilak Bridge carriageway/gi, "Tilak Bridge walking links");
+}
+
 export function formatActionList(actionIds: string[], actions: ActionInfo[]): string {
   if (actionIds.length === 0) return "No action (0 slots)";
   const byId = new Map(actions.map((a) => [a.id, a.label]));
-  return actionIds.map((id) => byId.get(id) ?? id).join(" + ");
+  return actionIds.map((id) => displayAsset(byId.get(id) ?? id)).join(" + ");
+}
+
+export function failureName(event: FailureInfo) {
+  const names: Record<string,string> = {
+    "closed-tilak-bridge": "Tilak Bridge walking links",
+    "closed-tata-hosp-approach": "Tata Hospital approach",
+    "closed-sewree-access": "Sewree Naka access",
+    "closed-best-212-dir1": "BEST 212 direction 1",
+  };
+  return names[event.id] ?? displayAsset(event.label);
 }
