@@ -41,6 +41,14 @@ class Scenario(BaseModel):
     level: Literal["default", "light", "moderate"] = "default"
     slots: int
     mode: Literal["standard", "avoid_steps"] = "standard"
+    pace: Literal[80, 50] = 80
+
+    @field_validator("pace", mode="before")
+    @classmethod
+    def _validate_pace(cls, value: Any) -> int:
+        if type(value) is not int or value not in (50, 80):
+            raise ValueError("pace must be 50 or 80 metres per minute")
+        return value
 
     @field_validator("slots", mode="before")
     @classmethod
@@ -240,6 +248,7 @@ class PlanRowJSON(BaseModel):
 
 
 class CompareResponse(BaseModel):
+    pace: Literal[80, 50] = 80
     run_id: str
     request_id: str
     study_id: str
@@ -304,7 +313,25 @@ class AlternativeFacilityJSON(BaseModel):
     minutes_in_disrupted: float
 
 
+class SiteTime(BaseModel):
+    status: TripStatus
+    minutes: float | None
+
+
+class BackupJSON(BaseModel):
+    suspended: list[str]
+    shared_walk_links: int
+    trip: TripJSON
+
+
+class MobilityStage(BaseModel):
+    sites: dict[str, SiteTime]
+    backups: list[BackupJSON]
+    standard: SiteTime | None
+
+
 class RouteResponse(BaseModel):
+    mobility: dict[Literal["baseline", "disrupted", "recovered"], MobilityStage] | None = None
     run_id: str
     request_id: str
     study_id: str

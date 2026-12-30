@@ -107,7 +107,7 @@ def create_app(
         validated = _validate_model(CompareRequest, payload, parsed_ok, req_id)
         return service.compare(validated)
 
-    @app.post("/route", response_model=RouteResponse)
+    @app.post("/route", response_model=RouteResponse, response_model_exclude_unset=True)
     async def post_route(request: Request) -> dict[str, Any]:
         payload, req_id, parsed_ok = await _read_raw_json_and_request_id(request)
         # 503 MUST precede 422 when the study bundle is unavailable or invalid.
