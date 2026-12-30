@@ -7,7 +7,15 @@ This addendum supersedes the original default-only restrictions below for the pa
 - `GET /study` supplies `scenario_levels`, `display_warnings` and optional `planning`. The immutable manifest retains historical source labels for reconciliation. Current warnings are used in the dashboard and comparisons. The derived JSON has its own pinned digest and study identity. Failure to validate disables its features.
 - `POST /compare` accepts the advertised `level` keys and either `standard` or, with matching evidence, `avoid_steps`. The latter removes tagged stair edges before baseline and recovery evaluation. All levels filter actions to the active failures. Unsupported choices return 422. Run identity includes non-default failure IDs and the digest for the stair profile.
 - The response identifies active failures, named-trip losses and delays from the matching baseline, and the intact profile effect versus standard. Each plan adds residual named-trip impact and a lighting check for trips that regain a path. Neither changes policy scores. Preventive strengthening is a separate standard-mode comparison across seven candidates and 29 distinct states.
-- `POST /route` optionally accepts `scenario` with applied case_id, level, slots and mode. Recreate an absent run only after deriving the same run ID. Return 409 on mismatch. Without this extension, retain the original 404 and one-client-retry behaviour. The last 128 route responses are cached by run, plan and endpoints.
+- `POST /route` optionally accepts `scenario` with applied case_id, level, slots, mode and walking pace. Recreate an absent run only after deriving the same run ID. Return 409 on mismatch. Without this extension, retain the original 404 and one-client-retry behaviour. The last 128 route responses are cached by run, plan and endpoints.
+
+### Inclusive mobility in the local dashboard
+
+For live Mumbai scenarios, `POST /compare` accepts an integer `pace` of 80 (default, preserving existing IDs) or 50 m/min. The latter has a separate run ID and rescales walking costs by 80/50 before shortest paths and plan scoring. Bus wait and ride costs stay fixed. Stair avoidance uses the same pace for its unrestricted comparison. The historical strengthening list remains a standard-profile reference.
+
+`POST /route` adds `mobility` for the pinned origin. Each available stage contains all 19 site times and statuses, the same-pace stair comparison when enabled, and same-destination backup trips. The dashboard applies 15, 30 or 45 minutes inclusively before rounding. An unavailable journey has no travel time. These thresholds do not change the reopening score.
+
+Backups preserve the stage's closures and routing profile. Starting with the fastest trip, suspend each bus line in both directions separately and route again. Repeat for each new itinerary until walking alone, no route, or a previously visited suspension set. This is bounded to three named lines in the frozen study. Shared walking links count identical directed edge IDs, not all shared risks. The preview changes only the displayed trip. Static recordings retain their original data and settings.
 
 See [the reproduction instructions](README.md#4-verification--test-commands) and [the evidence generator](scripts/build_planning.py).
 

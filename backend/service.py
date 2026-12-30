@@ -13,7 +13,7 @@ import math
 import re
 import time
 from collections import OrderedDict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +22,7 @@ from nirbadh.recovery import Action, Comparison, compare, criticality
 from nirbadh.routing import Study, Trip, evaluate
 from scripts.validate_study import ContractAError, validate_contract_a
 
-from . import planning
+from . import mobility, planning
 from .schemas import APIError, CompareRequest
 
 EMPTY_SET_ID = "none"
@@ -255,7 +255,10 @@ class LoadedStudy:
     raw_facilities: dict[str, dict[str, Any]]
     study_payload: dict[str, Any]
     avoid_steps: Study | None = None
-    profile_impact: dict[str, Any] | None = None
+    slow_study: Study | None = None
+    slow_avoid_steps: Study | None = None
+    services: dict[str, str] = field(default_factory=dict)
+    profile_impacts: dict[int, dict[str, Any]] = field(default_factory=dict)
 
 
 class StudyService:
@@ -265,7 +268,7 @@ class StudyService:
         self.study_path = study_path
         self.loaded: LoadedStudy | None = None
         self.load_error: str | None = None
-        # Mumbai has only 7 closure bundles × 2 profiles × 3 budgets. Keep each
+        # Mumbai has 7 closure bundles × 2 modes × 2 paces × 3 budgets. Keep each
         # replayable for older clients, but bound the much larger route space.
         self._runs: dict[str, _CachedRun] = {}
         self._route_cache: OrderedDict[tuple[str, str, str, str], dict[str, Any]] = OrderedDict()
@@ -400,6 +403,9 @@ class StudyService:
                 raw_facilities=raw_facilities,
                 study_payload=study_payload,
                 avoid_steps=avoid_steps,
+                slow_study=mobility.slower(study) if study_sha == planning.MUMBAI_SHA else None,
+                slow_avoid_steps=mobility.slower(avoid_steps) if avoid_steps else None,
+                services=mobility.service_assets(study, raw_edges) if study_sha == planning.MUMBAI_SHA else {},
             )
             self.load_error = None
         except (OSError, json.JSONDecodeError, ContractAError, ValueError, KeyError, TypeError) as exc:
@@ -514,6 +520,8 @@ class StudyService:
         }
         if params["mode"] == "avoid_steps":
             digest_input["evidence_sha256"] = planning.EVIDENCE_SHA
+        if params.get("pace", 80) != 80:
+            digest_input["pace"] = params["pace"]
         if params["level"] != "default":
             digest_input["active"] = loaded.study_payload["scenario_levels"][params["case_id"]][params["level"]]
         return f"run-{canonical_sha256(digest_input)[:16]}"
@@ -528,7 +536,12 @@ class StudyService:
             levels = {"default": list(loaded.cases[case_id])}
         if level not in levels:
             raise APIError(422, f"Unsupported level for {case_id}", field="level", request_id=request_id)
-        study = loaded.avoid_steps if params["mode"] == "avoid_steps" else loaded.study
+        slow = params.get("pace", 80) == 50
+        if slow and loaded.slow_study is None:
+            raise APIError(422, "Custom pace unavailable for this study", field="pace", request_id=request_id)
+        study = loaded.slow_study if slow else loaded.study
+        if params["mode"] == "avoid_steps":
+            study = loaded.slow_avoid_steps if slow else loaded.avoid_steps
         if study is None:
             raise APIError(422, "Mapped steps unavailable for this study", field="mode", request_id=request_id)
         return study, levels[level]
@@ -564,8 +577,10 @@ class StudyService:
         extended = "scenario_levels" in loaded.study_payload
         evidence = loaded.study_payload.get("planning")
         lit_edges = set(evidence["lit_edges"]) if evidence else None
-        if study is loaded.avoid_steps and loaded.profile_impact is None:
-            loaded.profile_impact = planning.trip_impact(evaluate(loaded.study), comp.baseline.state)
+        pace = req.get("pace", 80)
+        if req["mode"] == "avoid_steps" and pace not in loaded.profile_impacts:
+            standard = loaded.slow_study if pace == 50 else loaded.study
+            loaded.profile_impacts[pace] = planning.trip_impact(evaluate(standard), comp.baseline.state)
         compute_ms = round((time.perf_counter() - t0) * 1000.0, 3)
 
         baseline_json = serialize_snapshot(comp.baseline)
@@ -677,10 +692,11 @@ class StudyService:
         }
 
         if extended:
+            payload["pace"] = pace
             payload["active_failure_ids"] = failure_ids
             payload["trip_impact"] = planning.trip_impact(comp.baseline.state, comp.disrupted.state)
             payload["profile_impact"] = (
-                loaded.profile_impact if study is loaded.avoid_steps
+                loaded.profile_impacts[pace] if req["mode"] == "avoid_steps"
                 else planning.trip_impact(comp.baseline.state, comp.baseline.state)
             )
 
@@ -804,6 +820,32 @@ class StudyService:
             "recovered": r_trip_json,
             "alternative_reachable_facility": alt_facility,
         }
+        if loaded.services:
+            normal = None
+            if cached_run.compare_payload["mode"] == "avoid_steps":
+                normal = loaded.slow_study if cached_run.compare_payload["pace"] == 50 else loaded.study
+                normal = replace(normal, origins=tuple(o for o in normal.origins if o.id == origin_id))
+            stages, by_active = {}, {}
+            for name, snap in (("baseline", comp.baseline), ("disrupted", comp.disrupted),
+                               ("recovered", recovered_snap)):
+                if snap is None:
+                    continue
+                state = snap.state
+                if state.active not in by_active:
+                    standard = evaluate(normal, state.active).route(origin_id, facility_id) if normal else None
+                    by_active[state.active] = {
+                        "sites": {fid: mobility.site_time(t) for fid, t in state.trips[origin_id].items()},
+                        "standard": mobility.site_time(standard) if standard else None,
+                        "backups": [
+                            {"suspended": names, "shared_walk_links": overlap,
+                             "trip": serialize_trip(trip, loaded.raw_edges)}
+                            for names, overlap, trip in mobility.backup_routes(
+                                state, origin_id, facility_id, loaded.services
+                            )
+                        ],
+                    }
+                stages[name] = by_active[state.active]
+            response["mobility"] = stages
         self._route_cache[cache_key] = response
         if len(self._route_cache) > MAX_CACHED_ROUTES:
             self._route_cache.popitem(last=False)

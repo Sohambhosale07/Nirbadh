@@ -11,9 +11,17 @@ import {
 } from "lucide-react";
 import type { ActiveTab, MobilityMode, ProofTrip, RouteResponse, StudyResponse, Trip } from "../types/contractC";
 import { TripEvidence } from "./Planning";
+import { BackupOptions, NearbyPlaces, TripProfile } from "./Mobility";
+import { serviceLabel } from "../utils/mobility";
+import type { Backup, Pace, TimeLimit } from "../types/contractC";
 import { fmtMin, isMumbaiStudy, isProxyFacilityStudy } from "../utils/coords";
 
 interface TravelInspectorProps {
+  pace: Pace;
+  limit: TimeLimit | null;
+  onLimit: (value: TimeLimit | null) => void;
+  preview: Backup | null;
+  onPreview: (value: Backup | null) => void;
   mode?: MobilityMode;
   onFocus: () => void;
   onView: (tab: ActiveTab) => void;
@@ -23,6 +31,8 @@ interface TravelInspectorProps {
   selectedFacilityId: string;
   onSelectOrigin: (originId: string) => void;
   onSelectFacility: (facilityId: string) => void;
+  onPickPlace: (facilityId: string) => void;
+  onFocusPlaces: () => void;
   onPickProofTrip: (proof: ProofTrip) => void;
   routeData: RouteResponse | null;
   routeLoading: boolean;
@@ -47,6 +57,7 @@ function formatTripDelta(base: Trip | null, curr: Trip | null): string | null {
 }
 
 export function TravelInspector({
+  pace, limit, onLimit, preview, onPreview,
   mode,
   onFocus,
   onView,
@@ -56,6 +67,8 @@ export function TravelInspector({
   selectedFacilityId,
   onSelectOrigin,
   onSelectFacility,
+  onPickPlace,
+  onFocusPlaces,
   onPickProofTrip,
   routeData,
   routeLoading,
@@ -64,7 +77,7 @@ export function TravelInspector({
   const proxyStudy = isProxyFacilityStudy(study);
   const selectedFacility = study.facilities.find((f) => f.id === selectedFacilityId);
 
-  const activeTrip: Trip | null = !routeData
+  const mainTrip: Trip | null = !routeData
     ? null
     : activeTab === "baseline"
       ? routeData.baseline
@@ -72,12 +85,15 @@ export function TravelInspector({
         ? routeData.disrupted
         : routeData.recovered;
 
+  const activeTrip = preview?.trip ?? mainTrip;
+  const mobility = !isPending && routeData?.mobility?.[activeTab];
   const alt = routeData?.alternative_reachable_facility;
   // These shortcuts only change endpoints. Keep the analyst's applied scenario.
   const examples = isMumbaiStudy(study) ? [
     ["Dadar East → Tata", "O_DADAR_E", "F_H_TATA"],
     ["Sewree → Wadia", "O_SEWREE_NAKA", "F_H_WADIA"],
     ["Dadar West → TB Hospital", "O_DADAR_W", "F_H_TB"],
+    ["Dadar West → Baradevi", "O_DADAR_W", "F_S_BARADEVI"],
   ].filter(([,from,to])=>study.origins.some(o=>o.id===from) && study.facilities.some(f=>f.id===to)) : [];
   return (
     <section
@@ -146,6 +162,7 @@ export function TravelInspector({
           </select>
         </label>
       </div>
+      {preview && <p className="backup-caption" role="status">Backup preview · Without {preview.suspended.join(" + ")}. Map and journey legs show the backup. The times below compare the main routes.</p>}
       <div className="trip-states" aria-label="Trip comparison" aria-live="polite">
         {(["baseline", "disrupted", "recovered"] as const).map((state, i) => {
           const trip = routeData?.[state] ?? null;
@@ -165,7 +182,18 @@ export function TravelInspector({
           );
         })}
       </div>
-      {study.planning && routeData && <TripEvidence evidence={study.planning} data={routeData} mode={mode}/>}
+      {mobility && mainTrip && <>
+        <TripProfile stage={mobility} pace={pace} trip={mainTrip}/>
+        {activeTab !== "baseline" && routeData && mainTrip.status === "reachable" &&
+          routeData.baseline.status === "reachable" && serviceLabel(routeData.baseline) !== serviceLabel(mainTrip) &&
+          <p className="route-switch">Before · {serviceLabel(routeData.baseline)}<br/>
+            {activeTab === "disrupted" ? "During" : "After"} · {serviceLabel(mainTrip)}</p>}
+        <NearbyPlaces stage={mobility} tab={activeTab} facilities={study.facilities}
+          limit={limit} onLimit={onLimit} selected={selectedFacilityId} previewing={!!preview}
+          onSelect={onPickPlace} onFocus={onFocusPlaces}/>
+        <BackupOptions stage={mobility} tab={activeTab} primary={mainTrip} preview={preview} onPreview={onPreview}/>
+      </>}
+      {study.planning && routeData && !preview && <TripEvidence evidence={study.planning} data={routeData} mode={mode}/>}
       {alt && (
         <p className="alternative">
           <Signpost />

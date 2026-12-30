@@ -1,7 +1,7 @@
 import { ArrowRight, MapPin } from "lucide-react";
 import type {
   ActiveTab, CompareResponse, MobilityMode, PlanRow, PlanningEvidence, RouteResponse,
-  Severity, StudyResponse, TripPair,
+  Pace, Severity, StudyResponse, TripPair,
 } from "../types/contractC";
 import { failureName } from "../utils/coords";
 import "../styles/planning.css";
@@ -12,14 +12,17 @@ const label = { light: "Light", moderate: "Moderate", default: "High" };
 export function appliedLabel(result: CompareResponse) {
   if (!result.active_failure_ids) return "";
   const level = result.case_id === "TRANSIT" ? "One service" : label[result.level];
-  return level + " · " + (result.mode === "avoid_steps" ? "Avoid stairs" : "Standard") + " · ";
+  return level + " · " + (result.mode === "avoid_steps" ? "Avoid stairs" : "Standard")
+    + " · " + (result.pace ?? 80) + " m/min · ";
 }
 
-export function ScenarioOptions({ study, caseId, level, mode, onLevel, onMode }: {
+export function ScenarioOptions({ study, caseId, level, mode, pace, onLevel, onMode, onPace }: {
   study: StudyResponse;
   caseId: string;
   level: Severity;
   mode: MobilityMode;
+  pace: Pace;
+  onPace: (value: Pace) => void;
   onLevel: (value: Severity) => void;
   onMode: (value: MobilityMode) => void;
 }) {
@@ -38,6 +41,12 @@ export function ScenarioOptions({ study, caseId, level, mode, onLevel, onMode }:
       {options.light ? <strong>{failures.length} selected · </strong> : "Fixed suspension · "}
       {failures.map(failureName).join(", ")}.
     </p>
+    <div className="budget-title">Walking pace</div>
+    <div className="slot-group pace" role="group" aria-label="Walking pace">
+      {([80, 50] as const).map(n => <button key={n} aria-pressed={n === pace} onClick={() => onPace(n)}>
+        {n === 80 ? "Standard" : "Slower"} · {n} m/min
+      </button>)}
+    </div>
     {study.planning && <label className="avoid">
       <input type="checkbox" checked={mode === "avoid_steps"}
         onChange={event => onMode(event.target.checked ? "avoid_steps" : "standard")}/>
@@ -81,7 +90,7 @@ export function JourneyImpact({ study, compare, selected, inspect }: {
     {during.worst && link(during.worst, "disrupted", "Largest delay +" + during.worst.extra_minutes.toFixed(1) + " min")}
     {profile && compare.mode === "avoid_steps" && <div className="impact-note">
       <strong>Stair avoidance</strong>
-      <p>Before disruption, {profile.delayed} trips take longer and {profile.lost} lose access compared with standard routing.</p>
+      <p>Before disruption, {profile.delayed} trips take longer and {profile.lost} lose access compared with allowing stairs at {compare.pace ?? 80} m/min.</p>
       {profile.worst && link(profile.worst, "baseline", "Largest detour +" + profile.worst.extra_minutes.toFixed(1) + " min")}
     </div>}
     {lighting && lighting.restored > 0 && <div className="impact-note">

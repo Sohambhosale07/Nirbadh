@@ -9,8 +9,11 @@ import { ScenarioOptions, StrengtheningList, appliedLabel } from "./components/P
 import { TravelInspector } from "./components/TravelInspector";
 import type {
   ActiveTab,
+  Backup,
   CompareResponse,
   MobilityMode,
+  Pace,
+  TimeLimit,
   Severity,
   PlanRow,
   ProofTrip,
@@ -99,6 +102,7 @@ export function App() {
   const [fullscreen, setFullscreen] = useState(false);
   const [resetMap,setResetMap] = useState(0);
   const [focusTrip, setFocusTrip] = useState(0);
+  const [focusPlaces, setFocusPlaces] = useState(0);
   const pendingFocus = useRef<[string,string] | null>(null);
   useEffect(() => {
     const update = () => setFullscreen(Boolean(document.fullscreenElement));
@@ -111,6 +115,9 @@ export function App() {
   const [draftCaseId, setDraftCaseId] = useState("");
   const [draftLevel, setDraftLevel] = useState<Severity>("default");
   const [draftMode, setDraftMode] = useState<MobilityMode>("standard");
+  const [draftPace, setDraftPace] = useState<Pace>(80);
+  const [limit, setLimit] = useState<TimeLimit | null>(null);
+  const [preview, setPreview] = useState<Backup | null>(null);
   const [draftSlots, setDraftSlots] = useState<0 | 1 | 2>(0);
 
   const [appliedCaseId, setAppliedCaseId] = useState("");
@@ -141,7 +148,11 @@ export function App() {
   const retried = useRef(false);
   const isPending =
     compare !== null && study !== null && (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots ||
-      draftLevel !== compare.level || draftMode !== compare.mode);
+      draftLevel !== compare.level || draftMode !== compare.mode || draftPace !== (compare.pace ?? 80));
+
+  useEffect(() => {
+    setPreview(null);
+  }, [pane, routeData, activeTab, isPending]);
 
   const runCompare = useCallback(
     async (
@@ -152,6 +163,7 @@ export function App() {
       restoreSet?: string,
       level: Severity = "default",
       mode: MobilityMode = "standard",
+      pace: Pace = 80,
     ): Promise<CompareResponse | null> => {
       const requestId = nextRequestId("cmp");
       latestCompareReqRef.current = requestId;
@@ -171,6 +183,7 @@ export function App() {
           slots,
           policy_version: "V1.0",
           mode,
+          ...(pace !== 80 && { pace }),
           weight_profile: "equal_locations",
           clock_ref: null,
           request_id: requestId,
@@ -248,6 +261,7 @@ export function App() {
           ...(targetStudy.scenario_levels && {scenario: {
             case_id: activeCompare.case_id, slots: activeCompare.slots,
             level: activeCompare.level, mode: activeCompare.mode,
+            pace: activeCompare.pace,
           }}),
           set_id: setId,
           origin_id: originId,
@@ -281,6 +295,7 @@ export function App() {
             setId,
             activeCompare.level,
             activeCompare.mode,
+            activeCompare.pace,
           );
           // The route effect issues one retry for the refreshed comparison.
           return;
@@ -383,7 +398,7 @@ export function App() {
     const nextTab: ActiveTab = draftSlots === 0 ? "disrupted" : "recovered";
     setPane("scenario");
     setTarget(null);
-    void runCompare(study, draftCaseId, draftSlots, nextTab, undefined, draftLevel, draftMode).then(result=>{if(result)showDecision()});
+    void runCompare(study, draftCaseId, draftSlots, nextTab, undefined, draftLevel, draftMode, draftPace).then(result=>{if(result)showDecision()});
   };
 
   const resetOptions = () => {
@@ -391,6 +406,8 @@ export function App() {
     setTarget(null);
     setDraftLevel("default");
     setDraftMode("standard");
+    setDraftPace(80);
+    setLimit(null);
   };
 
   const handleReset = () => {
@@ -415,6 +432,7 @@ export function App() {
       setDraftCaseId(pt.case_id);
       setDraftLevel("default");
       setDraftMode("standard");
+      setDraftPace(80);
       const targetSlots = draftSlots === 0 ? 1 : draftSlots;
       setDraftSlots(targetSlots);
       void runCompare(study, pt.case_id, targetSlots, "disrupted");
@@ -426,7 +444,7 @@ export function App() {
     if (uiError.retryKind === "study" || !study) {
       void loadStudyAndBootstrap();
     } else if (uiError.retryKind === "compare") {
-      if (!compare && draftSlots===0) void runCompare(study,draftCaseId,0,"baseline",undefined,draftLevel,draftMode);
+      if (!compare && draftSlots===0) void runCompare(study,draftCaseId,0,"baseline",undefined,draftLevel,draftMode,draftPace);
       else handleApply();
     } else if (uiError.retryKind === "route" && compare) {
       void runRoute(study, compare, selectedSetId, selectedOriginId, selectedFacilityId);
@@ -474,7 +492,9 @@ export function App() {
     setPane("trip");
     requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.scrollIntoView({block:"start"}));
   };
-  const trip = showing?.[activeTab];
+  const mobility = pane === "trip" && !isPending ? showing?.mobility?.[activeTab] : undefined;
+  const backup = preview && mobility?.backups.includes(preview) ? preview : null;
+  const trip = backup?.trip ?? showing?.[activeTab];
   const blocked = Boolean(compare?.blocked_reason || !compare?.rows.length);
   return (
     <div className="app-shell">
@@ -525,7 +545,9 @@ export function App() {
           {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines are schematic. The Tilak closure affects walking links only. Sewree isolation models a single 3.26 m connector.</p>}
           {study.planning && <>
             <h3>What can I change?</h3>
-            <p>Severity activates a larger set of failures. Slots limit repairs. Avoid mapped stairs recalculates all three views. Compare walking links in Trip Explorer and toggle evidence on the map.</p>
+            <p>Severity sets the failures. Slots limit repairs. Walking pace and stair avoidance recalculate all three views. Bus wait and ride assumptions stay fixed. Recorded replays use the original 80 m/min pace with stairs allowed.</p>
+            <h3>How far can I travel?</h3>
+            <p>Open Trip Explorer to see which places are within 15, 30 or 45 minutes of your origin. Select Before, During or After to compare. Try Dadar West to Baradevi before disruption to see backup trips if a bus stops running.</p>
             <p>Strengthen compares preventive investment across standard scenarios. The recovery score still measures access to service categories. Delays to individual sites are shown separately.</p>
             <h3>How sensitive is this result?</h3>
             <p>In a separate check of this Mumbai study, Sewree ranked first in all seven walking-speed and bus-wait variants for the full combined disruption, standard routing and one slot. These tests do not establish real-world reliability.</p>
@@ -545,6 +567,7 @@ export function App() {
           <button className="text-button" onClick={()=>{
             setDraftCaseId(appliedCaseId);setDraftSlots(appliedSlots);
             setDraftLevel(compare?.level ?? "default");setDraftMode(compare?.mode ?? "standard");
+            setDraftPace(compare?.pace ?? 80);
           }}>Undo</button>
           <button className="btn" onClick={handleApply}>Update</button>
         </>}
@@ -565,10 +588,10 @@ export function App() {
                 setDraftCaseId(id);
                 const levels = study.scenario_levels?.[id];
                 if (!levels?.[draftLevel]) setDraftLevel("default");
-                if (!levels) setDraftMode("standard");
+                if (!levels) { setDraftMode("standard"); setDraftPace(80); }
               }} disabled={comparing} mumbai={mumbai}/>
               <ScenarioOptions study={study} caseId={draftCaseId} level={draftLevel} mode={draftMode}
-                onLevel={setDraftLevel} onMode={setDraftMode}/>
+                pace={draftPace} onPace={setDraftPace} onLevel={setDraftLevel} onMode={setDraftMode}/>
               <div className="budget-title">Reopening limit
                 <button className="text-button" aria-label="Explain reopening budget" title="One slot funds one reopening" onClick={()=>openInfo(2)}><CircleHelp/></button>
               </div>
@@ -619,9 +642,17 @@ export function App() {
           </div>
           <div className="side-scroll" hidden={pane!=="trip"}>
             <TravelInspector mode={compare?.mode} onView={setActiveTab} onFocus={()=>setFocusTrip(n=>n+1)}
+              pace={compare?.pace ?? 80} limit={limit} onLimit={setLimit} preview={backup}
+              onFocusPlaces={()=>{setPreview(null);setFocusPlaces(n=>n+1)}}
+              onPreview={value=>{setPreview(value); setFocusTrip(n=>n+1)}}
               study={study} activeTab={activeTab} selectedOriginId={selectedOriginId}
               selectedFacilityId={selectedFacilityId} onSelectOrigin={setSelectedOriginId}
               onSelectFacility={setSelectedFacilityId} onPickProofTrip={handlePickProofTrip}
+              onPickPlace={id=>{
+                setPreview(null);
+                if (id === selectedFacilityId) setFocusTrip(n=>n+1);
+                else { pendingFocus.current = [selectedOriginId,id]; setSelectedFacilityId(id); }
+              }}
               routeData={showing} routeLoading={routeLoading||comparing} isPending={isPending}/>
           </div>
           {study.planning && <div className="side-scroll" hidden={pane!=="strengthen"}>
@@ -634,12 +665,14 @@ export function App() {
         </aside>
         <NetworkMap dark={dark} resetMap={resetMap} focusTrip={focusTrip} study={study} compare={compare} selectedRow={selectedRow}
           planningTarget={pane==="strengthen"?target:null} onClearPlanningTarget={()=>setTarget(null)}
+          timeLimit={mobility && !backup ? limit : null} focusPlaces={focusPlaces}
+          preview={backup} onClosePreview={()=>{setPreview(null);setFocusTrip(n=>n+1)}}
           routeData={showing} activeTab={activeTab} onChangeTab={setActiveTab}
           selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
           onSelectOrigin={pickOrigin} onSelectFacility={pickFacility}
           recoveredDisabled={blocked} isPending={isPending||comparing}
           tripSummary={collapse => origin && facility && <button className={"quick-trip"+(trip && trip.status!=="reachable"?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
-            <Route/><span>{origin.label.split(" / ")[0]} <ArrowRight/> {facility.name}</span>
+            <Route/><span>{backup && "Backup · "}{origin.label.split(" / ")[0]} <ArrowRight/> {facility.name}</span>
             <strong>{trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—")}</strong><ChevronRight/>
           </button>}
         />

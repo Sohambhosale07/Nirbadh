@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addContext } from "./Cartography";
+import { within } from "../utils/mobility";
+import type { Backup, TimeLimit } from "../types/contractC";
 import { displayAsset, failureName } from "../utils/coords";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -61,6 +63,10 @@ interface NetworkMapProps {
   recoveredDisabled: boolean;
   isPending: boolean;
   planningTarget?: string | null;
+  timeLimit: TimeLimit | null;
+  focusPlaces: number;
+  preview: Backup | null;
+  onClosePreview: () => void;
   onClearPlanningTarget?: () => void;
 }
 
@@ -184,6 +190,7 @@ export function NetworkMap({
   recoveredDisabled,
   isPending,
   planningTarget,
+  timeLimit, focusPlaces, preview, onClosePreview,
   onClearPlanningTarget,
 }: NetworkMapProps) {
   const colors = dark ? darkRoutes : lightRoutes;
@@ -250,7 +257,9 @@ export function NetworkMap({
     const lines = planningLines(study.features.features.filter(f => f.properties.asset === planningTarget));
     return { entry, lines, bounds: lines.length ? L.latLngBounds(lines.flat()) : null };
   }, [study, planningTarget]);
-  const trip = routeData?.[activeTab];
+  const trip = preview?.trip ?? routeData?.[activeTab];
+  const times = timeLimit ? routeData?.mobility?.[activeTab]?.sites : undefined;
+  const lastPlaces = useRef(0);
   const walk = trip?.edges.filter(edge => edge.kind === "walk") ?? [];
   const tagged = (ids: Set<string>) => walk.filter(edge => ids.has(edge.edge_id)).length;
 
@@ -392,7 +401,6 @@ export function NetworkMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !routeData || !focusTrip || lastFocus.current === focusTrip) return;
-    const trip = routeData[activeTab];
     const points: L.LatLngTuple[] = [];
     for (const edge of trip?.edges ?? []) {
       const geometry = featureById.get(edge.feature_id)?.geometry;
@@ -408,7 +416,7 @@ export function NetworkMap({
       map.fitBounds(points, { padding: [76, 105], maxZoom: 17, animate: false });
       hostRef.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [focusTrip, routeData, activeTab, featureById, selectedOriginId, selectedFacilityId, study]);
+  }, [focusTrip, routeData, trip, activeTab, featureById, selectedOriginId, selectedFacilityId, study]);
 
   useEffect(()=>{
     const map=mapRef.current;
@@ -420,6 +428,23 @@ export function NetworkMap({
       if (extent) return addContext(map, buildings, dark, L.latLngBounds([extent[1], extent[0]], [extent[3], extent[2]]), ()=>setContextFailed(true));
     }
   },[base,buildings,dark,mumbai,study]);
+
+  // Refocus only on an explicit request. Pinning a trip or manually panning
+  // should keep its own viewport even when the places list remains open.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !timeLimit || !times || lastPlaces.current === focusPlaces) return;
+    lastPlaces.current = focusPlaces;
+    const from = study.origins.find(o => o.id === selectedOriginId);
+    const points = study.facilities.filter(f => within(times[f.id], timeLimit))
+      .map(f => lonLatToLatLng(f.coords));
+    if (from) points.push(lonLatToLatLng(from.coords));
+    setShowSites(true);
+    setLayers(false);
+    setShowLegend(false);
+    if (points.length) map.fitBounds(points, {padding:[56,105], maxZoom:16, animate:false});
+    hostRef.current?.scrollIntoView({block:"nearest"});
+  }, [study, timeLimit, times, selectedOriginId, focusPlaces]);
 
   // Tile styling changes in CSS. Keep loaded imagery and the current viewport.
   useEffect(()=>{
@@ -900,12 +925,18 @@ export function NetworkMap({
         ? " · Routing proxy — physical entrance unverified"
         : "";
 
+      const time = times?.[f.id];
+      const inRange = timeLimit && within(time, timeLimit);
+      const title = time?.minutes != null
+        ? f.name + " · " + time.minutes.toFixed(1) + " min · " + (inRange ? "within " : "over ") + timeLimit + " min"
+        : f.name;
+      const icon = makeFacilityIcon(f.category, state, pinned);
+      if (inRange) icon.options.className += " within-limit";
       const m = L.marker(pinned && sitePosition ? sitePosition : place(f.coords, false), {
-        title: f.name,
-        icon: makeFacilityIcon(f.category, state, pinned),
+        title, icon,
         zIndexOffset: pinned ? 500 : 180,
       });
-      m.bindTooltip(tipText(`${f.name} (${f.category}) · ${statusText}${proxyTag}`), {
+      m.bindTooltip(tipText(`${title} (${f.category}) · ${statusText}${proxyTag}`), {
         direction: "top",
       });
       if (pinned) pinLabel(m, f.name, false);
@@ -922,7 +953,7 @@ export function NetworkMap({
     selectedFacilityId,
     onSelectOrigin,
     onSelectFacility,
-    mapZoom, showSites, expanded,
+    mapZoom, showSites, expanded, times, timeLimit,
     proxyFacilities, colors,
   ]);
 
@@ -1026,8 +1057,16 @@ export function NetworkMap({
           <label><input type="checkbox" checked={showSites} onChange={e=>setShowSites(e.target.checked)}/>All locations and facilities</label>
           <p className="muted">Pinned endpoints and disruption markers stay visible.</p>
         </div>}
-        {!layers && !showLegend && (target || (evidence && (showLighting || showSteps))) &&
+        {!layers && !showLegend && (target || preview || times || (evidence && (showLighting || showSteps))) &&
           <div className="planning-key">
+            {preview && <div className="planning-target backup-key">
+              <span role="status">Backup · Without {preview.suspended.join(" + ")}</span>
+              <button className="icon-button" aria-label="Close backup preview" onClick={onClosePreview}><X/></button>
+            </div>}
+            {times && timeLimit && <div className="planning-counts reach-key" role="status">
+              <span>{showSites ? Object.values(times).filter(t=>within(t,timeLimit)).length + " within " + timeLimit + " min"
+                : "Enable all locations to see rings"}</span>
+            </div>}
             {target && <div className="planning-target">
               <i className="line-key strengthening" aria-hidden="true"/>
               <span role="status">#{target.entry.rank} {displayAsset(target.entry.label)}{!target.bounds && " · No geometry"}</span>
