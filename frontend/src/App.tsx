@@ -468,11 +468,15 @@ export function App() {
     </main>
   );
 
+  const mumbai = isMumbaiStudy(study);
+  const demoScenario = stories[appliedCaseId]?.trip ? appliedCaseId : defaultCaseId(study);
+  const demoTrip = mumbai && study.origins.some(o=>o.id==="O_SEWREE_NAKA") &&
+    study.facilities.some(f=>f.id==="F_H_WADIA");
   const demo = async (fromGuide = false) => {
-    const scenario = !fromGuide && stories[appliedCaseId]?.trip ? appliedCaseId : defaultCaseId(study);
+    const scenario = fromGuide ? defaultCaseId(study) : demoScenario;
     setDraftCaseId(scenario);
     setDraftSlots(1);
-    if (scenario === "BOTH" && isMumbaiStudy(study) && study.origins.some(o=>o.id==="O_SEWREE_NAKA") && study.facilities.some(f=>f.id==="F_H_WADIA")) {
+    if (scenario === "BOTH" && demoTrip) {
       setSelectedOriginId("O_SEWREE_NAKA");
       setSelectedFacilityId("F_H_WADIA");
     }
@@ -480,7 +484,6 @@ export function App() {
     if (await runCompare(study, scenario, 1, "recovered")) showDecision();
   };
 
-  const mumbai = isMumbaiStudy(study);
   const openInfo = (step:number) => { setGuide(step);info.current?.showModal(); };
   const origin = study.origins.find(o=>o.id===selectedOriginId);
   const facility = study.facilities.find(f=>f.id===selectedFacilityId);
@@ -616,6 +619,9 @@ export function App() {
                 <ScanSearch/><span><strong>Inspect an affected trip</strong><small>{exercise.note}</small></span><ChevronRight/>
               </button>}
             <DecisionPanel unavailable={uiError?.retryKind==="compare"} onDemo={()=>void demo()} study={study} compare={compare} selectedSetId={selectedSetId}
+              demoNote={demoScenario === "BOTH" && demoTrip
+                ? "The demo replaces your settings with Street + bus (High), Sewree → Wadia, 80 m/min and stairs allowed."
+                : undefined}
               onInspectTrip={(pair,tab)=>{
                 setSelectedOriginId(pair.origin_id);
                 setSelectedFacilityId(pair.facility_id);

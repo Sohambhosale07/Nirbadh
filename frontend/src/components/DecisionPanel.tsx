@@ -15,6 +15,7 @@ import { fmtNum, fmtPct, formatActionList, planIdsToSetId } from "../utils/coord
 interface DecisionPanelProps {
   onInspectTrip: InspectPair;
   onDemo: () => void;
+  demoNote?: string;
   study: StudyResponse;
   compare: CompareResponse | null;
   selectedSetId: string;
@@ -36,7 +37,7 @@ export function DecisionPanel({
   selectedSetId,
   onSelectSetId,
   isPending, unavailable,
-  onDemo,
+  onDemo, demoNote,
 }: DecisionPanelProps) {
   const scores = useRef<HTMLDialogElement>(null);
   if (!compare || compare.blocked_reason || !compare.rows.length)
@@ -181,9 +182,11 @@ export function DecisionPanel({
           </div>
         )}
       </div>
+      {noBudget && demoNote && <small id="demo-note" className="muted">{demoNote}</small>}
       <div className="decision-actions">
         {noBudget ? (
-          <button className="text-button demo" disabled={isPending} onClick={onDemo}>
+          <button className="text-button demo" disabled={isPending} onClick={onDemo}
+            aria-describedby={demoNote ? "demo-note" : undefined}>
             Try the one-slot demo <ArrowRight />
           </button>
         ) : (

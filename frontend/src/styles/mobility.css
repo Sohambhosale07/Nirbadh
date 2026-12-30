@@ -34,6 +34,15 @@
 .backup-caption { padding: 9px; border-radius: 5px; font-size: 13px; line-height: 1.4 }
 .map-panel .point.facility.within-limit { outline: 3px solid #087c66; outline-offset: 2px; box-shadow: 0 0 0 6px white }
 .map-panel .point.pinned.facility.within-limit { outline-offset: 5px; box-shadow: 0 0 0 9px white }
+.map-panel .leaflet-marker-icon.point:focus-visible {
+  outline: 3px solid #172d35;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px white;
+}
+.map-panel .leaflet-marker-icon.point.within-limit:focus-visible {
+  outline-color: #087c66;
+  box-shadow: 0 0 0 7px white, 0 0 0 10px #172d35, 0 0 0 12px white;
+}
 .map-panel .reach-key span::before { content: ""; width: 10px; height: 10px; border: 2px solid #087c66; background: white; border-radius: 4px }
 @media (max-width:735px) {
   .backup-option .text-button,.mobility-panel summary,.slot-group.pace button,.mobility-panel .fit-places { min-height: 44px }
