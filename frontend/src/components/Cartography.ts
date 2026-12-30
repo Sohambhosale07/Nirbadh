@@ -37,18 +37,18 @@ function loadContext() {
 }
 
 // Draw the pinned OSM context beneath the study. Only the study determines routing.
-export function addContext(map: L.Map, buildings: boolean, dark: boolean, failed: () => void) {
+export function addContext(map: L.Map, buildings: boolean, dark: boolean, bounds: L.LatLngBounds, failed: () => void) {
   const ink = dark ? night : day;
   const canvas = document.createElement("canvas");
   canvas.className = "local-cartography";
   canvas.setAttribute("aria-hidden","true");
   map.getPane("tilePane")!.prepend(canvas);
   let disposed = false;
-  let paint: () => void;
+  let paint: (() => void) | undefined;
   let frame = 0;
   const queue = () => {
     cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(paint);
+    if (paint) frame = requestAnimationFrame(paint);
   };
   loadContext().then(({layers, places, roads, models}) => {
     if (disposed) return;
@@ -81,6 +81,9 @@ export function addContext(map: L.Map, buildings: boolean, dark: boolean, failed
         ctx.strokeStyle=color; ctx.lineWidth=px/s; ctx.stroke(paths[k]);
       };
       ctx.lineJoin=ctx.lineCap="round";
+      // A quiet shoreline tint traces the existing OSM geometry at any zoom.
+      stroke("land", dark?"#15374e":"#bfe2ed", 25);
+      stroke("land", dark?"#183e53":"#c9e6ee", 12);
       fill("land",ink.land);
       stroke("land",ink.coast,1.5);
       fill("industry",ink.industry);
@@ -88,6 +91,41 @@ export function addContext(map: L.Map, buildings: boolean, dark: boolean, failed
       fill("water",ink.water);
       stroke("river",ink.water,3);
       if(z>=14) fill("block",ink.block);
+      // Use the inverse of the study bounds for the surrounding city. Details
+      // here are ink only. They cannot create stops, roads, or routing edges.
+      const corner = (p:L.LatLng) => map.latLngToContainerPoint(p).add([128,128]).subtract(origin).divideBy(s);
+      const nw = corner(bounds.getNorthWest()), se = corner(bounds.getSouthEast());
+      const contextClip = () => {
+        ctx.beginPath();
+        ctx.rect(-origin.x/s,-origin.y/s,w/s,h/s);
+        ctx.rect(nw.x,nw.y,se.x-nw.x,se.y-nw.y);
+        ctx.clip("evenodd");
+      };
+      ctx.save();
+      contextClip();
+      if (z>=13) {
+        // Ground shadows and roof plates follow the bundled footprints.
+        const lift = Math.min(2.2, factor*.9);
+        ctx.save();
+        ctx.translate(.55*lift/s,lift/s);
+        ctx.globalAlpha=.67;
+        fill("block",dark?"#101c28":"#b8b9b2");
+        ctx.restore();
+        fill("block",dark?"#2f4050":"#e0d8ce");
+        if (z>=15) stroke("block", dark?"#45596a":"#cbc4ba", .48);
+        if (z>=14.6) {
+          stroke("road",dark?"#182737":"#d8d5cb",2.55*factor);
+          stroke("road",dark?"#39485a":"#fffdfa",1.95*factor);
+        } else {
+          stroke("road",dark?"#354757":"#fffefa",1.45*factor);
+        }
+      }
+      stroke("major",dark?"#132332":"#d7d5c8",3.45*factor);
+      stroke("major",dark?"#516274":"#fffefd",2.65*factor);
+      stroke("arterial",dark?"#101c28":"#c1b590",5.2*factor);
+      stroke("arterial",dark?"#5f7183":"#fff2cc",4.1*factor);
+      stroke("rail",dark?"#364657":"#c7bfb3",3.8*factor);
+      ctx.restore();
       stroke("rail",ink.trackBed,3*factor);
       stroke("rail",ink.rail,.65*factor);
       if(z>=14) stroke("path",ink.footpath,.6*factor);
@@ -123,6 +161,13 @@ export function addContext(map: L.Map, buildings: boolean, dark: boolean, failed
         }
       }
       const occupied: number[][]=[];
+      const viewport = map.getContainer().getBoundingClientRect();
+      // Omit base labels behind the selected endpoints and floating controls.
+      const wrappers=map.getContainer().parentElement;
+      wrappers?.querySelectorAll(".point,.pin-label,.state-tabs,.quick-trip,.map-toolbar-right,.mini-key").forEach(el=>{
+        const b=el.getBoundingClientRect();
+        occupied.push([128+b.left-viewport.left+b.width/2,128+b.top-viewport.top+b.height/2,b.width,b.height]);
+      });
       function label(text:string,x:number,y:number,width:number,height:number,angle=0){
         if (x<0||x>w||y<0||y>h) return;
         if(occupied.some(([a,b,u,v])=>Math.abs(x-a)<(width+u)/2 && Math.abs(y-b)<(height+v)/2))return;
@@ -132,6 +177,16 @@ export function addContext(map: L.Map, buildings: boolean, dark: boolean, failed
       }
       ctx.lineWidth=3; ctx.lineJoin="round";ctx.strokeStyle=ink.halo;
       ctx.textAlign="center";ctx.textBaseline="middle";
+      // Coast labels are geographic annotations, independent of the network.
+      if(z>=12.7 && z<15.4){
+        ctx.save();
+        ctx.font='italic 14px Georgia,serif';
+        ctx.letterSpacing='2px';
+        ctx.fillStyle=dark?'#87acc1':'#457b92';
+        ctx.strokeStyle=ink.water;
+        label("Mahim Bay",origin.x-2280*s,origin.y-1620*s,112,26,-0.23);
+        ctx.restore();
+      }
       for(const district of [true,false]) {
         if(!district && z<14.3) continue;
         ctx.fillStyle = district ? ink.district : ink.place;
@@ -152,12 +207,12 @@ export function addContext(map: L.Map, buildings: boolean, dark: boolean, failed
       }
     };
     paint();
-    map.on("moveend resize",queue);
+    map.on("moveend resize pinschanged",queue);
   }).catch(()=>{if(!disposed) failed()});
   return () => {
     disposed=true;
     cancelAnimationFrame(frame);
-    map.off("moveend resize",queue);
+    if (paint) map.off("moveend resize pinschanged",queue);
     canvas.remove();
   };
 }
