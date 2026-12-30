@@ -37,9 +37,9 @@ export function playCompare(study: StudyResponse, request: CompareRequest) {
       !recording.cases.some(c=>c.case_id === request.case_id)) return null;
   const result = recording.runs[request.case_id+":"+request.slots] as CompareResponse;
   if (!result || study.revision !== result.revision || request.policy_version !== result.policy_version ||
-    result.mode !== request.mode || result.weight_profile !== request.weight_profile)
+    result.level !== request.level || result.mode !== request.mode || result.weight_profile !== request.weight_profile)
     throw new Error("The recorded exercise does not match this study.");
-  return { ...result, request_id: request.request_id };
+  return { ...result, warnings: study.display_warnings ?? result.warnings, request_id: request.request_id };
 }
 
 export function playRoute(study: StudyResponse, result: CompareResponse, request: RouteRequest): RouteResponse | null {

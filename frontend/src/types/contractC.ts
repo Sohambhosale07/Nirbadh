@@ -105,7 +105,38 @@ export interface StudyGeoJSON {
   features: StudyGeoJSONFeature[];
 }
 
+export type Severity = "light" | "moderate" | "default";
+export type MobilityMode = "standard" | "avoid_steps";
+export interface PlanningEvidence {
+  study_sha256: string;
+  step_edges: string[];
+  lit_edges: string[];
+  coverage: {walkable_ways: number; lit_tagged: number; steps: number};
+  strengthening: {
+    target: string;
+    label: string;
+    rank: number;
+    cases: number;
+    avoided_isolations: number;
+    avoided_lost_trips: number;
+    avoided_minutes: number;
+    affected_origins: string[];
+  }[];
+}
+export interface TripPair {
+  origin_id: string;
+  facility_id: string;
+}
+export interface TripImpact {
+  total: number;
+  lost: number;
+  delayed: number;
+  worst: (TripPair & {extra_minutes: number}) | null;
+}
 export interface StudyResponse {
+  planning?: PlanningEvidence;
+  scenario_levels?: Record<string, Partial<Record<Severity,string[]>>>;
+  display_warnings?: string[];
   study_id: string;
   revision: string;
   study_sha256: string;
@@ -218,6 +249,8 @@ export interface Roles {
 }
 
 export interface PlanRow {
+  trip_impact?: TripImpact;
+  lighting_review?: {restored: number; unknown: number; witness: TripPair | null};
   set_id: string;
   action_ids: string[];
   spend: number;
@@ -242,25 +275,28 @@ export interface CompareRequest {
   study_id: string;
   revision: string;
   case_id: string;
-  level: "default";
+  level: Severity;
   slots: 0 | 1 | 2;
   policy_version: "V1.0";
-  mode: "standard";
+  mode: MobilityMode;
   weight_profile: "equal_locations";
   clock_ref: null;
   request_id: string;
 }
 
 export interface CompareResponse {
+  active_failure_ids?: string[];
+  trip_impact?: TripImpact;
+  profile_impact?: TripImpact;
   run_id: string;
   request_id: string;
   study_id: string;
   revision: string;
   case_id: string;
-  level: string;
-  slots: number;
+  level: Severity;
+  slots: 0 | 1 | 2;
   policy_version: string;
-  mode: string;
+  mode: MobilityMode;
   execution_mode: ExecutionMode;
   weight_profile: string;
   weight_profile_label: string;
@@ -314,6 +350,7 @@ export interface AlternativeFacility {
 }
 
 export interface RouteRequest {
+  scenario?: Pick<CompareRequest, "case_id" | "slots" | "level" | "mode">;
   study_id: string;
   revision: string;
   run_id: string;

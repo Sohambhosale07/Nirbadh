@@ -1,0 +1,45 @@
+.map-panel .line-key.lighting {border-top:4px solid var(--lighting)}
+.map-panel .line-key.stairs {border-top:4px dotted var(--stairs)}
+.map-panel .line-key.strengthening {border-top:6px solid var(--strengthening)}
+.map-panel .planning-layers {padding:5px 0;border-bottom:1px solid var(--line)}
+.map-panel .planning-layers i {margin-left:auto}
+
+.map-panel .planning-key {
+  position:absolute;
+  z-index:1;
+  left:18px;
+  top:72px;
+  display:grid;
+  justify-items:start;
+  gap:6px;
+  max-width:min(300px,calc(100% - 92px));
+  pointer-events:none;
+  font-size:12px;
+  line-height:1.4;
+  font-variant-numeric:tabular-nums;
+}
+.planning-key > div {
+  border:1px solid var(--edge);
+  border-radius:10px;
+  background:var(--glass);
+  color:var(--ink);
+  box-shadow:var(--shadow);
+}
+.planning-key i {flex:none}
+.planning-target,
+.planning-counts span {display:flex;gap:7px;align-items:center}
+.planning-target {padding:2px 4px 2px 11px;font-weight:620;overflow-wrap:anywhere}
+.map-panel .planning-target .icon-button {
+  pointer-events:auto;
+  flex:none;
+  width:34px;
+  height:34px;
+  min-height:34px;
+}
+.planning-target .icon-button:hover {background:var(--hover)}
+.planning-counts {display:grid;gap:3px;padding:7px 12px}
+.planning-counts b {margin-left:auto}
+.planning-counts strong {color:var(--text-muted);font-weight:570}
+@container (max-width:525px) {
+  .map-panel .planning-key {top:58px;left:10px;max-width:calc(100% - 70px)}
+}

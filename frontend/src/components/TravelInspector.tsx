@@ -9,10 +9,12 @@ import {
   Scan,
   Signpost,
 } from "lucide-react";
-import type { ActiveTab, ProofTrip, RouteResponse, StudyResponse, Trip } from "../types/contractC";
+import type { ActiveTab, MobilityMode, ProofTrip, RouteResponse, StudyResponse, Trip } from "../types/contractC";
+import { TripEvidence } from "./Planning";
 import { fmtMin, isMumbaiStudy, isProxyFacilityStudy } from "../utils/coords";
 
 interface TravelInspectorProps {
+  mode?: MobilityMode;
   onFocus: () => void;
   onView: (tab: ActiveTab) => void;
   study: StudyResponse;
@@ -45,6 +47,7 @@ function formatTripDelta(base: Trip | null, curr: Trip | null): string | null {
 }
 
 export function TravelInspector({
+  mode,
   onFocus,
   onView,
   study,
@@ -162,6 +165,7 @@ export function TravelInspector({
           );
         })}
       </div>
+      {study.planning && routeData && <TripEvidence evidence={study.planning} data={routeData} mode={mode}/>}
       {alt && (
         <p className="alternative">
           <Signpost />

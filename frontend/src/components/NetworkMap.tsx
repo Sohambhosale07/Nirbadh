@@ -13,6 +13,7 @@ import { addContext } from "./Cartography";
 import { displayAsset, failureName } from "../utils/coords";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import "../styles/mapPlanning.css";
 import type {
   ActiveTab,
   CompareResponse,
@@ -45,7 +46,7 @@ const lightRoutes: typeof darkRoutes = {
 interface NetworkMapProps {
   dark: boolean;
   resetMap: number;
-  tripSummary: React.ReactNode;
+  tripSummary: (collapse: () => void) => React.ReactNode;
   focusTrip: number;
   study: StudyResponse;
   compare: CompareResponse | null;
@@ -59,6 +60,38 @@ interface NetworkMapProps {
   onSelectFacility: (facilityId: string) => void;
   recoveredDisabled: boolean;
   isPending: boolean;
+  planningTarget?: string | null;
+  onClearPlanningTarget?: () => void;
+}
+
+// Opposite directed walk links often share a physical line. Render the line
+// once, but retain each directed ID for exact matches against the active trip.
+function planningLines(features: Iterable<StudyGeoJSONFeature>): L.LatLngTuple[][] {
+  const lines: L.LatLngTuple[][] = [];
+  const seen = new Set<string>();
+  for (const feature of features) {
+    if (feature.geometry.type !== "LineString") continue;
+    const points = feature.geometry.coordinates as [number, number][];
+    if (points.length < 2) continue;
+    const key = points.join(";");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    seen.add([...points].reverse().join(";"));
+    lines.push(points.map(lonLatToLatLng));
+  }
+  return lines;
+}
+
+function focusInfrastructure(map: L.Map, bounds: L.LatLngBounds) {
+  const size = map.getSize();
+  const padX = Math.min(62, size.x * .15);
+  const padY = Math.min(90, size.y * .28);
+  map.fitBounds(bounds, {
+    paddingTopLeft: [padX, padY + 20],
+    paddingBottomRight: [padX, padY],
+    maxZoom: 19,
+    animate: false,
+  });
 }
 
 // Leaflet interprets string tooltips as HTML. Treat all study text as plain text.
@@ -150,6 +183,8 @@ export function NetworkMap({
   onSelectFacility,
   recoveredDisabled,
   isPending,
+  planningTarget,
+  onClearPlanningTarget,
 }: NetworkMapProps) {
   const colors = dark ? darkRoutes : lightRoutes;
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -170,6 +205,11 @@ export function NetworkMap({
   const [showWalk,setShowWalk] = useState(true);
   const [showTransit,setShowTransit] = useState(true);
   const [showSites,setShowSites] = useState(true);
+  const [showLighting, setShowLighting] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  const layerButton = useRef<HTMLButtonElement>(null);
+  const legendButton = useRef<HTMLButtonElement>(null);
+  const targetBounds = useRef<L.LatLngBounds | null>(null);
   const [tileFailed, setTileFailed] = useState(false);
   const [loadingTiles,setLoadingTiles] = useState(false);
 
@@ -189,6 +229,30 @@ export function NetworkMap({
   const failureById = useMemo(() => {
     return new Map(study.failures.map((f) => [f.id, f]));
   }, [study]);
+
+  const evidence = useMemo(() => {
+    const layer = (edges: string[]) => {
+      const features = edges.flatMap(id => {
+        const f = featureById.get(study.edge_feature_map[id]);
+        return f ? [f] : [];
+      });
+      return { ids: new Set(edges), lines: planningLines(features) };
+    };
+    if (!study.planning) return null;
+    return { lighting: layer(study.planning.lit_edges), stairs: layer(study.planning.step_edges) };
+  }, [study, featureById]);
+  const avoidSteps = compare?.mode === "avoid_steps";
+  const excludedSteps = avoidSteps ? evidence?.stairs.ids : undefined;
+  const target = useMemo(() => {
+    if (!planningTarget || !study.planning) return null;
+    const entry = study.planning.strengthening.find(item => item.target === planningTarget);
+    if (!entry) return null;
+    const lines = planningLines(study.features.features.filter(f => f.properties.asset === planningTarget));
+    return { entry, lines, bounds: lines.length ? L.latLngBounds(lines.flat()) : null };
+  }, [study, planningTarget]);
+  const trip = routeData?.[activeTab];
+  const walk = trip?.edges.filter(edge => edge.kind === "walk") ?? [];
+  const tagged = (ids: Set<string>) => walk.filter(edge => ids.has(edge.edge_id)).length;
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -211,6 +275,10 @@ export function NetworkMap({
       preferCanvas: true,
     });
     canvasRef.current = canvas;
+    // Keep non-interactive evidence behind routes, closure symbols and pins.
+    const pane = map.createPane("planningPane");
+    pane.style.zIndex = "390";
+    pane.style.pointerEvents = "none";
     baseLayerRef.current = L.layerGroup().addTo(map);
     overlayLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
@@ -229,7 +297,9 @@ export function NetworkMap({
       // Keep the viewport when status messages or credits change the available height.
       const refit = size.x !== previousSize.x || Math.abs(size.y - previousSize.y) > 75;
       previousSize = size;
-      if (refit && study.manifest.bounds?.length === 4) {
+      if (refit && targetBounds.current) {
+        focusInfrastructure(map, targetBounds.current);
+      } else if (refit && study.manifest.bounds?.length === 4) {
         map.fitBounds(boundsToLeaflet(study.manifest.bounds), {
           padding: [40, 60],
           animate: false,
@@ -244,6 +314,55 @@ export function NetworkMap({
       mapRef.current = null;
     };
   }, [study]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const wasFocused = targetBounds.current !== null;
+    targetBounds.current = target?.bounds ?? null;
+    if (!map) return;
+    if (!target?.bounds) {
+      // A different sidebar pane can also dismiss the asset highlight.
+      if (wasFocused) handleFitBounds();
+      return;
+    }
+    setLayers(false);
+    setShowLegend(false);
+    focusInfrastructure(map, target.bounds);
+    hostRef.current?.scrollIntoView({ block: "nearest" });
+  }, [target]);
+
+  const lightingColor = dark ? "#ffe76b" : "#a14e00";
+  const stepsColor = dark ? "#ff93dc" : "#9b1273";
+  const targetColor = dark ? "#6bc2ff" : "#075bc0";
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !evidence) return;
+    const group = L.layerGroup().addTo(map);
+    const options = { pane: "planningPane", interactive: false };
+    // One multi-line path per overlay keeps toggling cheap at corridor scale.
+    if (showLighting && evidence.lighting.lines.length) {
+      L.polyline(evidence.lighting.lines, {
+        ...options, color: lightingColor, weight: 5, opacity: .94,
+      }).addTo(group);
+    }
+    if (showSteps && evidence.stairs.lines.length) {
+      L.polyline(evidence.stairs.lines, {
+        ...options, color: stepsColor, weight: 5, dashArray: "2,5", opacity: 1,
+      }).addTo(group);
+    }
+    if (target?.bounds) {
+      L.polyline(target.lines, {
+        ...options, color: targetColor, weight: 13, opacity: .85,
+      }).addTo(group);
+      // Very short proxy connectors can sit entirely underneath a single pin.
+      if (target.bounds.getNorthEast().distanceTo(target.bounds.getSouthWest()) < 100) {
+        L.circleMarker(target.bounds.getCenter(), {
+          ...options, color: targetColor, radius: 29, weight: 4, fillOpacity: .12,
+        }).addTo(group);
+      }
+    }
+    return () => { group.remove(); };
+  }, [evidence, showLighting, showSteps, lightingColor, stepsColor, targetColor, target]);
 
   const [expanded, setExpanded] = useState(false);
   const [mapZoom, setMapZoom] = useState(0);
@@ -324,7 +443,10 @@ export function NetworkMap({
   useEffect(()=>{
     if(!layers && !showLegend)return;
     const close=(e:KeyboardEvent)=>{
-      if(e.key==="Escape"){setShowLegend(false);setLayers(false)}
+      if(e.key==="Escape"){
+        setShowLegend(false);setLayers(false);
+        (layers ? layerButton : legendButton).current?.focus();
+      }
     };
     document.addEventListener("keydown",close);
     return ()=>document.removeEventListener("keydown",close);
@@ -345,6 +467,7 @@ export function NetworkMap({
 
     for (const f of study.features?.features ?? []) {
       const props = f.properties ?? {};
+      if (excludedSteps?.has(String(props.edge_id))) continue;
       const gtype = f.geometry?.type;
       const layer = String(props.layer ?? "");
       if (gtype === "LineString" || gtype === "MultiLineString") {
@@ -421,7 +544,7 @@ export function NetworkMap({
         .addTo(baseGroup);
     }
 
-  }, [study, mumbai, proxyFacilities,showTransit,showWalk,colors,dark]);
+  }, [study, mumbai, proxyFacilities,showTransit,showWalk,colors,dark,excludedSteps]);
 
   // Render dynamic overlays: closed edges, reopened edges, active route
   useEffect(() => {
@@ -542,25 +665,29 @@ export function NetworkMap({
       ...closedBadgeCoords.map((b) => ({ ...b, reopened: false })),
     ];
 
-    // Draw active pinned trip edges
-    const activeTrip = !routeData
-      ? null
-      : activeTab === "baseline"
-        ? routeData.baseline
-        : activeTab === "disrupted"
-          ? routeData.disrupted
-          : routeData.recovered;
-
-    if (activeTrip && activeTrip.status === "reachable") {
+    // Keep the trip visible on top, with evidence just outside its white halo.
+    if (trip?.status === "reachable") {
       const isDetour =
         activeTab !== "baseline" &&
         routeData?.baseline.status === "reachable" &&
         routeData.baseline.minutes !== null &&
-        activeTrip.minutes !== null &&
-        activeTrip.minutes > routeData.baseline.minutes + 0.005;
+        trip.minutes !== null &&
+        trip.minutes > routeData.baseline.minutes + 0.005;
+
+      const trace = (ids: Set<string>, color: string, dashArray?: string) => {
+        const links = trip.edges.flatMap(edge => {
+          const feature = ids.has(edge.edge_id) && featureById.get(edge.feature_id);
+          return feature ? [feature] : [];
+        });
+        if (links.length) L.polyline(planningLines(links), {
+          color, dashArray, weight: 12, lineCap: "butt", interactive: false, opacity: .95,
+        }).addTo(overlayGroup);
+      };
+      if (showLighting && evidence) trace(evidence.lighting.ids, lightingColor);
+      if (showSteps && evidence) trace(evidence.stairs.ids, stepsColor, "3,5");
 
       // Lay all casings down first to avoid white breaks at each junction.
-      const paths = activeTrip.edges.flatMap(edge => {
+      const paths = trip.edges.flatMap(edge => {
         const feat = featureById.get(edge.feature_id);
         return feat?.geometry.type === "LineString" ? [{edge,feat}] : [];
       });
@@ -573,6 +700,11 @@ export function NetworkMap({
         const isRide = edge.kind === "ride";
         const color = isRide ? colors.ride : isDetour ? colors.detour : colors.walk;
         const dashArray = isRide ? "10, 4" : isDetour ? "8, 3, 2, 3" : undefined;
+        const details = [`Selected trip (${edge.kind}${edge.service_name ? ` · ${edge.service_name}` : ""}${isRide ? " (schematic)" : ""}): ${edge.minutes.toFixed(1)} min`];
+        if (edge.kind === "walk" && evidence) {
+          if (showLighting) details.push(evidence.lighting.ids.has(edge.edge_id) ? "Tagged lit" : "Lighting unknown");
+          if (showSteps && evidence.stairs.ids.has(edge.edge_id)) details.push("Mapped stairs");
+        }
 
         L.geoJSON(feat as unknown as GeoJSON.GeoJsonObject, {
           style: {
@@ -582,10 +714,7 @@ export function NetworkMap({
             opacity: 0.98,
           },
         })
-          .bindTooltip(
-            `Selected trip (${edge.kind}${edge.service_name ? ` · ${edge.service_name}` : ""}${isRide ? " (schematic)" : ""}): ${edge.minutes.toFixed(1)} min`,
-            { sticky: true },
-          )
+          .bindTooltip(tipText(details.join(" · ")), { sticky: true })
           .addTo(overlayGroup);
       }
     }
@@ -595,6 +724,7 @@ export function NetworkMap({
     selectedRow,
     routeData,
     activeTab,
+    trip, evidence, showLighting, showSteps, lightingColor, stepsColor,
     featureById,
     failureById,
     proxyFacilities, colors,
@@ -811,6 +941,8 @@ export function NetworkMap({
     setShowTransit(true);
     setShowSites(true);
     setShowWalk(true);
+    setShowLighting(false);
+    setShowSteps(false);
     setBuildings(false);
     setBase("local");
     setTileFailed(false);
@@ -830,6 +962,7 @@ export function NetworkMap({
     <section style={{
       "--walk": colors.walk, "--ride": colors.ride, "--transit": colors.transit,
       "--street": colors.street, "--closed": colors.closed, "--open": colors.open,
+      "--lighting": lightingColor, "--stairs": stepsColor, "--strengthening": targetColor,
     } as React.CSSProperties} id="network" tabIndex={-1} className={"map-panel"+(expanded?" enlarged":"")} aria-busy={isPending}
       aria-label={mumbai?"Mumbai network map":"Synthetic study diagram"}>
       <div className="map-container-wrap">
@@ -846,7 +979,7 @@ export function NetworkMap({
               </button>)}
           </div>
           <div className="map-toolbar-right">
-            <button className="icon-button layer-switch" aria-label="Map layers" title="Map layers" aria-expanded={layers}
+            <button ref={layerButton} className="icon-button layer-switch" aria-label="Map layers" title="Map layers" aria-expanded={layers}
               onClick={()=>{setLayers(!layers);setShowLegend(false)}}><Layers/><span>Layers</span><ChevronDown/></button>
             <button className="icon-button" aria-label={expanded?"Exit large map":"Enlarge map"} title={expanded?"Exit large map":"Enlarge map"} onClick={()=>setExpanded(!expanded)}>
               {expanded?<Minimize2/>:<Maximize2/>}
@@ -854,7 +987,22 @@ export function NetworkMap({
           </div>
         </div>
         {layers && <div className="map-menu" role="group" aria-label="Map settings">
-          <div className="section-title"><h3>Map layers</h3><button className="icon-button" aria-label="Close layers" onClick={()=>setLayers(false)}><X/></button></div>
+          <div className="section-title"><h3>Map layers</h3><button className="icon-button" aria-label="Close layers" onClick={()=>{setLayers(false);layerButton.current?.focus()}}><X/></button></div>
+          {evidence && study.planning && <div className="planning-layers">
+            <label>
+              <input type="checkbox" checked={showLighting} onChange={e=>setShowLighting(e.target.checked)}/>
+              Show mapped lighting<i className="line-key lighting" aria-hidden="true"/>
+            </label>
+            <label>
+              <input type="checkbox" checked={showSteps} onChange={e=>setShowSteps(e.target.checked)}/>
+              Show mapped stairs<i className="line-key stairs" aria-hidden="true"/>
+            </label>
+            <p className="muted">
+              OpenStreetMap records lighting on {study.planning.coverage.lit_tagged.toLocaleString("en-IN")} of {study.planning.coverage.walkable_ways.toLocaleString("en-IN")} walkable ways.
+              {" "}Blank areas are unknown. These layers cannot establish safety or accessibility.
+            </p>
+            <p className="muted">{avoidSteps ? "Routes exclude mapped stairs. Layers change the display only." : "These layers do not change routes."}</p>
+          </div>}
           {mumbai ? <>
             <div className="base-options">
               {(["local","streets","satellite"] as const).map((item,i)=>
@@ -878,6 +1026,31 @@ export function NetworkMap({
           <label><input type="checkbox" checked={showSites} onChange={e=>setShowSites(e.target.checked)}/>All locations and facilities</label>
           <p className="muted">Pinned endpoints and disruption markers stay visible.</p>
         </div>}
+        {!layers && !showLegend && (target || (evidence && (showLighting || showSteps))) &&
+          <div className="planning-key">
+            {target && <div className="planning-target">
+              <i className="line-key strengthening" aria-hidden="true"/>
+              <span role="status">#{target.entry.rank} {displayAsset(target.entry.label)}{!target.bounds && " · No geometry"}</span>
+              {onClearPlanningTarget && <button className="icon-button" aria-label="Clear infrastructure highlight"
+                title="Clear infrastructure highlight" onClick={()=>{
+                  onClearPlanningTarget();
+                  layerButton.current?.focus({ preventScroll: true });
+                }}><X/></button>}
+            </div>}
+            {evidence && (showLighting || showSteps) &&
+              <div role="status" className="planning-counts">
+                {trip && <strong>Trip · {trip.status === "reachable" ? walk.length + " walk links" : trip.status}</strong>}
+                {showLighting && <span><i className="line-key lighting" aria-hidden="true"/>Tagged lit
+                  {trip?.status === "reachable" && <b>{tagged(evidence.lighting.ids)}</b>}
+                </span>}
+                  {showLighting && trip?.status === "reachable" && <span>Lighting unknown
+                    <b>{walk.length - tagged(evidence.lighting.ids)}</b>
+                  </span>}
+                {showSteps && <span><i className="line-key stairs" aria-hidden="true"/>Stairs{avoidSteps && " (excluded)"}
+                  {trip?.status === "reachable" && <b>{tagged(evidence.stairs.ids)}</b>}
+                </span>}
+              </div>}
+          </div>}
         {!study.features?.features?.length && <span className="map-message" role="status">No network geometry for this study.</span>}
         <div className="map-tools">
           <div className="north" aria-hidden="true">N<Navigation2 fill="currentColor"/></div>
@@ -887,13 +1060,13 @@ export function NetworkMap({
             <button className="icon-button" aria-label="Zoom out" title="Zoom out" disabled={mapZoom<=(mumbai?12:10)} onClick={()=>mapRef.current?.zoomOut()}><Minus/></button>
           </div>
         </div>
-        {tripSummary}
-        <button className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" aria-expanded={showLegend}>
+        {tripSummary(() => setExpanded(false))}
+        <button ref={legendButton} className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" aria-expanded={showLegend}>
           <ListFilter/> <span>Legend</span> <ChevronDown/>
         </button>
         {showLegend && <div className="map-legend" aria-label="Map symbology legend">
           <div className="section-title"><h3>Map legend</h3>
-            <button className="icon-button" onClick={()=>setShowLegend(false)} aria-label="Close map key"><X/></button>
+            <button className="icon-button" onClick={()=>{setShowLegend(false);legendButton.current?.focus()}} aria-label="Close map key"><X/></button>
           </div>
           <div className="key-grid">
             <span><i className="origin-key"/>Origin</span><span><Cross/>Hospital</span>
@@ -901,7 +1074,11 @@ export function NetworkMap({
             <span><i className="line-key"/>Walking trip</span><span><i className="line-key ride"/>Bus ride</span>
             <span><i className="line-key street"/>Walk network</span><span><i className="line-key transit"/>Bus network</span>
             <span><i className="line-key closure"/>Closed ×</span><span><i className="line-key reopen"/>Reopened ✓</span>
+            {evidence && showLighting && <span><i className="line-key lighting"/>Tagged lit</span>}
+            {evidence && showSteps && <span><i className="line-key stairs"/>Mapped stairs</span>}
+            {target && <span><i className="line-key strengthening"/>Selected asset</span>}
           </div>
+          {evidence && (showLighting || showSteps) && <p className="muted">Counts refer to walk links on the selected trip. Untagged links have unknown conditions.</p>}
           <p>◆ Isolated · △ Partial zone loss<br/>× Lost site · ⊘ Closed or unreachable</p>
           <p className="muted">Dashed teal indicates a walking detour. Leader lines connect offset symbols to their anchors. Bus lines are schematic.</p>
           {proxyFacilities && <p className="muted">{study.facilities.length} facilities are routing proxies with unverified entrances. Tilak Bridge closures affect walking links only.</p>}

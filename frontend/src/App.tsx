@@ -5,10 +5,13 @@ import { ContractCError, fetchStudy, nextRequestId, postCompare, postRoute } fro
 import { ComparisonStrip } from "./components/ComparisonStrip";
 import { DecisionPanel } from "./components/DecisionPanel";
 import { NetworkMap } from "./components/NetworkMap";
+import { ScenarioOptions, StrengtheningList, appliedLabel } from "./components/Planning";
 import { TravelInspector } from "./components/TravelInspector";
 import type {
   ActiveTab,
   CompareResponse,
+  MobilityMode,
+  Severity,
   PlanRow,
   ProofTrip,
   RouteResponse,
@@ -89,7 +92,8 @@ function defaultOriginFacility(study: StudyResponse): [string, string] {
 
 export function App() {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
-  const [inspect, setInspect] = useState(false);
+  const [pane, setPane] = useState<"scenario" | "trip" | "strengthen">("scenario");
+  const [target, setTarget] = useState<string | null>(null);
   const info = useRef<HTMLDialogElement>(null);
   const [guide, setGuide] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
@@ -105,6 +109,8 @@ export function App() {
   const [loadingStudy, setLoadingStudy] = useState(true);
 
   const [draftCaseId, setDraftCaseId] = useState("");
+  const [draftLevel, setDraftLevel] = useState<Severity>("default");
+  const [draftMode, setDraftMode] = useState<MobilityMode>("standard");
   const [draftSlots, setDraftSlots] = useState<0 | 1 | 2>(0);
 
   const [appliedCaseId, setAppliedCaseId] = useState("");
@@ -127,14 +133,15 @@ export function App() {
   const latestCompareReqRef = useRef<string>("");
   const latestRouteReqRef = useRef<string>("");
 
-  const pickOrigin = useCallback((id:string) => { setSelectedOriginId(id); setInspect(true); }, []);
-  const pickFacility = useCallback((id:string) => { setSelectedFacilityId(id); setInspect(true); }, []);
+  const pickOrigin = useCallback((id:string) => { setSelectedOriginId(id); setPane("trip"); }, []);
+  const pickFacility = useCallback((id:string) => { setSelectedFacilityId(id); setPane("trip"); }, []);
   const lastTab = useRef(activeTab);
   lastTab.current = activeTab;
   const latestStudy = useRef(0);
   const retried = useRef(false);
   const isPending =
-    compare !== null && study !== null && (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots);
+    compare !== null && study !== null && (draftCaseId !== appliedCaseId || draftSlots !== appliedSlots ||
+      draftLevel !== compare.level || draftMode !== compare.mode);
 
   const runCompare = useCallback(
     async (
@@ -143,6 +150,8 @@ export function App() {
       slots: 0 | 1 | 2,
       nextTab: ActiveTab,
       restoreSet?: string,
+      level: Severity = "default",
+      mode: MobilityMode = "standard",
     ): Promise<CompareResponse | null> => {
       const requestId = nextRequestId("cmp");
       latestCompareReqRef.current = requestId;
@@ -158,10 +167,10 @@ export function App() {
           study_id: targetStudy.study_id,
           revision: targetStudy.revision,
           case_id: caseId,
-          level: "default",
+          level,
           slots,
           policy_version: "V1.0",
-          mode: "standard",
+          mode,
           weight_profile: "equal_locations",
           clock_ref: null,
           request_id: requestId,
@@ -236,6 +245,10 @@ export function App() {
           study_id: targetStudy.study_id,
           revision: targetStudy.revision,
           run_id: activeCompare.run_id,
+          ...(targetStudy.scenario_levels && {scenario: {
+            case_id: activeCompare.case_id, slots: activeCompare.slots,
+            level: activeCompare.level, mode: activeCompare.mode,
+          }}),
           set_id: setId,
           origin_id: originId,
           facility_id: facilityId,
@@ -266,6 +279,8 @@ export function App() {
             activeCompare.slots as 0 | 1 | 2,
             lastTab.current,
             setId,
+            activeCompare.level,
+            activeCompare.mode,
           );
           // The route effect issues one retry for the refreshed comparison.
           return;
@@ -366,14 +381,22 @@ export function App() {
   const handleApply = () => {
     if (!study || !draftCaseId) return;
     const nextTab: ActiveTab = draftSlots === 0 ? "disrupted" : "recovered";
-    setInspect(false);
-    void runCompare(study, draftCaseId, draftSlots, nextTab).then(result=>{if(result)showDecision()});
+    setPane("scenario");
+    setTarget(null);
+    void runCompare(study, draftCaseId, draftSlots, nextTab, undefined, draftLevel, draftMode).then(result=>{if(result)showDecision()});
+  };
+
+  const resetOptions = () => {
+    setPane("scenario");
+    setTarget(null);
+    setDraftLevel("default");
+    setDraftMode("standard");
   };
 
   const handleReset = () => {
     if (!study) return;
     document.querySelector(".side-scroll")?.scrollTo({top:0});
-    setInspect(false);
+    resetOptions();
     setResetMap(n=>n+1);
     const initCase = defaultCaseId(study);
     const [initOrigin, initFac] = defaultOriginFacility(study);
@@ -390,6 +413,8 @@ export function App() {
     setSelectedFacilityId(pt.facility_id);
     if (study && pt.case_id && pt.case_id !== appliedCaseId) {
       setDraftCaseId(pt.case_id);
+      setDraftLevel("default");
+      setDraftMode("standard");
       const targetSlots = draftSlots === 0 ? 1 : draftSlots;
       setDraftSlots(targetSlots);
       void runCompare(study, pt.case_id, targetSlots, "disrupted");
@@ -401,7 +426,7 @@ export function App() {
     if (uiError.retryKind === "study" || !study) {
       void loadStudyAndBootstrap();
     } else if (uiError.retryKind === "compare") {
-      if (!compare && draftSlots===0) void runCompare(study,draftCaseId,0,"baseline");
+      if (!compare && draftSlots===0) void runCompare(study,draftCaseId,0,"baseline",undefined,draftLevel,draftMode);
       else handleApply();
     } else if (uiError.retryKind === "route" && compare) {
       void runRoute(study, compare, selectedSetId, selectedOriginId, selectedFacilityId);
@@ -433,7 +458,7 @@ export function App() {
       setSelectedOriginId("O_SEWREE_NAKA");
       setSelectedFacilityId("F_H_WADIA");
     }
-    setInspect(false);
+    resetOptions();
     if (await runCompare(study, scenario, 1, "recovered")) showDecision();
   };
 
@@ -443,10 +468,10 @@ export function App() {
   const facility = study.facilities.find(f=>f.id===selectedFacilityId);
   const scenario = study.cases.find(c=>c.case_id===appliedCaseId);
   const exercise = mumbai ? stories[appliedCaseId] : undefined;
-  const events = study.failures.filter(f=>scenario?.failure_ids?.includes(f.id));
+  const events = study.failures.filter(f=>(compare?.active_failure_ids ?? scenario?.failure_ids)?.includes(f.id));
   const showing = compare && !comparing && routeData?.origin_id===selectedOriginId && routeData.facility_id===selectedFacilityId && routeData.run_id===compare.run_id && routeData.set_id===selectedSetId ? routeData : null;
   const openTrip = () => {
-    setInspect(true);
+    setPane("trip");
     requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.scrollIntoView({block:"start"}));
   };
   const trip = showing?.[activeTab];
@@ -498,6 +523,13 @@ export function App() {
           <h3>How are plans ranked?</h3>
           <p>Automatic plans retain at least 70% of the best critical access gain. From 60% to under 70% they need review. Below 60% they are restricted. When no critical gain is possible this percentage does not apply.</p>
           {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines are schematic. The Tilak closure affects walking links only. Sewree isolation models a single 3.26 m connector.</p>}
+          {study.planning && <>
+            <h3>What can I change?</h3>
+            <p>Severity activates a larger set of failures. Slots limit repairs. Avoid mapped stairs recalculates all three views. Compare walking links in Trip Explorer and toggle evidence on the map.</p>
+            <p>Strengthen compares preventive investment across standard scenarios. The recovery score still measures access to service categories. Delays to individual sites are shown separately.</p>
+            <h3>How sensitive is this result?</h3>
+            <p>In a separate check of this Mumbai study, Sewree ranked first in all seven walking-speed and bus-wait variants for the full combined disruption, standard routing and one slot. These tests do not establish real-world reliability.</p>
+          </>}
           <h3>Study details</h3>
           <p>{study.study_id} · {study.revision}<br/>{windowLabel(study.manifest.service_window)}</p>
           {compare && <p>{compare.policy_version} · {compare.execution_mode==="live"?"Local calculation":compare.execution_mode.replace("_"," ")} · {Math.round(compare.compute_ms)} ms<br/><code>{compare.run_id}</code></p>}
@@ -509,24 +541,34 @@ export function App() {
         <button className="btn" onClick={handleRetry}>Retry</button>
       </div> : comparing || isPending ? <div className="status-banner" role="status">
         {comparing ? <><LoaderCircle className="spin"/> Analyzing scenario…</> : <>
-          <span>Unapplied changes. {compare && <>Showing {caseName(appliedCaseId).toLowerCase()} · {appliedSlots} slots.</>}</span>
-          <button className="text-button" onClick={()=>{setDraftCaseId(appliedCaseId);setDraftSlots(appliedSlots)}}>Undo</button>
+          <span>Unapplied changes. {compare && <>Showing {caseName(appliedCaseId).toLowerCase()} · {appliedLabel(compare)}{appliedSlots} {appliedSlots===1?"slot":"slots"}.</>}</span>
+          <button className="text-button" onClick={()=>{
+            setDraftCaseId(appliedCaseId);setDraftSlots(appliedSlots);
+            setDraftLevel(compare?.level ?? "default");setDraftMode(compare?.mode ?? "standard");
+          }}>Undo</button>
           <button className="btn" onClick={handleApply}>Update</button>
         </>}
       </div> : null}
       <main className="workspace">
         <aside className="right-panel" aria-label="Analysis and trip inspection">
-          <nav className="side-switch" aria-label="Workspace">
-            <button aria-pressed={!inspect} onClick={()=>setInspect(false)}><SlidersHorizontal/>Scenario</button>
-            <button aria-pressed={inspect} onClick={openTrip}><Route/>Trip Explorer</button>
+          <nav className={"side-switch"+(study.planning?" has-planning":"")} aria-label="Workspace">
+            <button aria-pressed={pane==="scenario"} onClick={()=>setPane("scenario")}><SlidersHorizontal/>Scenario</button>
+            <button aria-pressed={pane==="trip"} onClick={openTrip}><Route/>Trip Explorer</button>
+            {study.planning && <button aria-pressed={pane==="strengthen"} onClick={()=>setPane("strengthen")}>Strengthen</button>}
           </nav>
-          <div className="side-scroll" hidden={inspect}>
+          <div className="side-scroll" hidden={pane!=="scenario"}>
             <section className="controls" aria-label="Scenario controls">
               <div className="section-title"><h2>Scenario setup</h2>
                 <button className="text-button reset" onClick={handleReset}><RotateCcw/>Reset</button>
               </div>
-              <ScenarioPicker cases={study.cases} value={draftCaseId} onSelect={setDraftCaseId}
-                disabled={comparing} mumbai={mumbai}/>
+              <ScenarioPicker cases={study.cases} value={draftCaseId} onSelect={id=>{
+                setDraftCaseId(id);
+                const levels = study.scenario_levels?.[id];
+                if (!levels?.[draftLevel]) setDraftLevel("default");
+                if (!levels) setDraftMode("standard");
+              }} disabled={comparing} mumbai={mumbai}/>
+              <ScenarioOptions study={study} caseId={draftCaseId} level={draftLevel} mode={draftMode}
+                onLevel={setDraftLevel} onMode={setDraftMode}/>
               <div className="budget-title">Reopening limit
                 <button className="text-button" aria-label="Explain reopening budget" title="One slot funds one reopening" onClick={()=>openInfo(2)}><CircleHelp/></button>
               </div>
@@ -551,6 +593,12 @@ export function App() {
                 <ScanSearch/><span><strong>Inspect an affected trip</strong><small>{exercise.note}</small></span><ChevronRight/>
               </button>}
             <DecisionPanel unavailable={uiError?.retryKind==="compare"} onDemo={()=>void demo()} study={study} compare={compare} selectedSetId={selectedSetId}
+              onInspectTrip={(pair,tab)=>{
+                setSelectedOriginId(pair.origin_id);
+                setSelectedFacilityId(pair.facility_id);
+                setActiveTab(tab);
+                openTrip();
+              }}
               onSelectSetId={id=>{
                 setSelectedSetId(id);
                 if(!blocked)setActiveTab("recovered");
@@ -569,20 +617,28 @@ export function App() {
               })}
             </section>}
           </div>
-          <div className="side-scroll" hidden={!inspect}>
-            <TravelInspector onView={setActiveTab} onFocus={()=>setFocusTrip(n=>n+1)}
+          <div className="side-scroll" hidden={pane!=="trip"}>
+            <TravelInspector mode={compare?.mode} onView={setActiveTab} onFocus={()=>setFocusTrip(n=>n+1)}
               study={study} activeTab={activeTab} selectedOriginId={selectedOriginId}
               selectedFacilityId={selectedFacilityId} onSelectOrigin={setSelectedOriginId}
               onSelectFacility={setSelectedFacilityId} onPickProofTrip={handlePickProofTrip}
               routeData={showing} routeLoading={routeLoading||comparing} isPending={isPending}/>
           </div>
+          {study.planning && <div className="side-scroll" hidden={pane!=="strengthen"}>
+            <StrengtheningList evidence={study.planning} target={target} onSelect={id=>{
+              setTarget(id);
+              if(id && window.matchMedia("(max-width: 735px)").matches)
+                document.getElementById("network")?.scrollIntoView({block:"start"});
+            }}/>
+          </div>}
         </aside>
         <NetworkMap dark={dark} resetMap={resetMap} focusTrip={focusTrip} study={study} compare={compare} selectedRow={selectedRow}
+          planningTarget={pane==="strengthen"?target:null} onClearPlanningTarget={()=>setTarget(null)}
           routeData={showing} activeTab={activeTab} onChangeTab={setActiveTab}
           selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
           onSelectOrigin={pickOrigin} onSelectFacility={pickFacility}
           recoveredDisabled={blocked} isPending={isPending||comparing}
-          tripSummary={origin && facility && <button className={"quick-trip"+(trip && trip.status!=="reachable"?" unavailable":"")} onClick={openTrip} aria-label="Inspect pinned trip">
+          tripSummary={collapse => origin && facility && <button className={"quick-trip"+(trip && trip.status!=="reachable"?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
             <Route/><span>{origin.label.split(" / ")[0]} <ArrowRight/> {facility.name}</span>
             <strong>{trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—")}</strong><ChevronRight/>
           </button>}

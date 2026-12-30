@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { appliedLabel, JourneyImpact, type InspectPair } from "./Planning";
 import {
   ArrowRight,
   BadgeCheck,
@@ -12,6 +13,7 @@ import type { CompareResponse, PlanRow, StudyResponse } from "../types/contractC
 import { fmtNum, fmtPct, formatActionList, planIdsToSetId } from "../utils/coords";
 
 interface DecisionPanelProps {
+  onInspectTrip: InspectPair;
   onDemo: () => void;
   study: StudyResponse;
   compare: CompareResponse | null;
@@ -28,6 +30,7 @@ function planName(row: PlanRow, study: StudyResponse) {
 }
 
 export function DecisionPanel({
+  onInspectTrip,
   study,
   compare,
   selectedSetId,
@@ -102,6 +105,7 @@ export function DecisionPanel({
         </span>
       </div>
       <div aria-live="polite" className="result">
+        {compare.active_failure_ids && <p className="applied-profile">{appliedLabel(compare)}{compare.active_failure_ids.length} {compare.active_failure_ids.length === 1 ? "failure" : "failures"}</p>}
         <h3>{title}</h3>
         {noBudget ? (
           <p>Choose 1 or 2 slots to compare plans.</p>
@@ -141,7 +145,14 @@ export function DecisionPanel({
           </div>
         )}
         {!noBudget && selected.retention===null && <p>Benefit <strong>{fmtNum(selected.rb,3)} pts</strong>. No critical access gain is possible.</p>}
-        {compare.case_id === "TRANSIT" && tied && study.study_id==="mumbai-dadar-best212" && (
+        {compare.case_id === "TRANSIT" && compare.trip_impact && selected.trip_impact && (
+          <p className="bus-effect">
+            <strong>{compare.trip_impact.delayed} of {compare.trip_impact.total} trips slowed.</strong>{" "}
+            {selected.trip_impact.delayed} still delayed after this plan.
+            {tied && " The score only counts the nearest site in each service category."}
+          </p>
+        )}
+        {compare.case_id === "TRANSIT" && !compare.trip_impact && tied && study.study_id==="mumbai-dadar-best212" && (
           <p>Category scores tie. Check Dadar West to Municipal TB Hospital in Trip Explorer to see how the bus affects a specific journey.</p>
         )}
         {tied && (
@@ -193,6 +204,8 @@ export function DecisionPanel({
                   <span className="plan-main">
                     <span className="plan-role">{label}</span>
                     <small>{id === "none" ? "Keep disruptions in place" : planName(row, study)}</small>
+                    {compare.case_id==="TRANSIT" && row.trip_impact &&
+                      <small>{row.trip_impact.delayed} trips still delayed</small>}
                     <span className="plan-meta">
                       <span className={"mini-badge " + (zero ? "neutral" : row.status)}>
                         {zero
@@ -218,6 +231,7 @@ export function DecisionPanel({
           <TableProperties/> {noBudget ? "Scores" : "Compare all plans"}
         </button>
       </div>
+      <JourneyImpact compare={compare} selected={selected} study={study} inspect={onInspectTrip}/>
       <dialog ref={scores} aria-labelledby="scores-title" className="scores">
           <div className="section-title"><h2 id="scores-title">Compare recovery plans</h2>
             <button className="icon-button" aria-label="Close scores" onClick={()=>scores.current?.close()}><X/></button>

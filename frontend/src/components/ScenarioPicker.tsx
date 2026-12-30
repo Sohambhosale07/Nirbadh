@@ -7,8 +7,8 @@ interface Story {
   trip?: [string, string]; note?: string;
 }
 export const stories: Record<string, Story> = {
-  BOTH: { title:"Street + bus disruption", kind:"both", detail:"Three street and access closures coincide with a BEST 212 suspension." },
-  STREET: { title:"Street and access closures", kind:"street", detail:"Tilak Bridge, Sewree Naka and the Tata Memorial approach close together." },
+  BOTH: { title:"Street + bus disruption", kind:"both", detail:"Combine a BEST 212 suspension with one to three walking and access closures." },
+  STREET: { title:"Street and access closures", kind:"street", detail:"Start with Tilak Bridge walking links and add the Tata and Sewree approaches by severity." },
   TRANSIT: { title:"Bus service suspension", kind:"bus", detail:"BEST 212 stops running in direction 1. Other services continue." },
   DRILL_BRIDGE: {title:"Tilak Bridge damage", kind:"bridge",
     detail:"Damage closes the walking links on Tilak Bridge. Nearby footbridges stay open.",
@@ -85,7 +85,7 @@ export function ScenarioPicker({cases, value, onSelect, disabled, mumbai}:{
       <span><small>{story?.trip ? "Recorded drill" : "Scenario"} · {cases.length} available</small>
         <strong>{current && title(current)}</strong></span><ChevronDown/>
     </button>
-    {story && <p className="scenario-scope">{story.detail}</p>}
+    {story?.trip && <p className="scenario-scope">{story.detail} Recorded with standard routing.</p>}
     <dialog className="scenario-index" ref={dialog} aria-labelledby="scenario-index-title"
       onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       <div>

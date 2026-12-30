@@ -12,13 +12,15 @@ from html.parser import HTMLParser
 from http.client import HTTPConnection
 from pathlib import Path
 
-from scripts.check_v1_reconciliation import REPO_ROOT, STUDY_PATH, digest, verify_study_response
+from scripts.check_v1_reconciliation import REPO_ROOT, digest, verify_study_response
 from tests import demo_evidence as demo
 
 FRONTEND = REPO_ROOT / "frontend"
+STUDY_PATH = REPO_ROOT / "data" / "studies" / "mumbai" / "study.json"
 RESTORE = "ACT_BEST_212_DIR1"
 LABELS = ("Run analysis", "Trip Explorer", "Detailed comparison", "Synthetic disruptions",
-          "OpenStreetMap contributors", "BLRTransit Mumbai GTFS", "walking links only")
+          "OpenStreetMap contributors", "BLRTransit Mumbai GTFS", "walking links only",
+          "Failure severity", "Avoid mapped stairs", "Show mapped lighting", "Strengthen")
 
 
 def read_json(path):
