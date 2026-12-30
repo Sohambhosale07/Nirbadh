@@ -137,6 +137,7 @@ export function StrengtheningList({ evidence, target, onSelect }: {
   const ranking = evidence.strengthening;
   return <section className="prevention">
     <h2>Where to strengthen first</h2>
+    <p>Long-term planning before a disaster. This ranking stays fixed when you switch scenarios — use the Scenario tab for active closures, or Detailed comparison → Infrastructure criticality for single-link removal.</p>
     <p>Choose a link to locate it on the map. Each row estimates the losses prevented by keeping that link available.</p>
     <details>
       <summary>How the ranking works</summary>

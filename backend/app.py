@@ -96,6 +96,16 @@ def create_app(
         envelope = ErrorEnvelope(error=exc.error, field=exc.field, request_id=exc.request_id)
         return JSONResponse(status_code=exc.status_code, content=envelope.model_dump())
 
+    @app.get("/healthz")
+    async def healthz() -> dict[str, Any]:
+        loaded = service.require_loaded()
+        return {
+            "status": "ok",
+            "study_id": loaded.study_id,
+            "revision": loaded.revision,
+            "study_sha256": loaded.study_sha256,
+        }
+
     @app.get("/study", response_model=StudyResponse, response_model_exclude_unset=True)
     async def get_study(request: Request) -> dict[str, Any]:
         req_id = request.query_params.get("request_id") or request.headers.get("x-request-id")

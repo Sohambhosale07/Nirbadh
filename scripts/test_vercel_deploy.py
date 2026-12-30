@@ -40,10 +40,16 @@ class VercelDeployTests(unittest.TestCase):
         self.assertEqual(config["installCommand"], "npm --prefix frontend ci")
         self.assertEqual(config["buildCommand"], "npm --prefix frontend run build")
         rewrites = {r["source"]: r["destination"] for r in config["rewrites"]}
-        for path in ("/study", "/compare", "/route", "/healthz"):
+        for path in ("/study", "/compare", "/route", "/trips", "/healthz"):
             self.assertEqual(rewrites.get(path), "/api/index.py")
         include_files = config["functions"]["api/index.py"]["includeFiles"]
-        for token in ("data/studies/mumbai/study.json", "data/studies/mumbai/NOTICE.txt", "backend/**", "nirbadh/**"):
+        for token in (
+            "data/studies/mumbai/study.json",
+            "data/studies/mumbai/trip_planner.json",
+            "data/studies/mumbai/NOTICE.txt",
+            "backend/**",
+            "nirbadh/**",
+        ):
             self.assertIn(token, include_files)
 
     @unittest.skipUnless(MUMBAI_STUDY.is_file(), "Packaged Mumbai v1 study required")

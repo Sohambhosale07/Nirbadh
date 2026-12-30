@@ -139,11 +139,15 @@ export function App() {
   const [fromPlaceId, setFromPlaceId] = useState("");
   const [toPlaceId, setToPlaceId] = useState("");
   const [tripsData, setTripsData] = useState<TripsResponse | null>(null);
+  const [tripsMetaKey, setTripsMetaKey] = useState<string>("");
   const [tripsLoading, setTripsLoading] = useState(false);
+  const [tripsError, setTripsError] = useState<string | null>(null);
+  const [tripsRetryTick, setTripsRetryTick] = useState(0);
   const [selectedAltRouteId, setSelectedAltRouteId] = useState<string | null>(null);
   const [tripsLimit, setTripsLimit] = useState(12);
+  const [showAllRoutes, setShowAllRoutes] = useState(false);
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
-  const [highlightSafety, setHighlightSafety] = useState(true);
+  const [showLighting, setShowLighting] = useState(false);
   const latestTripsReqRef = useRef<string>("");
 
   const [uiError, setUiError] = useState<UiError | null>(null);
@@ -152,8 +156,22 @@ export function App() {
   const latestCompareReqRef = useRef<string>("");
   const latestRouteReqRef = useRef<string>("");
 
-  const pickOrigin = useCallback((id:string) => { setSelectedOriginId(id); setPane("trip"); }, []);
-  const pickFacility = useCallback((id:string) => { setSelectedFacilityId(id); setPane("trip"); }, []);
+  const pickOrigin = useCallback((id: string) => {
+    setSelectedOriginId(id);
+    setFromPlaceId(id);
+    setSelectedAltRouteId(null);
+    setTripsLimit(12);
+    setShowAllRoutes(false);
+    setPane("trip");
+  }, []);
+  const pickFacility = useCallback((id: string) => {
+    setSelectedFacilityId(id);
+    setToPlaceId(id);
+    setSelectedAltRouteId(null);
+    setTripsLimit(12);
+    setShowAllRoutes(false);
+    setPane("trip");
+  }, []);
   const lastTab = useRef(activeTab);
   lastTab.current = activeTab;
   const latestStudy = useRef(0);
@@ -406,9 +424,9 @@ export function App() {
 
   const handleSelectFromPlace = useCallback((placeId: string) => {
     setFromPlaceId(placeId);
-    setTripsData(null);
     setSelectedAltRouteId(null);
-    setTripsLimit(8);
+    setTripsLimit(12);
+    setShowAllRoutes(false);
     if (study?.origins.some((o) => o.id === placeId)) {
       setSelectedOriginId(placeId);
     }
@@ -416,9 +434,9 @@ export function App() {
 
   const handleSelectToPlace = useCallback((placeId: string) => {
     setToPlaceId(placeId);
-    setTripsData(null);
     setSelectedAltRouteId(null);
-    setTripsLimit(8);
+    setTripsLimit(12);
+    setShowAllRoutes(false);
     if (study?.facilities.some((f) => f.id === placeId)) {
       setSelectedFacilityId(placeId);
     }
@@ -426,33 +444,36 @@ export function App() {
 
   const handleSwapPlaces = useCallback(() => {
     if (!fromPlaceId || !toPlaceId) return;
-    setTripsData(null);
     setSelectedAltRouteId(null);
+    setShowAllRoutes(false);
     setFromPlaceId(toPlaceId);
     setToPlaceId(fromPlaceId);
     if (study?.origins.some((o) => o.id === toPlaceId)) setSelectedOriginId(toPlaceId);
     if (study?.facilities.some((f) => f.id === fromPlaceId)) setSelectedFacilityId(fromPlaceId);
   }, [fromPlaceId, toPlaceId, study]);
 
-  // Auto-select the first rich disaster scenario when Mumbai loads
-  useEffect(() => {
-    const firstScen = study?.disaster_scenarios?.[0];
-    if (firstScen && !activeScenarioId) {
-      setActiveScenarioId(firstScen.id);
-    }
-  }, [study, activeScenarioId]);
-
   const activeScenario = useMemo(
     () => study?.disaster_scenarios?.find((s) => s.id === activeScenarioId) ?? null,
     [study, activeScenarioId],
   );
 
+  const handleClearDisasterScenario = useCallback(() => {
+    setActiveScenarioId(null);
+    setSelectedAltRouteId(null);
+    setTripsLimit(12);
+    setShowAllRoutes(false);
+    if (study && study.origins.length && study.facilities.length) {
+      if (!study.origins.some((o) => o.id === fromPlaceId)) setFromPlaceId(selectedOriginId || study.origins[0].id);
+      if (!study.facilities.some((f) => f.id === toPlaceId)) setToPlaceId(selectedFacilityId || study.facilities[0].id);
+    }
+  }, [study, fromPlaceId, toPlaceId, selectedOriginId, selectedFacilityId]);
+
   const handleSelectDisasterScenario = useCallback(
     (scenario: DisasterScenario) => {
       setActiveScenarioId(scenario.id);
-      setTripsData(null);
       setSelectedAltRouteId(null);
       setTripsLimit(12);
+      setShowAllRoutes(false);
       const [fromId, toId] = scenario.recommended_trip;
       setFromPlaceId(fromId);
       setToPlaceId(toId);
@@ -465,18 +486,35 @@ export function App() {
     [study],
   );
 
-  // Clear stale route highlights and fetch alternate routes whenever endpoints/stage/scenario change
+  // Fetch alternate routes when Trip Explorer is active (skip recorded drills unless a synthetic scenario overlay is selected)
+  const isRecordedDrill = compare?.execution_mode === "recorded_playback";
+  const tripsSetId = activeScenarioId ? "none" : selectedSetId;
+  const activeTripsKey = compare
+    ? `${compare.run_id}|${compare.case_id}|${compare.level}|${compare.pace ?? 80}|${compare.mode}|${tripsSetId}|${activeTab}|${fromPlaceId}|${toPlaceId}|${activeScenarioId ?? ""}`
+    : "";
   useEffect(() => {
-    if (comparing || !study || !study.places?.length || !compare || !fromPlaceId || !toPlaceId) {
+    if (
+      comparing ||
+      !study ||
+      !study.places?.length ||
+      !compare ||
+      !fromPlaceId ||
+      !toPlaceId ||
+      (isRecordedDrill && !activeScenarioId)
+    ) {
+      latestTripsReqRef.current = "";
+      setTripsLoading(false);
       setTripsData(null);
+      setTripsMetaKey("");
+      setTripsError(null);
       setSelectedAltRouteId(null);
       return;
     }
     const reqId = nextRequestId("trips");
+    const reqKey = activeTripsKey;
     latestTripsReqRef.current = reqId;
-    setTripsData(null);
-    setSelectedAltRouteId(null);
     setTripsLoading(true);
+    setTripsError(null);
     void postTrips({
       study_id: study.study_id,
       revision: study.revision,
@@ -484,28 +522,34 @@ export function App() {
       from_id: fromPlaceId,
       to_id: toPlaceId,
       stage: activeTab,
-      case_id: compare.case_id,
+      case_id: isRecordedDrill ? defaultCaseId(study) : compare.case_id,
       level: compare.level,
       pace: compare.pace ?? 80,
       mode: compare.mode,
-      set_id: selectedSetId,
-      run_id: compare.run_id,
+      set_id: tripsSetId,
+      run_id: isRecordedDrill ? null : compare.run_id,
       scenario_id: activeScenarioId,
       limit: tripsLimit,
     })
       .then((res) => {
         if (latestTripsReqRef.current !== reqId) return;
         setTripsData(res);
-        setSelectedAltRouteId(res.routes[0]?.route_id ?? null);
+        setTripsMetaKey(reqKey);
+        setSelectedAltRouteId((prev) =>
+          prev && res.routes.some((r) => r.route_id === prev) ? prev : (res.routes[0]?.route_id ?? null),
+        );
       })
-      .catch(() => {
+      .catch((err) => {
         if (latestTripsReqRef.current !== reqId) return;
         setTripsData(null);
+        setTripsMetaKey("");
+        setSelectedAltRouteId(null);
+        setTripsError(err instanceof Error ? err.message : "Could not load alternate routes.");
       })
       .finally(() => {
         if (latestTripsReqRef.current === reqId) setTripsLoading(false);
       });
-  }, [study, compare, comparing, fromPlaceId, toPlaceId, activeTab, selectedSetId, activeScenarioId, tripsLimit]);
+  }, [study, compare, comparing, isRecordedDrill, fromPlaceId, toPlaceId, activeTab, tripsSetId, activeScenarioId, tripsLimit, tripsRetryTick, activeTripsKey]);
 
   const selectedRow: PlanRow | null = useMemo(() => {
     if (!compare || compare.rows.length === 0) return null;
@@ -522,6 +566,10 @@ export function App() {
     const nextTab: ActiveTab = draftSlots === 0 ? "disrupted" : "recovered";
     setPane("scenario");
     setTarget(null);
+    setActiveScenarioId(null);
+    setShowAllRoutes(false);
+    setTripsLimit(12);
+    setSelectedAltRouteId(null);
     void runCompare(study, draftCaseId, draftSlots, nextTab, undefined, draftLevel, draftMode, draftPace).then(result=>{if(result)showDecision()});
   };
 
@@ -539,19 +587,33 @@ export function App() {
     document.querySelector(".side-scroll")?.scrollTo({top:0});
     resetOptions();
     setResetMap(n=>n+1);
+    setActiveScenarioId(null);
+    setTripsLimit(12);
+    setShowAllRoutes(false);
+    setTripsError(null);
+    setShowLighting(false);
+    setSelectedAltRouteId(null);
     const initCase = defaultCaseId(study);
     const [initOrigin, initFac] = defaultOriginFacility(study);
     setDraftCaseId(initCase);
     setDraftSlots(0);
     setSelectedOriginId(initOrigin);
     setSelectedFacilityId(initFac);
+    setFromPlaceId(initOrigin);
+    setToPlaceId(initFac);
     setUiError(null);
     void runCompare(study, initCase, 0, "baseline");
   };
 
   const handlePickProofTrip = (pt: ProofTrip) => {
+    setActiveScenarioId(null);
+    setShowAllRoutes(false);
+    setTripsLimit(12);
+    setSelectedAltRouteId(null);
     setSelectedOriginId(pt.origin_id);
     setSelectedFacilityId(pt.facility_id);
+    setFromPlaceId(pt.origin_id);
+    setToPlaceId(pt.facility_id);
     if (study && pt.case_id && pt.case_id !== appliedCaseId) {
       setDraftCaseId(pt.case_id);
       setDraftLevel("default");
@@ -598,11 +660,17 @@ export function App() {
     study.facilities.some(f=>f.id==="F_H_WADIA");
   const demo = async (fromGuide = false) => {
     const scenario = fromGuide ? defaultCaseId(study) : demoScenario;
+    setActiveScenarioId(null);
+    setShowAllRoutes(false);
+    setTripsLimit(12);
+    setSelectedAltRouteId(null);
     setDraftCaseId(scenario);
     setDraftSlots(1);
     if (scenario === "BOTH" && demoTrip) {
       setSelectedOriginId("O_SEWREE_NAKA");
       setSelectedFacilityId("F_H_WADIA");
+      setFromPlaceId("O_SEWREE_NAKA");
+      setToPlaceId("F_H_WADIA");
     }
     resetOptions();
     if (await runCompare(study, scenario, 1, "recovered")) showDecision();
@@ -615,11 +683,20 @@ export function App() {
   const exercise = mumbai ? stories[appliedCaseId] : undefined;
   const events = study.failures.filter(f=>(compare?.active_failure_ids ?? scenario?.failure_ids)?.includes(f.id));
   const showing = compare && !comparing && routeData?.origin_id===selectedOriginId && routeData.facility_id===selectedFacilityId && routeData.run_id===compare.run_id && routeData.set_id===selectedSetId ? routeData : null;
+  const showingTrips =
+    tripsData &&
+    !comparing &&
+    !(isRecordedDrill && !activeScenarioId) &&
+    tripsMetaKey === activeTripsKey
+      ? tripsData
+      : null;
   const openTrip = () => {
     setPane("trip");
     requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.scrollIntoView({block:"start"}));
   };
-  const mobility = pane === "trip" && !isPending ? showing?.mobility?.[activeTab] : undefined;
+  const isCoreEndpoints =
+    fromPlaceId === selectedOriginId && toPlaceId === selectedFacilityId;
+  const mobility = pane === "trip" && !isPending && !activeScenario && isCoreEndpoints ? showing?.mobility?.[activeTab] : undefined;
   const backup = preview && mobility?.backups.includes(preview) ? preview : null;
   const trip = backup?.trip ?? showing?.[activeTab];
   const blocked = Boolean(compare?.blocked_reason || !compare?.rows.length);
@@ -719,7 +796,8 @@ export function App() {
               }} disabled={comparing} mumbai={mumbai}
                 disasterScenarios={study.disaster_scenarios}
                 activeScenarioId={activeScenarioId}
-                onSelectDisasterScenario={handleSelectDisasterScenario}/>
+                onSelectDisasterScenario={handleSelectDisasterScenario}
+                onClearDisasterScenario={handleClearDisasterScenario}/>
               <ScenarioOptions study={study} caseId={draftCaseId} level={draftLevel} mode={draftMode}
                 pace={draftPace} onPace={setDraftPace} onLevel={setDraftLevel} onMode={setDraftMode}/>
               <div className="budget-title">Reopening limit
@@ -736,8 +814,13 @@ export function App() {
             {exercise?.trip && !isPending && !comparing && compare?.execution_mode==="recorded_playback" &&
               <button className="study-trip" onClick={()=>{
                 const [from,to] = exercise.trip!;
+                setActiveScenarioId(null);
+                setSelectedAltRouteId(null);
+                setShowAllRoutes(false);
                 setSelectedOriginId(from);
                 setSelectedFacilityId(to);
+                setFromPlaceId(from);
+                setToPlaceId(to);
                 setActiveTab("disrupted");
                 if (from === selectedOriginId && to === selectedFacilityId) setFocusTrip(n=>n+1);
                 else pendingFocus.current = [from,to];
@@ -750,8 +833,13 @@ export function App() {
                 ? "The demo replaces your settings with Street + bus (High), Sewree → Wadia, 80 m/min and stairs allowed."
                 : undefined}
               onInspectTrip={(pair,tab)=>{
+                setActiveScenarioId(null);
+                setSelectedAltRouteId(null);
+                setShowAllRoutes(false);
                 setSelectedOriginId(pair.origin_id);
                 setSelectedFacilityId(pair.facility_id);
+                setFromPlaceId(pair.origin_id);
+                setToPlaceId(pair.facility_id);
                 setActiveTab(tab);
                 openTrip();
               }}
@@ -779,25 +867,47 @@ export function App() {
               onFocusPlaces={()=>{setPreview(null);setFocusPlaces(n=>n+1)}}
               onPreview={value=>{setPreview(value); setFocusTrip(n=>n+1)}}
               study={study} activeTab={activeTab} selectedOriginId={selectedOriginId}
-              selectedFacilityId={selectedFacilityId} onSelectOrigin={setSelectedOriginId}
-              onSelectFacility={setSelectedFacilityId} onPickProofTrip={handlePickProofTrip}
+              selectedFacilityId={selectedFacilityId}
+              onSelectOrigin={id => { setSelectedOriginId(id); setFromPlaceId(id); setSelectedAltRouteId(null); setTripsLimit(12); setShowAllRoutes(false); }}
+              onSelectFacility={id => { setSelectedFacilityId(id); setToPlaceId(id); setSelectedAltRouteId(null); setTripsLimit(12); setShowAllRoutes(false); }}
+              onPickProofTrip={handlePickProofTrip}
               onPickPlace={id=>{
                 setPreview(null);
+                setToPlaceId(id);
+                setSelectedAltRouteId(null);
+                setTripsLimit(12);
+                setShowAllRoutes(false);
                 if (id === selectedFacilityId) setFocusTrip(n=>n+1);
                 else { pendingFocus.current = [selectedOriginId,id]; setSelectedFacilityId(id); }
               }}
               routeData={showing} routeLoading={routeLoading||comparing} isPending={isPending}
+              comparePace={compare?.pace ?? 80}
+              compareMode={compare?.mode ?? "standard"}
+              isRecordedDrill={isRecordedDrill}
               fromPlaceId={fromPlaceId} toPlaceId={toPlaceId}
               onSelectFromPlace={handleSelectFromPlace} onSelectToPlace={handleSelectToPlace}
               onSwapPlaces={handleSwapPlaces}
-              tripsData={tripsData} tripsLoading={tripsLoading}
+              tripsData={showingTrips} tripsLoading={tripsLoading}
+              tripsError={tripsError} onRetryTrips={()=>setTripsRetryTick(n=>n+1)}
               selectedAltRouteId={selectedAltRouteId}
               onSelectAltRoute={setSelectedAltRouteId}
-              showAllRoutes={tripsLimit > 12}
-              onShowMoreRoutes={()=>setTripsLimit(20)}
+              showAllRoutes={showAllRoutes}
+              onShowMoreRoutes={() => {
+                if (showAllRoutes) {
+                  setShowAllRoutes(false);
+                  const top3 = showingTrips?.routes.slice(0, 3) ?? [];
+                  if (selectedAltRouteId && top3.length && !top3.some(r => r.route_id === selectedAltRouteId)) {
+                    setSelectedAltRouteId(top3[0].route_id);
+                  }
+                } else {
+                  setShowAllRoutes(true);
+                  if (showingTrips?.has_more && tripsLimit < 20) setTripsLimit(20);
+                }
+              }}
               activeScenario={activeScenario}
-              highlightSafety={highlightSafety}
-              onToggleHighlightSafety={()=>setHighlightSafety(v=>!v)}/>
+              onClearDisasterScenario={handleClearDisasterScenario}
+              highlightSafety={showLighting}
+              onToggleHighlightSafety={()=>setShowLighting(v=>!v)}/>
           </div>
           {study.planning && <div className="side-scroll" hidden={pane!=="strengthen"}>
             <StrengtheningList evidence={study.planning} target={target} onSelect={id=>{
@@ -814,17 +924,29 @@ export function App() {
           routeData={showing} activeTab={activeTab} onChangeTab={setActiveTab}
           selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
           onSelectOrigin={pickOrigin} onSelectFacility={pickFacility}
-          tripsData={tripsData} selectedAltRouteId={selectedAltRouteId}
+          tripsData={backup ? null : showingTrips} selectedAltRouteId={selectedAltRouteId}
           onSelectAltRoute={setSelectedAltRouteId}
-          highlightSafety={highlightSafety}
+          showLighting={showLighting} onToggleLighting={setShowLighting}
+          hasActiveScenario={Boolean(activeScenario)}
           recoveredDisabled={blocked} isPending={isPending||comparing}
           tripSummary={collapse => {
-            const selAlt = tripsData?.routes.find(r => r.route_id === selectedAltRouteId) ?? tripsData?.routes[0];
-            const fromLbl = tripsData?.from_place?.name ?? origin?.label.split(" / ")[0];
-            const toLbl = tripsData?.to_place?.name ?? facility?.name;
-            const summaryMins = selAlt ? selAlt.minutes.toFixed(1) + " min" : (trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—"));
+            const activeTrips = backup ? null : showingTrips;
+            const selAlt = activeTrips?.routes.find(r => r.route_id === selectedAltRouteId) ?? activeTrips?.routes[0];
+            const fromLbl = (activeTrips?.from_place?.name ?? origin?.label)?.split(" / ")[0];
+            const toLbl = (activeTrips?.to_place?.name ?? facility?.name)?.split(" / ")[0];
+            const summaryMins = activeTrips
+              ? (selAlt
+                ? selAlt.minutes.toFixed(1) + " min"
+                : activeTrips.status === "no path"
+                  ? "No path"
+                  : activeTrips.status === "site closed"
+                    ? "Site closed"
+                    : activeTrips.status === "same_place"
+                      ? "Same place"
+                      : activeTrips.status)
+              : (trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—"));
             if (!fromLbl || !toLbl) return null;
-            return <button className={"quick-trip"+(!selAlt && trip && trip.status!=="reachable"?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
+            return <button className={"quick-trip"+((activeTrips ? !selAlt : trip && trip.status!=="reachable")?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
               <Route/><span>{backup && "Backup · "}{fromLbl} <ArrowRight/> {toLbl}</span>
               <strong>{summaryMins}</strong><ChevronRight/>
             </button>;

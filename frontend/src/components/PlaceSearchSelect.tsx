@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import type { PlaceInfo } from "../types/contractC";
 
@@ -25,39 +25,93 @@ const KIND_HEADING: Record<PlaceInfo["kind"], string> = {
 export function PlaceSearchSelect({ id, label, places, value, onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        setQuery("");
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
 
   const selected = useMemo(
     () => places.find((p) => p.place_id === value) ?? null,
     [places, value],
   );
 
+  const sortedPlaces = useMemo(
+    () =>
+      [...places].sort(
+        (a, b) =>
+          KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+          a.display_name.localeCompare(b.display_name),
+      ),
+    [places],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = q
-      ? places.filter(
-          (p) =>
-            p.display_name.toLowerCase().includes(q) ||
-            p.subtitle.toLowerCase().includes(q) ||
-            p.place_id.toLowerCase().includes(q),
-        )
-      : places;
-    return [...list].sort(
-      (a, b) =>
-        KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
-        a.display_name.localeCompare(b.display_name),
+    if (!q) return sortedPlaces;
+    return sortedPlaces.filter(
+      (p) =>
+        p.display_name.toLowerCase().includes(q) ||
+        p.subtitle.toLowerCase().includes(q) ||
+        p.place_id.toLowerCase().includes(q),
     );
-  }, [places, query]);
+  }, [sortedPlaces, query]);
+
+  const moveFocus = (delta: number) => {
+    const buttons = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+    if (!buttons.length) return;
+    const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const next = idx < 0 ? (delta > 0 ? 0 : buttons.length - 1) : (idx + delta + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+  };
 
   return (
-    <div className="place-picker">
+    <div
+      className="place-picker"
+      ref={rootRef}
+      onKeyDown={(e) => {
+        if (!open) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          moveFocus(1);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          moveFocus(-1);
+        }
+      }}
+    >
       <label className="place-picker-label" htmlFor={`${id}-trigger`}>
         {label}
       </label>
       <button
+        ref={triggerRef}
         id={`${id}-trigger`}
         type="button"
         className="place-picker-trigger"
         aria-expanded={open}
+        aria-controls={open ? `${id}-listbox` : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         <span className="place-picker-value">
@@ -89,7 +143,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
               </button>
             )}
           </div>
-          <div className="place-picker-list" role="listbox" aria-label={label}>
+          <div ref={listRef} id={`${id}-listbox`} className="place-picker-list" role="listbox" aria-label={label}>
             {filtered.length === 0 ? (
               <p className="place-picker-empty">No matching places.</p>
             ) : (
@@ -111,6 +165,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
                         onChange(p.place_id);
                         setOpen(false);
                         setQuery("");
+                        triggerRef.current?.focus();
                       }}
                     >
                       <span>{p.display_name}</span>

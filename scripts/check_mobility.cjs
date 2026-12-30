@@ -14,6 +14,13 @@ async function exercise(browser, width, height) {
   page.on("response", r => { if (!r.ok() && r.status() !== 304) errors.push(r.url()); });
   await page.route("**/*", r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
   const el = sel => page.locator(sel);
+  const placeTrigger = field => el(field === "origin" ? "#from-place-trigger" : "#to-place-trigger");
+  const selectPlace = async (field, query) => {
+    const id = field === "origin" ? "from-place" : "to-place";
+    await el(`#${id}-trigger`).click();
+    await el(`#${id}-search`).fill(query);
+    await el(`#${id}-listbox [role='option']`).first().click();
+  };
   const button = name => page.getByRole("button",{name,exact:true});
   const click = name => button(name).click();
   const shot = async name => {
@@ -90,8 +97,8 @@ async function exercise(browser, width, height) {
       const box = await school.boundingBox();
       await page.touchscreen.tap(box.x + box.width/2, box.y + box.height/2);
       await ready();
-      assert.equal(await page.getByLabel("Pinned origin").inputValue(),"O_DADAR_W");
-      assert.equal(await page.getByLabel("Pinned facility").inputValue(),"F_S_ELPHINSTONE");
+      assert.match(await placeTrigger("origin").innerText(), /Dadar West/i);
+      assert.match(await placeTrigger("facility").innerText(), /Elphinstone/i);
       await click("Dadar West → Baradevi");
       await ready();
       await el(".time.disrupted").click();
@@ -116,7 +123,7 @@ async function exercise(browser, width, height) {
     await el("#place-list summary").filter({hasText:"Unavailable"}).click();
     await el(".place-option").filter({hasText:"Tata Memorial"}).click();
     await ready();
-    assert.equal(await page.getByLabel("Pinned facility").inputValue(),"F_H_TATA");
+    assert.match(await placeTrigger("facility").innerText(), /Tata Memorial/i);
     assert.match(await el(".time.disrupted").innerText(),/No path/);
     await el(".time.baseline").click();
     await counts(19);
@@ -131,7 +138,7 @@ async function exercise(browser, width, height) {
     await ready();
     await click("30 min");
     await counts(7);
-    await page.getByLabel("Pinned facility").selectOption("F_H_TB");
+    await selectPlace("facility", "Municipal TB Hospital");
     await ready();
     assert.match(await el(".route-switch").innerText(),/Before · BEST 212/);
     assert.match(await el(".route-switch").innerText(),/During · BEST/);

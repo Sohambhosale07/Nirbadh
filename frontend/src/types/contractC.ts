@@ -194,11 +194,11 @@ export interface StudyResponse {
   ride_geometries?: Record<string, RideGeometryInfo>;
   connector_audit?: Record<string, ConnectorAuditEntry>;
   crowding_meta?: {
-    time_period?: string;
-    basis?: string;
+    time_period?: string | null;
+    basis?: string | null;
     is_estimated?: boolean;
-  };
-  geometry_source?: string;
+  } | null;
+  geometry_source?: string | null;
   police_stations?: SafetyPoi[];
   hospitals?: SafetyPoi[];
   disaster_scenarios?: DisasterScenario[];
@@ -491,7 +491,7 @@ export interface AlternateRouteEdge {
 }
 
 export interface AlternateRouteLeg {
-  kind: "walk" | "ride";
+  kind: "walk" | "wait" | "ride";
   service_name: string | null;
   direction: string | null;
   minutes: number;
@@ -509,7 +509,9 @@ export interface AlternateRoute {
   route_id: string;
   minutes: number;
   walk_minutes: number;
+  wait_minutes?: number;
   ride_minutes: number;
+  boardings?: number;
   services: string[];
   transfers: number;
   is_walk_only: boolean;
@@ -559,11 +561,11 @@ export interface TripsResponse {
   total_found: number;
   has_more: boolean;
   crowding_meta?: {
-    time_period?: string;
-    basis?: string;
+    time_period?: string | null;
+    basis?: string | null;
     is_estimated?: boolean;
-  };
-  geometry_source?: string;
+  } | null;
+  geometry_source?: string | null;
 }
 
 export interface RouteResponse {

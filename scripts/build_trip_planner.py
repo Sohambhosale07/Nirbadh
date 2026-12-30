@@ -368,7 +368,7 @@ def build_connector_audit(study: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if e["kind"] != "walk":
             continue
         eid = e["id"]
-        if eid.startswith("attach_F_"):
+        if eid.startswith(("attach_F_", "entrance_F_", "entrance_")):
             audit[eid] = {
                 "approximate": True,
                 "kind": "facility_proxy_connector",
@@ -380,7 +380,7 @@ def build_connector_audit(study: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 "kind": "origin_anchor_connector",
                 "note": "Approximate origin anchor connector to nearest street node",
             }
-        elif eid.startswith("attach_stop_"):
+        elif eid.startswith(("attach_stop_", "stop_attach_")):
             audit[eid] = {
                 "approximate": True,
                 "kind": "stop_platform_connector",
@@ -466,6 +466,22 @@ def extract_safety_pois(pbf: Path, study: dict[str, Any], bbox: tuple[float, flo
         name = (obj.tags.get("name") or "").strip()
         if not name:
             continue
+        # Exclude diagnostic labs, clinics, research institutes, clubs, and historical asylums tagged amenity=hospital
+        hc_tag = (obj.tags.get("healthcare") or "").strip().lower()
+        name_l = name.lower()
+        if hc_tag in {"laboratory", "clinic", "centre", "blood_donation", "dentist", "optometrist"}:
+            continue
+        if any(tok in name_l for tok in (
+            "pathlab",
+            "diagnostic",
+            "thyrocare",
+            "asylum",
+            "research & testing",
+            "lions club",
+            "fertility centre",
+            "speciality clinic",
+        )):
+            continue
         # Skip duplicates near an already recorded hospital (within 100 m)
         if any(haversine_m(lon, lat, hl, ha) < 100.0 for _, hl, ha in seen_hosp):
             continue
@@ -489,12 +505,13 @@ def build_disaster_scenarios(study: dict[str, Any]) -> list[dict[str, Any]]:
 
     feat_by_id = {f["id"]: f for f in study["features"]["features"]}
 
-    def assets_named(*substrs: str) -> list[str]:
+    def assets_named(*exact_labels: str) -> list[str]:
+        targets = {s.strip().lower() for s in exact_labels}
         out: set[str] = set()
         for e in study["edges"]:
             if e["kind"] == "walk" and e.get("feature_id") in feat_by_id:
-                lbl = str(feat_by_id[e["feature_id"]]["properties"].get("label", "")).lower()
-                if any(sub.lower() in lbl for sub in substrs):
+                lbl = str(feat_by_id[e["feature_id"]]["properties"].get("label", "")).strip().lower()
+                if lbl in targets:
                     out.add(e["asset"])
         return sorted(out)
 
@@ -515,7 +532,7 @@ def build_disaster_scenarios(study: dict[str, Any]) -> list[dict[str, Any]]:
             "title": "Earthquake: 3 Major Roads Damaged",
             "category": "disaster",
             "severity": "Critical",
-            "summary": "Debris and fissures damage N C Kelkar Marg, Ranade Road, and Acharya Donde Marg across Dadar–Parel.",
+            "summary": "Debris and fissures damage N C Kelkar Marg, Ranade Road, and Acharya Donde Marg (also isolates Sewree Naka / Sewri Market proxy links in the model).",
             "damaged_assets": assets_named("N C Kelkar Marg", "Ranade Road", "Acharya Donde Marg"),
             "damaged_labels": ["N C Kelkar Marg", "Ranade Road", "Acharya Donde Marg"],
             "recommended_trip": ["O_PAREL_TATA", "F_S_ELPHINSTONE"],
@@ -548,7 +565,7 @@ def build_disaster_scenarios(study: dict[str, Any]) -> list[dict[str, Any]]:
             "title": "Fire Near Parel Hospital Precinct",
             "category": "disaster",
             "severity": "Critical",
-            "summary": "A major fire blocks Dr Ernest Borges Marg and Jerbai Wadia Marg near the Parel hospital cluster.",
+            "summary": "A major fire blocks Dr Ernest Borges Marg and Jerbai Wadia Marg near the Parel hospital cluster (cuts off the modelled Tata Memorial Hospital origin/entrance).",
             "damaged_assets": assets_named("Dr Ernest Borges Marg", "Jerbai Wadia Marg"),
             "damaged_labels": ["Dr Ernest Borges Marg", "Jerbai Wadia Marg"],
             "recommended_trip": ["O_BHOIWADA", "F_S_ELPHINSTONE"],
