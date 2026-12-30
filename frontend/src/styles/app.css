@@ -490,7 +490,7 @@ dialog p {margin:12px 0;font-size:14px}
 .data-table td .text-button {justify-content:flex-start}
 .data-table tr:has([aria-pressed=true]) {background:var(--selection)}
 .data-table .num {text-align:right}
-.drawer-panel {border-top:1px solid var(--line);margin-top:18px;padding:16px 0}
+.drawer-panel {border-top:1px solid var(--line);margin-top:18px;padding:16px 0;overflow-wrap:anywhere}
 .drawer-tabs {display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
 .drawer-tabs .btn {font-size:13px}
 .list-grid {display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
