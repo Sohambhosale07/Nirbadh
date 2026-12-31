@@ -1,4 +1,5 @@
 """Optional provider data. Never changes the recovery study or its evidence."""
+from http.client import HTTPException
 import json
 import math
 import os
@@ -6,7 +7,7 @@ from pathlib import Path
 from threading import Lock
 import time
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from .navigation import roads
 
@@ -27,25 +28,64 @@ def _read(stream):
     return json.loads(body)
 
 
+class Feed:
+    """An authorized HTTPS feed, for hosts such as Vercel where no local file can be replaced."""
+    def __init__(self):
+        self.lock = Lock()
+        self.url = self.cached = None
+        self.expires = 0
+
+    def get(self, url):
+        with self.lock:
+            if url != self.url:
+                self.url, self.cached, self.expires = url, None, 0
+            if time.monotonic() < self.expires:
+                return self.cached
+            try:
+                request = Request(url, headers={"Accept": "application/json", "User-Agent": "nirbadh"})
+                token = os.environ.get("NIRBADH_OBSERVATIONS_TOKEN", "").strip()
+                if token:
+                    # Unredirected, so another host never receives the token.
+                    request.add_unredirected_header("Authorization", "Bearer " + token)
+                with urlopen(request, timeout=3) as response:
+                    if not response.geturl().lower().startswith("https://"):
+                        raise ValueError("Insecure redirect")
+                    self.cached = _read(response)
+            except (OSError, ValueError, RecursionError, HTTPException):
+                # Keep the last good body. Each record still expires by its own timestamp.
+                pass
+            self.expires = time.monotonic()+60
+            return self.cached
+
+
+FEED = Feed()
+
+
 def observations(places, now=None):
-    """An operator-controlled local JSON file, replaced atomically by a data provider."""
+    """Current records from an operator's local JSON file or an authorized HTTPS feed."""
     now = time.time() if now is None else now
-    path = os.environ.get("NIRBADH_OBSERVATIONS")
-    empty = {"beds": {}, "speeds": {}, "source": None}
-    if not path:
+    location = os.environ.get("NIRBADH_OBSERVATIONS", "").strip()
+    empty = {"beds": {}, "speeds": {}, "source": None, "feed": "unconfigured"}
+    if not location:
         return empty
-    try:
-        with Path(path).open("rb") as f:
-            data = _read(f)
-    except (ValueError, OSError, RecursionError):
-        return empty
+    empty["feed"] = "unavailable"
+    if location.lower().startswith("https://"):
+        data = FEED.get(location)
+    elif "://" in location:
+        return empty  # Plain HTTP and other schemes are refused.
+    else:
+        try:
+            with Path(location).open("rb") as f:
+                data = _read(f)
+        except (ValueError, OSError, RecursionError):
+            return empty
     if not isinstance(data, dict) or not isinstance(data.get("source"), str):
         return empty
     name = data["source"].strip()
     if not name or len(name) > 100:
         return empty
 
-    result = {**empty, "source": name}
+    result = {**empty, "source": name, "feed": "connected"}
     for field, age in (("beds", 900), ("speeds", 300)):
         rows = data.get(field)
         if not isinstance(rows, dict) or not rows:
@@ -96,6 +136,14 @@ def parse_incidents(data):
     return result
 
 
+def traffic_url(key):
+    return "https://api.tomtom.com/traffic/services/5/incidentDetails?" + urlencode({
+        "key": key, "bbox": "72.825,18.990,72.865,19.035",
+        "fields": "{incidents{geometry{type,coordinates},properties{iconCategory,delay}}}",
+        "timeValidityFilter": "present", "language": "en-GB"
+    })
+
+
 class Traffic:
     """Single corridor request, independent of trip and GPS, cached per worker."""
     def __init__(self):
@@ -104,23 +152,17 @@ class Traffic:
         self.cached = None
 
     def get(self):
-        key = os.environ.get("TOMTOM_API_KEY")
+        key = os.environ.get("TOMTOM_API_KEY", "").strip()
         if not key:
             return {"status": "unconfigured", "incidents": []}
         with self.lock:
             if time.monotonic() < self.expires:
                 return self.cached
-            query = urlencode({
-                "key": key, "bbox": "72.825,18.990,72.865,19.035",
-                "fields": "{incidents{geometry{type,coordinates},properties{iconCategory,delay}}}",
-                "timeValidityFilter": "present", "language": "en-GB"
-            })
             try:
-                with urlopen("https://api.tomtom.com/traffic/services/5/incidentDetails?" + query,
-                             timeout=4) as response:
+                with urlopen(traffic_url(key), timeout=4) as response:
                     incidents = parse_incidents(_read(response))
                 self.cached = {"status": "current", "incidents": incidents, "checked": time.time()}
-            except (OSError, ValueError, RecursionError):
+            except (OSError, ValueError, RecursionError, HTTPException):
                 # Never expose a provider error containing the authentication query.
                 self.cached = {"status": "unavailable", "incidents": []}
             self.expires = time.monotonic()+60

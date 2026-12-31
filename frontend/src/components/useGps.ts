@@ -48,6 +48,7 @@ export function useGps(options:Guidance,steps:Step[]) {
     }
     let disposed=false;
     let expiry=0;
+    let located=false;
     const expire=()=>{
       setFix(null);
       say("Waiting for a recent, accurate GPS fix. Guidance is paused.");
@@ -55,6 +56,7 @@ export function useGps(options:Guidance,steps:Step[]) {
     say("Finding your position…");
     function received(position:GeolocationPosition){
       if(disposed)return;
+      located=true;
       const {longitude,latitude,accuracy}=position.coords;
       const next:Fix={point:[longitude,latitude],accuracy,time:position.timestamp};
       if(!inCorridor(next.point)){
@@ -71,7 +73,14 @@ export function useGps(options:Guidance,steps:Step[]) {
       say("");
     }
     const id=navigator.geolocation.watchPosition(received,err=>{
-      if(!disposed)stopLocation(err.code===1?"Location permission denied. Choose a map pin.":"GPS unavailable. Choose a map pin.");
+      if(disposed)return;
+      if(err.code===1)stopLocation("Location permission denied. Choose a map pin.");
+      else if(!located)stopLocation("GPS unavailable. Choose a map pin.");
+      else{
+        // Phones lose their position for moments at a time. The watch continues, so pause and wait.
+        clearTimeout(expiry);
+        expire();
+      }
     },{enableHighAccuracy:true,maximumAge:0,timeout:20000});
     return ()=>{
       disposed=true;

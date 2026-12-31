@@ -3,18 +3,29 @@ import json
 from io import BytesIO
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
+from backend.__main__ import load_env
 from backend.app import create_app
-from backend.conditions import Traffic, observations, parse_incidents
+from backend.conditions import Feed, Traffic, observations, parse_incidents
 from backend.navigation import roads
 
 ROOT = Path(__file__).resolve().parents[2]
 HOSPITALS = ["F_H_GLENEAGLES", "hosp:osm:n:7045291440", "hosp:osm:n:7066371677"]
+
+
+class Reply(BytesIO):
+    def __init__(self, data, url="https://beds.example/feed"):
+        super().__init__(json.dumps(data).encode())
+        self.url = url
+
+    def geturl(self):
+        return self.url
 
 
 class ConditionsTests(unittest.TestCase):
@@ -35,6 +46,7 @@ class ConditionsTests(unittest.TestCase):
     def test_unconfigured(self):
         r = self.client.get("/conditions?incidents=true")
         self.assertEqual(r.json()["traffic"]["status"], "unconfigured")
+        self.assertEqual(r.json()["feed"], "unconfigured")
         self.assertFalse(r.json()["beds"])
         self.assertEqual(r.headers["cache-control"], "no-store")
 
@@ -62,6 +74,66 @@ class ConditionsTests(unittest.TestCase):
         self.assertEqual(result["speeds"], {})
         self.assertEqual(list(result["beds"]), ["F_H_TATA"])
         self.assertEqual(result["beds"]["F_H_TATA"]["value"], 0)
+
+    @patch.dict(os.environ, {"NIRBADH_OBSERVATIONS": "https://beds.example/feed?id=private",
+                             "NIRBADH_OBSERVATIONS_TOKEN": "unit-test"})
+    def test_https_feed_is_cached_and_private(self):
+        data = {"source": "test only", "beds": {"F_H_TATA": dict(value=3, observed_at=time.time())}}
+        with patch("backend.conditions.FEED", Feed()), \
+             patch("backend.conditions.urlopen", side_effect=lambda *a, **k: Reply(data)) as http:
+            first = self.client.get("/conditions")
+            self.assertEqual(self.client.get("/conditions").json(), first.json())
+            self.assertEqual(http.call_count, 1)
+            request = http.call_args.args[0]
+        self.assertEqual(first.json()["feed"], "connected")
+        self.assertEqual(first.json()["beds"]["F_H_TATA"]["value"], 3)
+        self.assertNotIn("unit-test", first.text)
+        self.assertNotIn("beds.example", first.text)
+        # A redirect copies normal headers. The token must only ever go to the chosen address.
+        self.assertEqual(request.unredirected_hdrs["Authorization"], "Bearer unit-test")
+        self.assertNotIn("Authorization", request.headers)
+
+    @patch.dict(os.environ, {"NIRBADH_OBSERVATIONS": "https://beds.example/feed"})
+    def test_https_feed_failure_never_extends_a_record(self):
+        places = self.client.app.state.service.require_loaded().places_index
+        data = {"source": "test only", "beds": {"F_H_TATA": dict(value=3, observed_at=1000)}}
+        feed = Feed()
+        with patch("backend.conditions.FEED", feed):
+            with patch("backend.conditions.urlopen", side_effect=OSError("private")):
+                self.assertEqual(observations(places, now=1000)["feed"], "unavailable")
+            feed.expires = 0
+            with patch("backend.conditions.urlopen", return_value=Reply(data)):
+                self.assertIn("F_H_TATA", observations(places, now=1000)["beds"])
+            feed.expires = 0
+            with patch("backend.conditions.urlopen", side_effect=OSError("private")):
+                self.assertIn("F_H_TATA", observations(places, now=1899)["beds"])
+                self.assertEqual(observations(places, now=1900)["beds"], {})
+
+    def test_insecure_feeds_are_refused(self):
+        places = self.client.app.state.service.require_loaded().places_index
+        data = {"source": "test only", "beds": {"F_H_TATA": dict(value=3, observed_at=1000)}}
+        with patch("backend.conditions.urlopen") as http:
+            for address in ("http://beds.example/feed", "file:///etc/hosts", "ftp://beds.example/feed"):
+                with patch.dict(os.environ, {"NIRBADH_OBSERVATIONS": address}):
+                    self.assertEqual(observations(places, now=1000)["feed"], "unavailable")
+            http.assert_not_called()
+        with patch.dict(os.environ, {"NIRBADH_OBSERVATIONS": "https://beds.example/feed"}), \
+             patch("backend.conditions.FEED", Feed()), \
+             patch("backend.conditions.urlopen", return_value=Reply(data, "http://elsewhere.example/feed")):
+            self.assertEqual(observations(places, now=1000)["beds"], {})
+
+    def test_local_env_file(self):
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {"TOMTOM_API_KEY": "from-shell"}):
+            os.environ.pop("NIRBADH_OBSERVATIONS", None)
+            path = Path(folder, ".env")
+            load_env(path)  # A missing file is normal.
+            path.write_text('# note\nTOMTOM_API_KEY=from-file\nNIRBADH_OBSERVATIONS="C:\\data\\live.json"\n', encoding="utf-8-sig")
+            load_env(path)
+            self.assertEqual(os.environ["TOMTOM_API_KEY"], "from-shell")
+            self.assertEqual(os.environ["NIRBADH_OBSERVATIONS"], "C:\\data\\live.json")
+            path.write_text("TOMTOM_API_KEY=x", encoding="utf-16")
+            with self.assertRaises(SystemExit):
+                load_env(path)
 
     def test_route_cache_distinguishes_observations_and_reverts(self):
         baseline = self.trip()
