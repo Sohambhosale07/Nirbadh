@@ -128,6 +128,30 @@ class TripPlannerTests(unittest.TestCase):
         self.assertIn("Crowding unknown", tp)
         self.assertIn("BEST_C40_DIR0", tp)
 
+        # Verify API-level BEST_C40_DIR0 trips surface unknown/partial-unknown crowding rather than fabricating a known level.
+        c40_res = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "test-crowd-c40",
+                "from_id": "O_DADAR_E",
+                "to_id": "F_H_PURANDARE",
+                "stage": "baseline",
+                "case_id": "BOTH",
+                "level": "default",
+                "limit": 12,
+            },
+        )
+        self.assertEqual(c40_res.status_code, 200)
+        c40_dir0_routes = [
+            r for r in c40_res.json()["routes"]
+            if any(e.get("asset") == "BEST_C40_DIR0" for e in r["edges"])
+        ]
+        self.assertTrue(c40_dir0_routes)
+        for r in c40_dir0_routes:
+            self.assertIn("unknown", (r["crowding"]["label"] or "").lower())
+
     def test_identical_endpoints_and_unreachable_pair(self) -> None:
         same = self.client.post(
             "/trips",
@@ -522,6 +546,8 @@ class TripPlannerTests(unittest.TestCase):
         self.assertEqual(len(healthz_routes), 1)
         self.assertFalse(StudyService._is_valid_trip_planner({"study_sha256": self.study["study_sha256"]}, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
         self.assertFalse(StudyService._is_valid_trip_planner({"study_id": self.study["study_id"]}, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
+        self.assertFalse(StudyService._is_valid_trip_planner(None, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
+        self.assertFalse(StudyService._is_valid_trip_planner({"study_id": self.study["study_id"], "revision": "v1", "study_sha256": "deadbeef"}, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
 
 
     def test_recovered_run_binding_after_restart(self) -> None:

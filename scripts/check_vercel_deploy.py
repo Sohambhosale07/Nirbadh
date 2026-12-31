@@ -19,6 +19,7 @@ from api.index import DEFAULT_STUDY, REPO_ROOT, V1_SHA256, build_app
 NOTICE_PATH = DEFAULT_STUDY.parent / "NOTICE.txt"
 PLANNING_PATH = DEFAULT_STUDY.parent / "planning.json"
 TRIP_PLANNER_PATH = DEFAULT_STUDY.parent / "trip_planner.json"
+VEHICLE_PATH = DEFAULT_STUDY.parent / "vehicle.json"
 VERCEL_CONFIG = REPO_ROOT / "vercel.json"
 VERCEL_IGNORE = REPO_ROOT / ".vercelignore"
 RESPONSE_CAP_BYTES = 4_500_000  # Vercel Hobby serverless payload limit (4.5 MB)
@@ -62,14 +63,18 @@ def check(condition: bool, message: str) -> None:
 
 def check_bundle(config: dict, ignore_text: str) -> None:
     """Guard the repository's simple root, directory and basename exclusions offline."""
-    assets = [p.relative_to(REPO_ROOT).as_posix() for p in (DEFAULT_STUDY, NOTICE_PATH, PLANNING_PATH, TRIP_PLANNER_PATH)]
+    assets = [
+        p.relative_to(REPO_ROOT).as_posix()
+        for p in (DEFAULT_STUDY, NOTICE_PATH, PLANNING_PATH, TRIP_PLANNER_PATH, VEHICLE_PATH)
+    ]
     bundle = config["functions"]["api/index.py"]["includeFiles"].strip("{}").split(",")
     for name in (*assets, "backend/**", "nirbadh/**", "scripts/validate_study.py"):
         check(name in bundle, f"Missing from api/index.py includeFiles: {name}")
 
-    for name in (*assets, "api/index.py", "backend/places.py", "backend/planning.py", "backend/mobility.py", "scripts/validate_study.py",
+    for name in (*assets, "api/index.py", "backend/places.py", "backend/planning.py", "backend/mobility.py",
+                 "backend/navigation.py", "backend/conditions.py", "backend/env.py", "scripts/validate_study.py",
                  "requirements.txt", "frontend/index.html", "frontend/package.json", "frontend/package-lock.json",
-                 "frontend/public/mumbai-context.json", "frontend/public/mumbai-drills.json"):
+                 "frontend/public/mumbai-context.json", "frontend/public/mumbai-drills.json", "frontend/public/nirbadh.svg"):
         check((REPO_ROOT / name).is_file(), f"Missing required deployment file: {name}")
         path = PurePosixPath("/") / name
         for line in ignore_text.splitlines():
@@ -129,11 +134,13 @@ def main() -> None:
     check_bundle(config, VERCEL_IGNORE.read_text(encoding="utf-8"))
     check(config.get("outputDirectory") == "frontend/dist", "Unexpected outputDirectory")
     rewrites = {r["source"]: r["destination"] for r in config.get("rewrites", [])}
-    for route in ("/study", "/compare", "/route", "/trips", "/healthz"):
+    for route in ("/study", "/compare", "/route", "/trips", "/conditions", "/healthz"):
         check(rewrites.get(route) == "/api/index.py", f"Missing rewrite for {route}")
 
     print(f"Packaged Mumbai study: {DEFAULT_STUDY.stat().st_size:,} bytes")
     print(f"Planning evidence: {PLANNING_PATH.stat().st_size:,} bytes")
+    print(f"Trip planner data: {TRIP_PLANNER_PATH.stat().st_size:,} bytes")
+    print(f"Vehicle network: {VEHICLE_PATH.stat().st_size:,} bytes")
     print(f"Release notice: {NOTICE_PATH.stat().st_size:,} bytes")
 
     started = perf_counter()
@@ -217,7 +224,17 @@ def main() -> None:
         )
         scen_trip.raise_for_status()
         check(scen_trip.json()["status"] == "no path", "Expected no path for SCEN_TATA_APPROACH_CRASH")
-        print(f"Passed /trips smoke & perf checks (O_HINDMATA->F_H_PURANDARE in {perf_ms:.0f} ms)")
+        cond = client.get("/conditions?incidents=true")
+        cond.raise_for_status()
+        check(cond.json().get("feed") in {"unconfigured", "connected", "unavailable"}, "Missing feed status in /conditions")
+        for travel_mode in ("car", "fastest"):
+            mt = client.post("/trips", json=dict(identity, from_id="O_DADAR_E", to_id="F_H_TB", stage="baseline", case_id="BOTH", travel=travel_mode, request_id=f"vercel-{travel_mode}"))
+            mt.raise_for_status()
+            check(mt.json()["status"] == "reachable", f"Expected F_H_TB reachable in {travel_mode}")
+        pin_trip = client.post("/trips", json=dict(identity, from_id="pin:72.84750:19.01720", to_id="F_H_TATA", stage="baseline", case_id="BOTH", travel="car", request_id="vercel-pin"))
+        pin_trip.raise_for_status()
+        check(pin_trip.json()["status"] == "reachable", "Expected map pin reachable by car")
+        print(f"Passed /trips, /conditions, car/fastest (incl. F_H_TB) & pin checks (O_HINDMATA->F_H_PURANDARE in {perf_ms:.0f} ms)")
         check_planning(client, study)
         print("Passed planning evidence, light/moderate outages, avoided steps and cross-worker replay")
 

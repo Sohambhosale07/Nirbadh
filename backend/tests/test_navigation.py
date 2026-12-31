@@ -86,11 +86,68 @@ class NavigationTests(unittest.TestCase):
             self.assertNotIn(block, [e["asset"] for e in route["edges"]])
         self.assertTrue(result["affected_by_disaster"])
 
+    def test_tilak_bridge_closure_blocks_car_and_slots_mismatch(self):
+        base = self.trip(from_id="O_DADAR_W", to_id="F_H_TATA", travel="car")
+        tilak = self.trip(from_id="O_DADAR_W", to_id="F_H_TATA", travel="car", stage="disrupted", scenario_id="SCEN_TILAK_BRIDGE")
+        self.assertEqual(tilak["status"], "reachable")
+        self.assertTrue(tilak["affected_by_disaster"])
+        self.assertGreater(tilak["routes"][0]["minutes"], base["routes"][0]["minutes"])
+        blocked_assets = {seg["asset"] for seg in tilak["blocked_segments"]}
+        self.assertTrue({"osm:way:151748416", "osm:way:1333709266", "osm:way:1333709269"}.issubset(blocked_assets))
+        self.assertFalse(any(e["asset"] in {"osm:way:151748416", "osm:way:1333709266", "osm:way:1333709269"} for e in tilak["routes"][0]["edges"]))
+
+        # Verify slots mismatch returns 409 on baseline and disrupted stages too, not just recovered.
+        cmp_one = self.client.post("/compare", json={
+            "study_id": self.study["study_id"], "revision": self.study["revision"],
+            "request_id": "nav-slots", "case_id": "BOTH", "level": "default", "slots": 1,
+        }).json()
+        for stage in ("baseline", "disrupted", "recovered"):
+            bad = self.client.post("/trips", json={
+                **self.params, "stage": stage, "run_id": cmp_one["run_id"], "slots": 2,
+            })
+            self.assertEqual(bad.status_code, 409, stage)
+
+        # Verify bus mode reports affected_by_disaster on TRANSIT disrupted.
+        bus_dis = self.trip(from_id="O_DADAR_E", to_id="F_H_WADIA", case_id="TRANSIT", stage="disrupted", travel="bus")
+        self.assertIn("affected_by_disaster", bus_dis)
+        self.assertEqual(bus_dis["status"], "reachable")
+
+        # Verify car leg rounding matches total route minutes closely.
+        for r in base["routes"]:
+            leg_sum = sum(l["minutes"] for l in r["legs"])
+            self.assertAlmostEqual(leg_sum, r["minutes"], places=1)
+
+        # Verify malformed pin coords are rejected strictly.
+        for bad_pin in ("pin:72.84e0:19.01", "pin:+72.84:19.01", "pin:72.84:19.01_0"):
+            self.assertEqual(self.client.post("/trips", json={**self.params, "to_id": bad_pin}).status_code, 404)
+
     def test_vehicle_graph_has_only_connected_driving_segments(self):
+        from collections import deque
         nodes, edges, meta = roads()
         self.assertGreater(len(nodes), 8000)
         self.assertEqual(len(edges), len(meta))
+        adj = {nid: [] for nid in nodes}
         for edge in edges:
             self.assertGreater(edge.minutes, 0)
             self.assertEqual(meta[edge.id]["coords"], [nodes[edge.start], nodes[edge.end]])
             self.assertEqual(edge.kind, "ride")
+            adj[edge.start].append(edge.end)
+            adj[edge.end].append(edge.start)
+        self.assertTrue(all(adj[nid] for nid in nodes), "Found isolated vehicle nodes")
+        start = next(iter(nodes))
+        seen = {start}
+        q = deque([start])
+        while q:
+            u = q.popleft()
+            for v in adj[u]:
+                if v not in seen:
+                    seen.add(v)
+                    q.append(v)
+        self.assertEqual(len(seen), len(nodes), "Vehicle network must be a single connected component")
+
+        # Verify all 8x19 core Baseline car pairs (including F_H_TB) remain reachable after pruning.
+        for o in self.study["origins"]:
+            res = self.trip(from_id=o["id"], to_id="F_H_TB", travel="car")
+            self.assertEqual(res["status"], "reachable", f"{o['id']} -> F_H_TB")
+            for f in self.study["facilities"]:
+                self.assertIn(f["id"], res["reach"], f"{o['id']} -> {f['id']}")

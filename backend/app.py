@@ -32,22 +32,32 @@ from .schemas import (
     TripsResponse,
 )
 from .service import StudyService
-from .conditions import Traffic, observations
+from . import conditions as conditions_module
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HAND_STUDY = REPO_ROOT / "data" / "fixtures" / "hand" / "study.json"
 DEFAULT_FRONTEND_DIST = REPO_ROOT / "frontend" / "dist"
 
 
+MAX_REQUEST_BYTES = 65_536
+
+
 async def _read_raw_json_and_request_id(request: Request) -> tuple[Any, str | None, bool]:
     """Read raw body without failing early so 503 always precedes 422."""
     header_req_id = request.headers.get("x-request-id")
     raw_bytes = await request.body()
+    if len(raw_bytes) > MAX_REQUEST_BYTES:
+        raise APIError(
+            413,
+            f"Request body exceeds {MAX_REQUEST_BYTES} bytes",
+            field=None,
+            request_id=header_req_id,
+        )
     if not raw_bytes:
         return None, header_req_id, False
     try:
         parsed = json.loads(raw_bytes.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
         return None, header_req_id, False
 
     req_id = header_req_id
@@ -107,12 +117,16 @@ def create_app(
         with calculation_lock:
             return operation(validated)
 
-    traffic = Traffic()
+    traffic = conditions_module.Traffic()
 
     @app.get("/conditions")
     def conditions(incidents: bool = False):
         loaded = service.require_loaded()
-        data = observations(loaded.places_index) if loaded.trip_planner else {"beds": {}, "speeds": {}, "source": None}
+        data = (
+            conditions_module.observations(loaded.places_index)
+            if loaded.trip_planner
+            else {"beds": {}, "speeds": {}, "source": None, "feed": "unconfigured"}
+        )
         if incidents and loaded.trip_planner:
             data["traffic"] = traffic.get()
         return JSONResponse(data, headers={"Cache-Control": "no-store"})
@@ -152,9 +166,18 @@ def create_app(
     async def post_trips(request: Request) -> dict[str, Any]:
         payload, req_id, parsed_ok = await _read_raw_json_and_request_id(request)
         # 503 MUST precede 422 when the study bundle is unavailable or invalid.
-        service.require_loaded(request_id=req_id)
+        loaded = service.require_loaded(request_id=req_id)
         validated = _validate_model(TripsRequest, payload, parsed_ok, req_id)
-        return await run_in_threadpool(calculate, service.trips, validated)
+        # Resolve optional external speed feed outside calculation_lock so slow I/O cannot stall /compare or /route.
+        preloaded_speeds: dict[str, float] | None = None
+        if validated.get("use_traffic") and loaded.trip_planner and validated.get("travel", "mixed") in {"car", "fastest"}:
+            obs = await run_in_threadpool(conditions_module.observations, loaded.places_index)
+            preloaded_speeds = {k: v["value"] for k, v in obs["speeds"].items()}
+        return await run_in_threadpool(
+            calculate,
+            lambda req: service.trips(req, preloaded_speeds=preloaded_speeds),
+            validated,
+        )
 
     if frontend_dist is not None:
         dist_path = Path(frontend_dist)

@@ -204,7 +204,7 @@ export function ScenarioPicker({
         </button>
         <p className="scenario-scope">
           {activeScen
-            ? `${activeScen.summary} (Trip Explorer overlay — Decision Panel stays on the core study.)`
+            ? `${activeScen.summary} (Trip Explorer overlay — return to the core study to view the Decision Panel.)`
             : stories[value]?.detail ?? currentCase?.label}
         </p>
         <dialog

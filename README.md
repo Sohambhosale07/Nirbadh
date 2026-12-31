@@ -8,9 +8,9 @@ Choose **Facilities** to filter hospitals, police stations, schools, markets and
 
 The trip API accepts mixed, walk, bus, car or fastest. The reach map gives minutes by place for the current stage and profile. The finder adds 22 health locations and eight police stations to the original 84 places. Only eight origins and 19 facilities count toward recovery. Standalone scenarios have no reopening plan.
 
-The car layer uses 8,274 nodes from the OpenStreetMap extract credited in [NOTICE.txt](data/studies/mumbai/NOTICE.txt), © OpenStreetMap contributors, ODbL 1.0. Rebuild using `python scripts/build_vehicle_network.py data/raw/geofabrik/western-zone-261228.osm.pbf` with Osmium. The model includes mapped one-way directions, illustrative speeds and matching road and access closures. It excludes turn restrictions, parking and emergency vehicle privileges. Fresh operator-supplied speeds override defaults on matching roads only.
+The car layer uses 8,083 nodes and 2,168 connected road ways from the OpenStreetMap extract credited in [NOTICE.txt](data/studies/mumbai/NOTICE.txt), © OpenStreetMap contributors, ODbL 1.0. Rebuild using `python scripts/build_vehicle_network.py data/raw/geofabrik/western-zone-261228.osm.pbf` with Osmium. The model includes mapped one-way directions, illustrative speeds and matching road and access closures (including Tilak Bridge). It excludes turn restrictions, parking and emergency vehicle privileges. Fresh operator-supplied speeds override defaults on matching roads only.
 
-The hosted links below describe the existing project. This local branch awaits review and deployment.
+Optional live overlays (streets/satellite basemaps and TomTom incidents) require internet access; the core local map, corridor study and offline routing run without external APIs or databases.
 
 
 **Track 5 · Survival City · SC-1 Urban Mobility · Team Psychopan, VIT Pune**
@@ -145,7 +145,7 @@ node scripts/check_ui.cjs 8000
 
 ## 5. Offline Restart & API Notes
 
-- **API endpoints (Contract C — Frozen, approved in PR #8):** `GET /study` (gzip-compressed), `POST /compare`, `POST /route`. Captured live hand-fixture examples live in `backend/examples/`.
+- **API endpoints:** Core Contract C (`GET /study` gzip-compressed, `POST /compare`, `POST /route`) plus trip/condition endpoints (`POST /trips`, `GET /conditions`, `GET /healthz`). Captured live hand-fixture examples live in `backend/examples/`.
 - **Restart safety.** A Mumbai route includes the applied case, level, slots and mode. A cold worker validates the run identity and can reconstruct that exact run. A mismatched scenario returns 409. Older requests without a scenario retain the missing-run 404 and one UI retry.
 - **Planning evidence.** The service checks the digest of `data/studies/mumbai/planning.json` and its study binding. If unavailable, regular comparisons still work, while the ranking, lighting and stair options are unavailable. With the pinned OSM corridor cache available, run `python -m scripts.build_planning --check` to reproduce the file in memory. The timings below predate these additions.
 - **Offline map & verified `V8` laptop timings (`mumbai-dadar-best212`, `v1`):** Local GeoJSON streets, stops, schematic transit links, origins, facilities, and UI assets are served directly from `http://127.0.0.1:8000` with zero external tile/CDN requests required (`17/17` local `200 OK` requests, `0` console errors at `1280×720`). Verified timings on Windows 11 / Python 3.13.5: server cold start max **`2.81 s`** (`≤ 10 s`), browser initial render **`1.06 s`**, uncached `BOTH` 1-slot Apply **`p95 502 ms`** (`774 ms` end-to-end in browser, `≤ 3 s`), 2-slot Apply **`p95 978 ms`** (`1.89 s` end-to-end in browser), live `POST /route` **`p95 468 ms`** (`≤ 1 s`), and `20/20` exact repeatability.

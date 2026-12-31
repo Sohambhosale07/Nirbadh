@@ -36,7 +36,7 @@ const coord = ([lon,lat]:XY)=>L.latLng(lat,lon);
 export function endpointIcon(start:boolean) {
   return L.divIcon({
     className:"point pinned nav-pin "+(start?"origin":"facility"),
-    html:"<span></span>",iconSize:[26,26],iconAnchor:[13,start?13:27],
+    html:"<span></span>",iconSize:[26,26],iconAnchor:[13,start?13:30],
   });
 }
 const glyph:Record<string,string>={hospital:"✚",police:"P",school:"S",market:"M",stop:"B"};
@@ -60,17 +60,25 @@ export function useJourneyMap(ref:RefObject<L.Map|null>, props:JourneyMap, zoom:
     }
     return ()=>{group.remove()};
   },[ref,traffic]);
+  const wasBrowsingRef=useRef(false);
+  const lastFitStartRef=useRef("");
   useEffect(()=>{
     const map=ref.current;
     if(!map||disabled||!places.length)return;
     const group=L.layerGroup().addTo(map);
     for(const id of new Set([start,end])){
       const origin=id===start;
-      if((!origin && browsing) || (!browsing && (origin?study.origins:study.facilities).some(item=>item.id===id))) continue;
+      if(!origin && browsing) continue;
       const p=places.find(x=>x.place_id===id);
       if(!p)continue;
+      const ownedByNetworkMap=!browsing && (
+        study.origins.some(item=>item.id===id) ||
+        study.facilities.some(item=>item.id===id) ||
+        p.kind==="stop"
+      );
+      if(ownedByNetworkMap) continue;
       const title=(origin?"Start · ":"End · ")+p.name;
-      L.marker(coord(p.coords),{icon:endpointIcon(origin),title,zIndexOffset:1800})
+      L.marker(coord(p.coords),{icon:endpointIcon(origin),title,zIndexOffset:1800,bubblingMouseEvents:false})
         .bindTooltip(label(map.getSize().x<525?title.split(" / ")[0].slice(0,21):title),{permanent:true,direction:"auto",offset:[14,-4],opacity:1,className:"pin-label "+(origin?"start":"end")})
         .addTo(group);
     }
@@ -94,12 +102,18 @@ export function useJourneyMap(ref:RefObject<L.Map|null>, props:JourneyMap, zoom:
 
   useEffect(()=>{
     const map=ref.current;
+    if(!browsing){wasBrowsingRef.current=false;return;}
     if(!map||!pins?.length)return;
+    const entered= !wasBrowsingRef.current;
+    const startChanged= lastFitStartRef.current!==start;
+    wasBrowsingRef.current=true;
+    lastFitStartRef.current=start;
+    if(!entered && !startChanged)return;
     const points=pins.map(p=>coord(p.coords));
     const from=places.find(x=>x.place_id===start);
     if(from)points.push(coord(from.coords));
     map.fitBounds(L.latLngBounds(points),{paddingTopLeft:[46,110],paddingBottomRight:[55,55],maxZoom:16,animate:false});
-  },[ref,pins,places,start]);
+  },[ref,browsing,pins,places,start]);
 
   useEffect(()=>{
     const map=ref.current;
@@ -120,9 +134,20 @@ export function useJourneyMap(ref:RefObject<L.Map|null>, props:JourneyMap, zoom:
       const location=coord(p.coords);
       const title=multi?cell.length+" facilities · zoom in":p.name;
       const icon=L.divIcon({className:"finder-pin "+(multi?"cluster":kind),html:multi?String(cell.length):glyph[kind],iconSize:[30,30]});
-      L.marker(location,{icon,title,alt:title,zIndexOffset:400}).bindTooltip(label(title),{direction:"top"})
-        .on("click",()=>multi?map.setView(location,Math.min(19,zoom+2)):handlers.current.onGo(p.place_id))
+      const activate=()=>multi?map.setView(location,Math.min(19,zoom+2)):handlers.current.onGo(p.place_id);
+      const marker=L.marker(location,{icon,title,alt:title,zIndexOffset:400,bubblingMouseEvents:false})
+        .bindTooltip(label(title),{direction:"top"})
+        .on("click",activate)
         .addTo(group);
+      const el=marker.getElement();
+      if(el){
+        el.addEventListener("keydown",e=>{
+          if(e.key!=="Enter" && e.key!==" ")return;
+          e.preventDefault();
+          e.stopPropagation();
+          if(!e.repeat)activate();
+        });
+      }
     }
     return ()=>{group.remove()};
   },[ref,pins,zoom,start]);
@@ -134,7 +159,7 @@ export function useJourneyMap(ref:RefObject<L.Map|null>, props:JourneyMap, zoom:
     for(const p of [cursor,gps]){
       if(!p)continue;
       const point=coord(p);
-      L.circleMarker(point,{radius:9,weight:3,color:"#fff",fillColor:p===gps?"#803ccc":"#1261df",fillOpacity:1,pane:"markerPane"})
+      L.circleMarker(point,{radius:9,weight:3,color:"#fff",fillColor:p===gps?"#803ccc":"#1261df",fillOpacity:1,pane:"markerPane",bubblingMouseEvents:false})
         .bindTooltip(p===gps?"GPS position":"Route preview").addTo(group);
       if((p===cursor || following)&&!map.getBounds().pad(-0.22).contains(point))map.panTo(point,{animate:false});
     }

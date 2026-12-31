@@ -1,4 +1,6 @@
 """Optional provider data. Never changes the recovery study or its evidence."""
+from functools import lru_cache
+import hashlib
 from http.client import HTTPException
 import json
 import math
@@ -6,8 +8,9 @@ import os
 from pathlib import Path
 from threading import Lock
 import time
+from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .navigation import roads
 
@@ -15,6 +18,20 @@ MAX_BYTES = 2_000_000
 TITLES = {1: "Accident", 2: "Fog", 3: "Hazard", 4: "Rain", 5: "Ice", 6: "Congestion",
           7: "Lane closed", 8: "Road closed", 9: "Road works", 10: "Wind",
           11: "Flooding", 14: "Vehicle breakdown"}
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Refuse all redirects so upstream responses cannot trigger SSRF or downgrade HTTPS.
+        raise HTTPError(newurl, code, "Redirect refused", headers, fp)
+
+
+_OPENER = build_opener(_NoRedirect())
+urlopen = _OPENER.open
+
+
+def _reject_constant(token):
+    raise ValueError(f"Non-finite JSON constant: {token}")
 
 
 def _number(v):
@@ -25,36 +42,52 @@ def _read(stream):
     body = stream.read(MAX_BYTES + 1)
     if len(body) > MAX_BYTES:
         raise ValueError("Oversize update")
-    return json.loads(body)
+    return json.loads(body, parse_constant=_reject_constant)
+
+
+@lru_cache(maxsize=1)
+def _road_assets():
+    return frozenset(e.asset for e in roads()[1])
+
+
+def _valid_observation_doc(data):
+    return isinstance(data, dict) and isinstance(data.get("source"), str) and bool(data["source"].strip())
+
+
+def _token_hash(secret):
+    return hashlib.sha256(secret.encode("utf-8")).hexdigest()[:16] if secret else ""
 
 
 class Feed:
     """An authorized HTTPS feed, for hosts such as Vercel where no local file can be replaced."""
     def __init__(self):
         self.lock = Lock()
-        self.url = self.cached = None
+        self.url = self.token_sig = self.cached = None
         self.expires = 0
 
     def get(self, url):
+        token = os.environ.get("NIRBADH_OBSERVATIONS_TOKEN", "").strip()
+        token_sig = _token_hash(token)
         with self.lock:
-            if url != self.url:
-                self.url, self.cached, self.expires = url, None, 0
+            if url != self.url or token_sig != self.token_sig:
+                self.url, self.token_sig, self.cached, self.expires = url, token_sig, None, 0
             if time.monotonic() < self.expires:
                 return self.cached
             try:
                 request = Request(url, headers={"Accept": "application/json", "User-Agent": "nirbadh"})
-                token = os.environ.get("NIRBADH_OBSERVATIONS_TOKEN", "").strip()
                 if token:
                     # Unredirected, so another host never receives the token.
                     request.add_unredirected_header("Authorization", "Bearer " + token)
                 with urlopen(request, timeout=3) as response:
                     if not response.geturl().lower().startswith("https://"):
                         raise ValueError("Insecure redirect")
-                    self.cached = _read(response)
+                    candidate = _read(response)
+                    if _valid_observation_doc(candidate):
+                        self.cached = candidate
             except (OSError, ValueError, RecursionError, HTTPException):
                 # Keep the last good body. Each record still expires by its own timestamp.
                 pass
-            self.expires = time.monotonic()+60
+            self.expires = time.monotonic() + 60
             return self.cached
 
 
@@ -79,10 +112,10 @@ def observations(places, now=None):
                 data = _read(f)
         except (ValueError, OSError, RecursionError):
             return empty
-    if not isinstance(data, dict) or not isinstance(data.get("source"), str):
+    if not _valid_observation_doc(data):
         return empty
     name = data["source"].strip()
-    if not name or len(name) > 100:
+    if len(name) > 100:
         return empty
 
     result = {**empty, "source": name, "feed": "connected"}
@@ -91,7 +124,7 @@ def observations(places, now=None):
         if not isinstance(rows, dict) or not rows:
             continue
         allowed = ({k for k, p in places.items() if p.get("category") == "hospital"}
-                   if field == "beds" else {e.asset for e in roads()[1]})
+                   if field == "beds" else _road_assets())
         for key, row in rows.items():
             if key not in allowed or not isinstance(row, dict):
                 continue
@@ -109,7 +142,9 @@ def parse_incidents(data):
     if not isinstance(data, dict) or not isinstance(data.get("incidents"), list):
         raise ValueError("Invalid traffic response")
     result = []
-    for row in data["incidents"][:300]:
+    for row in data["incidents"]:
+        if len(result) >= 300:
+            break
         if not isinstance(row, dict):
             continue
         props, geom = row.get("properties"), row.get("geometry")
@@ -148,6 +183,7 @@ class Traffic:
     """Single corridor request, independent of trip and GPS, cached per worker."""
     def __init__(self):
         self.lock = Lock()
+        self.key_sig = None
         self.expires = 0
         self.cached = None
 
@@ -155,15 +191,25 @@ class Traffic:
         key = os.environ.get("TOMTOM_API_KEY", "").strip()
         if not key:
             return {"status": "unconfigured", "incidents": []}
+        key_sig = _token_hash(key)
         with self.lock:
+            if key_sig != self.key_sig:
+                self.key_sig, self.cached, self.expires = key_sig, None, 0
             if time.monotonic() < self.expires:
                 return self.cached
             try:
                 with urlopen(traffic_url(key), timeout=4) as response:
+                    if not response.geturl().lower().startswith("https://"):
+                        raise ValueError("Insecure redirect")
                     incidents = parse_incidents(_read(response))
                 self.cached = {"status": "current", "incidents": incidents, "checked": time.time()}
             except (OSError, ValueError, RecursionError, HTTPException):
                 # Never expose a provider error containing the authentication query.
-                self.cached = {"status": "unavailable", "incidents": []}
-            self.expires = time.monotonic()+60
+                if (
+                    self.cached is None
+                    or self.cached.get("status") != "current"
+                    or time.time() - self.cached.get("checked", 0) >= 900
+                ):
+                    self.cached = {"status": "unavailable", "incidents": []}
+            self.expires = time.monotonic() + 60
             return self.cached

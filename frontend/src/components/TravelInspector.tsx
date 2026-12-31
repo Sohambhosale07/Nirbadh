@@ -150,6 +150,13 @@ export function TravelInspector({
   const isOriginToFacility = travel === "mixed" &&
     study.origins.some((o) => o.id === activeFrom) &&
     study.facilities.some((f) => f.id === activeTo);
+  const isCorePairAnyMode =
+    study.origins.some((o) => o.id === activeFrom) &&
+    study.facilities.some((f) => f.id === activeTo);
+  const litTagged = study.planning?.coverage.lit_tagged ?? 0;
+  const litCoveragePct = study.planning?.coverage.walkable_ways
+    ? ((litTagged / study.planning.coverage.walkable_ways) * 100).toFixed(1)
+    : "0.0";
   const isReversedCorePair =
     study.facilities.some((f) => f.id === activeFrom) &&
     study.origins.some((o) => o.id === activeTo);
@@ -423,7 +430,9 @@ export function TravelInspector({
                 >
                   {showAllRoutes
                     ? "Show fewer routes (top 3)"
-                    : `Show more routes (${Math.min(20, tripsData.total_found)} max · ${tripsData.total_found} found)`}
+                    : tripsData.total_found > tripsData.routes.length || tripsData.has_more
+                      ? `Show more routes (${Math.min(20, tripsData.total_found)} max · ${tripsData.total_found} found)`
+                      : `Show all ${tripsData.routes.length} routes`}
                 </button>
               )}
               {tripsData.has_more && tripsData.routes.length >= 20 && (
@@ -439,6 +448,11 @@ export function TravelInspector({
             </>
           ) : null}
         </section>
+      )}
+      {isCorePairAnyMode && !isOriginToFacility && (
+        <p className="muted single-route-note">
+          Switch to Walk + bus to compare Before / During / After recovery cards and backup routes.
+        </p>
       )}
       {isReversedCorePair && (
         <p className="muted single-route-note">
@@ -610,12 +624,18 @@ export function TravelInspector({
                           : `Walk${viaText || " along mapped street"}`
                       : leg.kind === "wait"
                         ? `Wait for ${leg.service_name ?? "Bus"}`
-                        : selectedAltRoute.vehicle ? "Drive" : `Ride ${leg.service_name ?? "Bus"}`}
+                        : selectedAltRoute.vehicle
+                          ? leg.approximate_connector
+                            ? "Drive via approximate access"
+                            : "Drive"
+                          : `Ride ${leg.service_name ?? "Bus"}`}
                     {leg.kind !== "walk" && leg.direction ? ` (${leg.direction})` : ""}
                     {leg.kind === "ride" &&
                       (leg.geometry_status === "unavailable"
                         ? " · road geometry unavailable"
-                        : " · est. road path")}
+                        : selectedAltRoute.vehicle
+                          ? " · road network est."
+                          : " · est. road path")}
                     {leg.crowding && ` · ${leg.crowding.label}`}
                   </span>
                   <strong>{fmtMin(minutes, 2)}</strong>
@@ -635,7 +655,7 @@ export function TravelInspector({
                     type="button"
                     className="safety-toggle-btn"
                     aria-pressed={highlightSafety}
-                    title="Shows all 117 OSM lit-tagged walkable ways across the corridor (synced with Map layers → Show mapped lighting) and highlights lit segments on this route."
+                    title={`Shows all ${litTagged} OSM lit-tagged walkable ways across the corridor (synced with Map layers → Show mapped lighting) and highlights lit segments on this route.`}
                     onClick={onToggleHighlightSafety}
                   >
                     <SunMedium size={12} aria-hidden="true" />
@@ -662,8 +682,8 @@ export function TravelInspector({
               {selectedAltRoute.safety.lit_pct === 0 && (
                 <p className="muted crowding-basis">
                   {highlightSafety
-                    ? `No lit-tagged walk links on this route — showing all ${study.planning?.coverage.lit_tagged ?? 117} OSM lit-tagged streets across the corridor (synced with Map layers).`
-                    : `No lit-tagged walk links on this route. Toggle \u201cHighlight lit\u201d to display the ${study.planning?.coverage.lit_tagged ?? 117} OSM lit-tagged streets across the corridor (synced with Map layers).`}
+                    ? `No lit-tagged walk links on this route — showing all ${litTagged} OSM lit-tagged streets across the corridor (synced with Map layers).`
+                    : `No lit-tagged walk links on this route. Toggle \u201cHighlight lit\u201d to display the ${litTagged} OSM lit-tagged streets across the corridor (synced with Map layers).`}
                 </p>
               )}
               <ul className="safety-notes">
@@ -672,7 +692,7 @@ export function TravelInspector({
                 ))}
               </ul>
               <p className="muted crowding-basis">
-                Lighting tags cover 4.6% of walkable ways. Crowding is estimated and distances are straight-line. Check conditions and opening hours locally. These details cannot establish route safety.
+                Lighting tags cover {litCoveragePct}% of walkable ways. Crowding is estimated and distances are straight-line. Check conditions and opening hours locally. These details cannot establish route safety.
               </p>
             </div>
           )}
