@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from backend.__main__ import load_env
+from backend.env import load_env
 from backend.app import create_app
 from backend.conditions import Feed, Traffic, observations, parse_incidents
 from backend.navigation import roads
@@ -134,6 +134,106 @@ class ConditionsTests(unittest.TestCase):
             path.write_text("TOMTOM_API_KEY=x", encoding="utf-16")
             with self.assertRaises(SystemExit):
                 load_env(path)
+            path.write_text("TOMTOM_API_KEY=a\x00b", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                load_env(path)
+
+    def test_local_env_export_quotes_comments(self):
+        with TemporaryDirectory() as folder, patch.dict(os.environ, {}, clear=False):
+            for k in ("EXPORTED_KEY", "QUOTED_HASH", "COMMENTED_KEY", "BAD-KEY"):
+                os.environ.pop(k, None)
+            path = Path(folder, ".env")
+            path.write_text(
+                "export EXPORTED_KEY='hello world'\n"
+                'QUOTED_HASH="abc#def" # trailing comment\n'
+                "COMMENTED_KEY=value # inline note\n"
+                "BAD-KEY=ignored\n",
+                encoding="utf-8",
+            )
+            load_env(path)
+            self.assertEqual(os.environ["EXPORTED_KEY"], "hello world")
+            self.assertEqual(os.environ["QUOTED_HASH"], "abc#def")
+            self.assertEqual(os.environ["COMMENTED_KEY"], "value")
+            self.assertNotIn("BAD-KEY", os.environ)
+            for k in ("EXPORTED_KEY", "QUOTED_HASH", "COMMENTED_KEY"):
+                os.environ.pop(k, None)
+
+    def test_feed_refuses_redirects_and_bad_payload_does_not_poison_cache(self):
+        from urllib.error import HTTPError
+        from backend.conditions import _NoRedirect
+        places = self.client.app.state.service.require_loaded().places_index
+        with self.assertRaises(HTTPError) as ctx:
+            _NoRedirect().redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/latest")
+        self.assertEqual(ctx.exception.code, 302)
+        feed = Feed()
+        good = {"source": "ok-source", "beds": {"F_H_TATA": dict(value=2, observed_at=1000)}}
+        invalid = {"beds": {"F_H_TATA": dict(value=99, observed_at=1000)}}
+        with patch.dict(os.environ, {"NIRBADH_OBSERVATIONS": "https://beds.example/feed"}), \
+             patch("backend.conditions.FEED", feed):
+            with patch("backend.conditions.urlopen", return_value=Reply(good)):
+                self.assertEqual(observations(places, now=1000)["beds"]["F_H_TATA"]["value"], 2)
+            feed.expires = 0
+            with patch("backend.conditions.urlopen", return_value=Reply(invalid)):
+                res = observations(places, now=1000)
+                self.assertEqual(res["feed"], "connected")
+                self.assertEqual(res["source"], "ok-source")
+                self.assertEqual(res["beds"]["F_H_TATA"]["value"], 2)
+
+    def test_traffic_key_rotation_and_stale_expiry(self):
+        class _Resp(BytesIO):
+            def __init__(self, payload, url="https://api.tomtom.com/traffic"):
+                super().__init__(json.dumps(payload).encode())
+                self.url = url
+            def geturl(self):
+                return self.url
+
+        sample = {"incidents": [{"properties": {"iconCategory": 6, "delay": 120},
+                                 "geometry": {"type": "Point", "coordinates": [72.84, 19.01]}}]}
+        svc = Traffic()
+        with patch.dict(os.environ, {"TOMTOM_API_KEY": "key-one"}), \
+             patch("backend.conditions.urlopen", return_value=_Resp(sample)):
+            self.assertEqual(svc.get()["status"], "current")
+        with patch.dict(os.environ, {"TOMTOM_API_KEY": "key-two"}), \
+             patch("backend.conditions.urlopen", side_effect=OSError("bad key")):
+            self.assertEqual(svc.get()["status"], "unavailable")
+        with patch.dict(os.environ, {"TOMTOM_API_KEY": "key-one"}), \
+             patch("backend.conditions.urlopen", return_value=_Resp(sample)):
+            res = svc.get()
+            self.assertEqual(res["status"], "current")
+        svc.expires = 0
+        svc.cached["checked"] = time.time() - 1000
+        with patch.dict(os.environ, {"TOMTOM_API_KEY": "key-one"}), \
+             patch("backend.conditions.urlopen", side_effect=OSError("down")):
+            self.assertEqual(svc.get()["status"], "unavailable")
+
+    def test_request_size_cap_and_recursion_error(self):
+        oversized = '{"a":"' + ("x" * 70_000) + '"}'
+        res = self.client.post("/trips", content=oversized, headers={"content-type": "application/json"})
+        self.assertEqual(res.status_code, 413)
+        deep = ("[" * 2500) + ("]" * 2500)
+        res_deep = self.client.post("/trips", content=deep, headers={"content-type": "application/json"})
+        self.assertEqual(res_deep.status_code, 422)
+
+    def test_fastest_mode_with_traffic_and_incident_filtering(self):
+        base = self.trip(travel="fastest")
+        car_route = self.trip(travel="car")["routes"][0]
+        targets = {e["asset"] for e in car_route["edges"] if e["kind"] == "ride"}
+        data = {"speeds": {k: dict(value=0, observed_at=time.time()) for k in targets}}
+        with patch("backend.conditions.observations", return_value=data):
+            fast = self.trip(travel="fastest", use_traffic=True)
+            self.assertEqual(fast["traffic_ways"], len(targets))
+            self.assertEqual(fast["status"], "reachable")
+        self.assertNotEqual(base["routes"][0]["minutes"], -1)
+        mixed_incidents = {"incidents": [
+            {"properties": {"iconCategory": 8}, "geometry": {"type": "Point", "coordinates": [0, 0]}},
+            {"properties": {"iconCategory": 6, "delay": 60}, "geometry": {"type": "Point", "coordinates": [72.84, 19.01]}},
+        ]}
+        self.assertEqual(len(parse_incidents(mixed_incidents)), 1)
+        many = {"incidents": [
+            {"properties": {"iconCategory": 6}, "geometry": {"type": "Point", "coordinates": [72.84, 19.01]}}
+            for _ in range(350)
+        ]}
+        self.assertEqual(len(parse_incidents(many)), 300)
 
     def test_route_cache_distinguishes_observations_and_reverts(self):
         baseline = self.trip()
@@ -165,7 +265,7 @@ class ConditionsTests(unittest.TestCase):
     def test_traffic_is_cached_and_contains_no_secret_or_user_position(self):
         sample={"incidents":[{"properties":{"iconCategory":6,"delay":180},
                               "geometry":{"type":"Point","coordinates":[72.84,19.01]}}]}
-        with patch("backend.conditions.urlopen", return_value=BytesIO(json.dumps(sample).encode())) as http:
+        with patch("backend.conditions.urlopen", return_value=Reply(sample, "https://api.tomtom.com/traffic")) as http:
             service=Traffic()
             result=service.get()
             self.assertEqual(service.get(),result)

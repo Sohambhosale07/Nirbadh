@@ -476,10 +476,10 @@ dialog .section-title {position:sticky;top:-26px;margin:-26px -26px 12px;padding
 dialog h2 {font-size:25px}
 dialog h3 {margin-top:20px}
 dialog p {margin:12px 0;font-size:14px}
-.info-dialog {width:min(500px,94vw);padding:30px}
+.info-dialog {width:min(500px,94vw);padding:30px;overflow-y:auto}
 .info-dialog p {line-height:1.7}
 .info-dialog h2 {margin-top:22px;font-size:27px}
-.close {position:absolute;right:18px;top:18px}
+.close {position:sticky;top:0;float:right;margin:-10px -10px 0 0;background:var(--panel);z-index:10}
 .eyebrow {font-weight:640;font-size:13px;color:var(--accent);gap:9px}
 .guide-track {display:flex;gap:5px;margin:14px 0}
 .guide-track button {flex:1;height:26px}
@@ -586,9 +586,9 @@ dialog p {margin:12px 0;font-size:14px}
   .right-panel {border:0;height:auto}
   .side-scroll {overflow:visible}
   .map-panel:not(.enlarged) {height:clamp(400px,57dvh,590px);border-bottom:1px solid var(--line)}
-  .side-switch {background:var(--panel);position:sticky;top:0;z-index:3}
+  .side-switch {background:var(--panel);position:sticky;top:52px;z-index:30}
   .side-switch button {height:48px}
-  .explorer {scroll-margin-top:50px}
+  .explorer {scroll-margin-top:106px}
   .metric-values .lucide {width:13px}
   .comparison-strip {padding:16px}
   .strip-top .muted {display:none}
@@ -659,7 +659,7 @@ dialog[open]::backdrop {opacity:1}
 }
 @media(max-width:735px) {
   .location {padding:0}
-  .decision,.explorer {scroll-margin-top:60px}
+  .decision,.explorer {scroll-margin-top:108px}
   .decision .text-button,.proof-row button,.examples button {min-height:40px}
   .side-switch button {font-size:13px}
 }

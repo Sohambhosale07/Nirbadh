@@ -56,7 +56,7 @@ GPS needs HTTPS, so use `https://nirbadh.vercel.app` on the phone. Guidance work
 
 | Step | Expected | Field result |
 |---|---|---|
-| 1. **Directions → My location**, then allow | Permission prompt, then a purple marker or an area message | Pending |
+| 1. **Trip Explorer → Directions → My location** (or mobile **Directions** jump), then allow | Permission prompt, then a purple marker or an area message | Pending |
 | 2. Same step outside the corridor | “Outside the Mumbai corridor. Choose a map pin.” and GPS stops | Pending |
 | 3. Outdoors at Dadar East, choose Tata Memorial, then **Follow GPS & reroute** | “GPS guidance · accuracy ±N m”, with N at most 35 | Pending |
 | 4. Walk under a flyover or lock the screen briefly | Guidance pauses, then continues without another tap | Pending |
@@ -67,6 +67,6 @@ Record the phone, browser, date, place and accuracy with each result. `scripts/c
 
 ## Checks
 
-With the built app running, `node scripts/check_gps.cjs 8000` walks an emulated phone through permission, weak signal, a brief loss of position, rerouting and arrival. It uses the same optional `playwright-core` install as the UI suite in the README.
+With the built app running, `node scripts/check_gps.cjs 8000` walks an emulated phone through permission, weak signal, a brief loss of position, rerouting and arrival. It uses the same optional `playwright-core` install and `NODE_PATH` setup as the UI suite in the README (`$env:NODE_PATH="$PWD\.local\qa\node_modules"` in PowerShell).
 
-Run `node scripts/check_navigation.mjs` on Node 22.18+ to test GPS logic. Run `python -m unittest backend.tests.test_conditions backend.tests.test_navigation` for routing and data validation. The separate `python -m scripts.gps_preview` test server at port 18768 substitutes synthetic positions only on that test page. Start at Dadar East, choose Car and Tata Memorial, and enable GPS guidance. Select Off route, check the new starting pin, then choose Tata Memorial to confirm arrival and watch cleanup. Denied tests the manual fallback. The standard app never loads the test provider.
+Run `node scripts/check_navigation.mjs` on Node 22.18+ to test GPS logic. Run `python -m unittest backend.tests.test_conditions backend.tests.test_navigation backend.tests.test_trips` for routing, trip search and data validation. The separate `python -m scripts.gps_preview` test server at port 18768 substitutes synthetic positions only on that test page. Start at Dadar East, choose Car and Tata Memorial, and enable GPS guidance. Select Off route, check the new starting pin, then choose Tata Memorial to confirm arrival and watch cleanup. Denied tests the manual fallback. The standard app never loads the test provider.

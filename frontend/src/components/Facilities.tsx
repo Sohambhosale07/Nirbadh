@@ -74,7 +74,8 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
       <a href="tel:108"><Phone size={15}/> Call 108 for an ambulance</a>
       <span>Simulated routes cannot confirm access or emergency response. Follow dispatcher guidance.</span>
       <a href="https://nhm.maharashtra.gov.in/en/scheme/maharashtra-emergency-medical-services-mems/" target="_blank" rel="noreferrer">Maharashtra NHM ↗</a></div>}
-    {emergency && !loading && !error && !first && <p role="status">No listed emergency service is reachable in this selection. Contact a dispatcher.</p>}
+    {emergency && !loading && !error && reach && !first && <p role="status">No listed emergency service is reachable in this selection. Contact a dispatcher.</p>}
+    {emergency && !loading && !error && !reach && <p role="status">Route availability is temporarily unavailable for this view. Confirm emergency services directly.</p>}
     {emergency && !loading && first && reach && <button className="quick-care" onClick={()=>onGo(first.place_id)}>
       <strong>{first.name}</strong>
       <span>Quickest documented match from {start?.name} · {reach[first.place_id].toFixed(1)} min</span>
@@ -100,7 +101,7 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
         onClick={()=>change({categories:f.categories.includes(id)?f.categories.filter(c=>c!==id):[...f.categories,id],service:""})}>
         <Icon size={14}/>{label}</button>)}
     </div>
-    <label>Hospital service<select value={f.service} onChange={e=>change({service:e.target.value,categories:["hospital"], query:""})}>
+    <label>Hospital service<select value={f.service} onChange={e=>{const next=e.target.value;change({service:next,categories:next?["hospital"]:f.categories,query:""});}}>
       <option value="">Any service</option>
       {services.map(s=><option key={s}>{s}</option>)}
     </select></label>
@@ -108,7 +109,8 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
     <div className="filter-buttons">{[0,15,30,45].map(n=><button key={n} aria-pressed={f.minutes===n} onClick={()=>change({minutes:n})}>{n?n+" min":"Any time"}</button>)}</div>
     <div aria-live="polite">{loading?"Checking routes…":error||rows.length+(rows.length===1?" place":" places")+" · quickest reachable first"}</div>
     <small>Department sources checked 31 Dec 2026. Limited coverage. Opening hours and step-free access are unconfirmed. Entrances are approximate.</small>
-    {!emergency && !loading && !error && !first && <p className="emergency-box">No reachable match in this selection. Try another mode or widen the filters.</p>}
+    {!emergency && !loading && !error && reach && !first && <p className="notice" role="status">No reachable match in this selection. Try another mode or widen the filters.</p>}
+    {!emergency && !loading && !error && !reach && <p className="notice" role="status">Route times are unavailable in this view. Try switching scenarios or reloading.</p>}
     {rows.map(p=>{
       const time=reach?.[p.place_id], entry=directory[p.place_id], bed=conditions.beds[p.place_id];
       const category=categories.find(([key])=>key===facilityType(p));

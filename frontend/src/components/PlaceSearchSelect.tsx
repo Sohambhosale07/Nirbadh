@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import type { PlaceInfo } from "../types/contractC";
 
@@ -27,6 +27,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
         setQuery("");
         triggerRef.current?.focus();
@@ -110,6 +112,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
         id={`${id}-trigger`}
         type="button"
         className="place-picker-trigger"
+        aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${id}-listbox` : undefined}
         onClick={() => setOpen((v) => !v)}
@@ -125,8 +128,10 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
           <div className="place-picker-search">
             <Search size={14} aria-hidden="true" />
             <input
+              ref={searchRef}
               id={`${id}-search`}
               type="search"
+              aria-label={`Search ${label} places`}
               placeholder="Search zone, stop, or facility…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -137,7 +142,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
                 type="button"
                 className="place-picker-clear"
                 aria-label="Clear search"
-                onClick={() => setQuery("")}
+                onClick={() => { setQuery(""); searchRef.current?.focus(); }}
               >
                 <X size={13} />
               </button>
@@ -150,9 +155,9 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
               filtered.map((p, idx) => {
                 const prevKind = idx > 0 ? filtered[idx - 1].kind : null;
                 return (
-                  <div key={p.place_id}>
+                  <Fragment key={p.place_id}>
                     {p.kind !== prevKind && (
-                      <div className="place-picker-group">{KIND_HEADING[p.kind]}</div>
+                      <div className="place-picker-group" role="presentation">{KIND_HEADING[p.kind]}</div>
                     )}
                     <button
                       type="button"
@@ -171,7 +176,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
                       <span>{p.display_name}</span>
                       <small>{p.subtitle}</small>
                     </button>
-                  </div>
+                  </Fragment>
                 );
               })
             )}

@@ -6,8 +6,13 @@ from heapq import heappop, heappush
 from math import hypot
 from pathlib import Path
 import json
+import re
 
 from nirbadh.routing import Edge
+
+_PIN_COORD_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
+# Tilak Bridge OSM ways mapped to the frozen Mumbai study's STREET_TILAK_BRIDGE asset.
+_TILAK_BRIDGE_WAYS = frozenset({151748416, 1333709266, 1333709269})
 
 
 def point(key, name, xy, category):
@@ -20,9 +25,11 @@ def point(key, name, xy, category):
 def selected_point(key):
     if not key.startswith("pin:"):
         return None
+    parts = key.split(":")
+    if len(parts) != 3 or not _PIN_COORD_RE.match(parts[1]) or not _PIN_COORD_RE.match(parts[2]):
+        return None
     try:
-        _, lon, lat = key.split(":")
-        x, y = float(lon), float(lat)
+        x, y = float(parts[1]), float(parts[2])
     except ValueError:
         return None
     if 72.833 <= x <= 72.861 and 18.995 <= y <= 19.033:
@@ -48,6 +55,7 @@ def roads():
     nodes = {"road_" + str(i): p for i, p in enumerate(data["nodes"])}
     edges, meta = [], {}
     for way, name, direction, speed, seq in data["roads"]:
+        deps = ("STREET_TILAK_BRIDGE",) if way in _TILAK_BRIDGE_WAYS else ()
         for i, (a, b) in enumerate(zip(seq, seq[1:])):
             if a is None or b is None or a == b:
                 continue
@@ -59,9 +67,33 @@ def roads():
                 if direction and direction != sign:
                     continue
                 key = f"drive_{way}_{i}_{sign}"
-                edges.append(Edge(key, start, end, length * .06 / speed, f"osm:way:{way}", "ride"))
+                edges.append(Edge(key, start, end, length * .06 / speed, f"osm:way:{way}", "ride", deps))
                 meta[key] = dict(service_name="Car", road=name or "Local road", coords=[nodes[start], nodes[end]])
     return nodes, edges, meta
+
+
+@lru_cache(maxsize=1)
+def _main_road_nodes():
+    nodes, edges, _ = roads()
+    adj = defaultdict(set)
+    for edge in edges:
+        adj[edge.start].add(edge.end)
+        adj[edge.end].add(edge.start)
+    seen, best = set(), set()
+    for start in adj:
+        if start in seen:
+            continue
+        comp, stack = set(), [start]
+        while stack:
+            cur = stack.pop()
+            if cur in comp:
+                continue
+            comp.add(cur)
+            stack.extend(adj[cur] - comp)
+        seen.update(comp)
+        if len(comp) > len(best):
+            best = comp
+    return {k: nodes[k] for k in best}
 
 
 @lru_cache(maxsize=1)
@@ -76,8 +108,8 @@ def distance(a, b):
 
 @lru_cache(maxsize=512)
 def closest(x, y, drive, study_id):
-    # Only the packaged Mumbai study uses this layer.
-    nodes = roads()[0] if drive else _street_nodes(study_id)
+    # Only the packaged Mumbai study uses this layer. Snap car trips onto the main connected component.
+    nodes = _main_road_nodes() if drive else _street_nodes(study_id)
     return min((distance((x, y), p), key) for key, p in nodes.items())
 
 

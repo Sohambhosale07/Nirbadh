@@ -148,7 +148,9 @@ function controlBounds(map: L.Map): L.Bounds[] {
   const root = host.parentElement!;
   const frame = host.getBoundingClientRect();
   const controls = root.querySelectorAll(
-    ".state-tabs, .map-toolbar-right, .planning-key > div, .map-tools, .quick-trip, .mini-key, .leaflet-control-scale",
+    host.clientWidth < 525
+      ? ".map-toolbar, .map-left-stack > *, .map-guidance, .map-tools, .quick-trip, .mini-key, .leaflet-control-scale"
+      : ".state-tabs, .map-toolbar-right, .map-left-stack > *, .map-guidance, .map-tools, .quick-trip, .mini-key, .leaflet-control-scale",
   );
   return Array.from(controls, el => {
     const r = el.getBoundingClientRect();
@@ -194,7 +196,8 @@ function pinPoint(anchor: L.Point, frame: L.Bounds, controls: L.Bounds[], labels
 
 function selectablePin(marker: L.Marker, group: L.LayerGroup, id: string, select: () => void, restore: boolean) {
   marker.on("click", select).addTo(group);
-  const pin = marker.getElement()!;
+  const pin = marker.getElement();
+  if (!pin) return;
   pin.dataset.pinId = id;
   pin.addEventListener("keydown", event => {
     if (event.key !== "Enter" && event.key !== " ") return;
@@ -462,8 +465,8 @@ export function NetworkMap({
     const observer = new ResizeObserver(() => {
       map.invalidateSize({ animate: false });
       const size = map.getSize();
-      // Keep the viewport when status messages or credits change the available height.
-      const refit = size.x !== previousSize.x || Math.abs(size.y - previousSize.y) > 75;
+      // Keep the viewport when status messages or the bottom impact strip change the available height.
+      const refit = Math.abs(size.x - previousSize.x) > 40 || Math.abs(size.y - previousSize.y) > 160;
       previousSize = size;
       if (refit && targetBounds.current) {
         focusInfrastructure(map, targetBounds.current);
@@ -573,7 +576,7 @@ export function NetworkMap({
     const map = mapRef.current;
     if (!map) return;
     const altKey = selectedAltRoute
-      ? `${tripsData?.scenario_id ?? ""}|${activeTab}|${tripsData?.from_id ?? ""}|${tripsData?.to_id ?? ""}|${selectedAltRoute.route_id}`
+      ? `${tripsData?.scenario_id ?? ""}|${tripsData?.from_id ?? ""}|${tripsData?.to_id ?? ""}|${selectedAltRoute.route_id}`
       : null;
     if (browsing) { lastAltFocus.current=null; return; }
     const altChanged = Boolean(altKey && altKey !== lastAltFocus.current);
@@ -827,7 +830,7 @@ export function NetworkMap({
     for (const pl of study.places ?? []) {
       if (pl.kind === "stop") placeByNode.set(pl.node_id, pl);
     }
-    for (const sf of showTransit && !browsing ? stopFeatures : []) {
+    for (const sf of showTransit && !browsing && mapZoom >= 15 ? stopFeatures : []) {
       const coords = sf.geometry.coordinates as [number, number];
       if (!Array.isArray(coords) || coords.length < 2) continue;
       const p = sf.properties ?? {};
@@ -878,7 +881,7 @@ export function NetworkMap({
       }
     }
 
-  }, [study, baseGeometries, mumbai, proxyFacilities, showTransit, showWalk, colors, dark, browsing, onSelectFromPlace, onSelectToPlace]);
+  }, [mapZoom, study, baseGeometries, mumbai, proxyFacilities, showTransit, showWalk, colors, dark, browsing, onSelectFromPlace, onSelectToPlace]);
 
   // Update base-layer opacity cheaply without rebuilding 3,200+ polylines on trip changes
   useEffect(() => {
@@ -955,6 +958,7 @@ export function NetworkMap({
         weight: isBus ? 4.8 : 5.5,
         dashArray: isBus ? "14, 6, 3, 6" : "7, 5",
         opacity: 1.0,
+        bubblingMouseEvents: false,
       })
         .bindTooltip(tipText(`${prefix} · ${title} — ${reasonLabel}`), { sticky: true })
         .addTo(overlayGroup);
@@ -1026,6 +1030,7 @@ export function NetworkMap({
         color: dark ? "#00e676" : colors.open,
         weight: 5.5,
         opacity: 0.96,
+        bubblingMouseEvents: false,
       })
         .bindTooltip(tipText(`REOPENED · ${title}`), { sticky: true })
         .addTo(overlayGroup);
@@ -1158,6 +1163,7 @@ export function NetworkMap({
           weight: isRide ? 5.5 : 4.6,
           dashArray,
           opacity: 1.0,
+          bubblingMouseEvents: false,
         })
           .bindTooltip(tipText(parts.join(" · ")), { sticky: true })
           .addTo(overlayGroup);
@@ -1173,11 +1179,20 @@ export function NetworkMap({
           const nearby = type==="police" ? selectedAltRoute.nearby_police : selectedAltRoute.nearby_hospitals;
           for(const item of (nearby ?? []).slice(0,maxPois)) {
             if(taken.has(item.id))continue;
-            L.marker(lonLatToLatLng(item.coords), {
+            const poiMarker = L.marker(lonLatToLatLng(item.coords), {
               icon:L.divIcon({className:"poi-badge "+type,html:type==="police"?"<span>P</span>":"<span>H</span>",iconSize:[badgeSize,badgeSize],iconAnchor:[badgeSize/2,badgeSize/2]}),
-              title:item.name,zIndexOffset:110
+              title:item.name,zIndexOffset:110,bubblingMouseEvents:false
             }).bindTooltip(tipText(item.name+" · "+item.distance_m+" m straight-line"),{direction:"top"})
               .on("click",()=>journeyMap.onGo(item.id)).addTo(overlayGroup);
+            const poiEl = poiMarker.getElement();
+            if (poiEl) {
+              poiEl.addEventListener("keydown", e => {
+                if (e.key !== "Enter" && e.key !== " ") return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (!e.repeat) journeyMap.onGo(item.id);
+              });
+            }
           }
         }
       }
@@ -1224,6 +1239,7 @@ export function NetworkMap({
           weight: 2.8,
           fillColor: ms.color,
           fillOpacity: 1,
+          bubblingMouseEvents: false,
         })
           .bindTooltip(tipText(ms.label), { sticky: true })
           .addTo(overlayGroup);
@@ -1246,6 +1262,7 @@ export function NetworkMap({
               weight: 2.2,
               fillColor: "#7c3aed",
               fillOpacity: 1,
+              bubblingMouseEvents: false,
             })
               .bindTooltip(tipText(`Unique path vs ${otherRoutes.length} shown alternative${otherRoutes.length === 1 ? "" : "s"}`), { sticky: true })
               .addTo(overlayGroup);
@@ -1303,6 +1320,7 @@ export function NetworkMap({
           weight: 5,
           dashArray,
           opacity: 0.98,
+          bubblingMouseEvents: false,
         })
           .bindTooltip(tipText(details.join(" · ")), { sticky: true })
           .addTo(overlayGroup);
@@ -1375,6 +1393,8 @@ export function NetworkMap({
       activeToPlace?.coords ?? study.facilities.find((f) => f.id === selectedFacilityId)?.coords ?? null;
 
     const sitePosition = pinnedEndCoords ? place(pinnedEndCoords, true, Boolean(pinnedFacilityId && times && timeLimit && within(times[pinnedFacilityId], timeLimit))) : undefined;
+    // Reserve the upper teardrop body of endpointIcon(false) so pins never slide underneath it.
+    if (sitePosition) occupied.push(map.latLngToLayerPoint(sitePosition).subtract([0, 14]));
     const startPosition = pinnedStartCoords ? place(pinnedStartCoords, true) : undefined;
     // Keep permanent endpoint labels clear of closures and other markers.
     const labelRight = (position:L.LatLng, preferRight:boolean) => {
@@ -1529,7 +1549,7 @@ export function NetworkMap({
       const title = time?.minutes != null
         ? f.name + " · " + time.minutes.toFixed(1) + " min · " + (inRange ? "within " : "over ") + timeLimit + " min"
         : f.name;
-      const icon = pinned ? endpointIcon(false) : makeFacilityIcon(f.category, state, false);
+      const icon = pinned ? endpointIcon(pinnedStart) : makeFacilityIcon(f.category, state, false);
       if (inRange) icon.options.className += " within-limit";
       const m = L.marker(
         pinnedStart && startPosition ? startPosition : pinnedEnd && sitePosition ? sitePosition : nearby.get(f.id) ?? place(f.coords, false),
@@ -1549,21 +1569,18 @@ export function NetworkMap({
     if (activeFromPlace?.kind === "stop" && startPosition) {
       const m = L.marker(startPosition, {
         title: `Start: ${activeFromPlace.display_name}`,
-        icon: makeOriginIcon("connected", true),
+        icon: endpointIcon(true),
         zIndexOffset: 520,
+        bubblingMouseEvents: false,
       }).bindTooltip(tipText(`Start stop: ${activeFromPlace.display_name}`), { direction: "top" }).addTo(markerGroup);
       pinLabel(m, activeFromPlace.name, true);
     }
     if (activeToPlace?.kind === "stop" && sitePosition && activeToPlace.place_id !== activeFromPlace?.place_id) {
       const m = L.marker(sitePosition, {
         title: `Destination: ${activeToPlace.display_name}`,
-        icon: L.divIcon({
-          className: "point stop-dest pinned",
-          html: "<span></span>",
-          iconSize: [22, 22],
-          iconAnchor: [11, 11],
-        }),
+        icon: endpointIcon(false),
         zIndexOffset: 520,
+        bubblingMouseEvents: false,
       }).bindTooltip(tipText(`Destination stop: ${activeToPlace.display_name}`), { direction: "top" }).addTo(markerGroup);
       pinLabel(m, activeToPlace.name, false);
     }
@@ -1625,17 +1642,67 @@ export function NetworkMap({
       <div className="map-container-wrap">
         <div ref={hostRef} className="leaflet-host" role="region"
           aria-label="Study network map. Use Trip Explorer or Detailed comparison to select locations with the keyboard."/>
-        {!!study.places?.length && <div className="facility-actions">
-          <button aria-pressed={browsing} onClick={()=>{setExpanded(false);journeyMap.onFinder()}}>Facilities</button>
-          <button onClick={()=>{setExpanded(false);journeyMap.onFinder(true)}}>✚ Emergency</button>
-        </div>}
-        {journeyMap.incidents && <div className="traffic-note" role="status">
-          <div>{!journeyMap.traffic?"Checking traffic…":journeyMap.traffic.status==="current"
-            ? "TomTom · "+journeyMap.traffic.incidents.length+" reported incidents · "+localTime(journeyMap.traffic.checked!)
-            : "Traffic incidents unavailable"}
-          <small>Map overlay only · travel times unchanged</small></div>
-          <button aria-label="Close traffic overlay" onClick={()=>journeyMap.setIncidents(false)}>×</button>
-        </div>}
+        <div className="map-left-stack">
+          {!!study.places?.length && <div className="facility-actions">
+            <button aria-pressed={browsing} onClick={()=>{setExpanded(false);journeyMap.onFinder()}}>Facilities</button>
+            <button onClick={()=>{setExpanded(false);journeyMap.onFinder(true)}}>✚ Emergency</button>
+          </div>}
+          {journeyMap.incidents && <div className="traffic-note" role="status">
+            <div>{!journeyMap.traffic?"Checking traffic…":journeyMap.traffic.status==="current"
+              ? "TomTom · "+journeyMap.traffic.incidents.length+" reported incidents · "+localTime(journeyMap.traffic.checked!)
+              : journeyMap.traffic.status==="unconfigured"
+                ? "Traffic incidents unconfigured"
+                : "Traffic incidents unavailable"}
+            <small>Map overlay only · travel times unchanged</small></div>
+            <button aria-label="Close traffic overlay" onClick={()=>journeyMap.setIncidents(false)}>×</button>
+          </div>}
+          {!layers && !showLegend && (target || preview || times || (evidence && (showLighting || showSteps))) &&
+            <div className="planning-key">
+              {preview && <div className="planning-target backup-key">
+                <span role="status">Backup · Without {preview.suspended.join(" + ")}</span>
+                <button className="icon-button" aria-label="Close backup preview" onClick={onClosePreview}><X/></button>
+              </div>}
+              {times && timeLimit && <div className="planning-counts reach-key" role="status">
+                <span>{showSites ? Object.values(times).filter(t=>within(t,timeLimit)).length + " within " + timeLimit + " min"
+                  : "Enable all locations to see rings"}</span>
+              </div>}
+              {target && <div className="planning-target">
+                <i className="line-key strengthening" aria-hidden="true"/>
+                <span role="status">#{target.entry.rank} {displayAsset(target.entry.label)}{!target.bounds && " · No geometry"}</span>
+                {onClearPlanningTarget && <button className="icon-button" aria-label="Clear infrastructure highlight"
+                  title="Clear infrastructure highlight" onClick={()=>{
+                    onClearPlanningTarget();
+                    layerButton.current?.focus({ preventScroll: true });
+                  }}><X/></button>}
+              </div>}
+              {evidence && (showLighting || showSteps) && (() => {
+                const useTrips = Boolean(!preview && tripsData);
+                const activeWalk = useTrips
+                  ? (selectedAltRoute ? selectedAltRoute.edges.filter(edge => edge.kind === "walk") : [])
+                  : walk;
+                const activeTagCount = (ids: Set<string>) =>
+                  activeWalk.filter(edge => ids.has(edge.edge_id)).length;
+                const hasRoute = useTrips
+                  ? Boolean(selectedAltRoute)
+                  : trip?.status === "reachable";
+                const statusLabel = hasRoute
+                  ? activeWalk.length + " walk links"
+                  : useTrips ? tripsData?.status : trip?.status;
+                return <div role="status" className="planning-counts">
+                  {statusLabel && <strong>Trip · {statusLabel}</strong>}
+                  {showLighting && <span><i className="line-key lighting" aria-hidden="true"/>Tagged lit
+                    {hasRoute && <b>{activeTagCount(evidence.lighting.ids)}</b>}
+                  </span>}
+                  {showLighting && hasRoute && <span>Lighting unknown
+                    <b>{activeWalk.length - activeTagCount(evidence.lighting.ids)}</b>
+                  </span>}
+                  {showSteps && <span><i className="line-key stairs" aria-hidden="true"/>Stairs{avoidSteps && " (excluded)"}
+                    {hasRoute && <b>{activeTagCount(evidence.stairs.ids)}</b>}
+                  </span>}
+                </div>;
+              })()}
+            </div>}
+        </div>
         <div className="map-toolbar">
           <div className="state-tabs" role="group" aria-label="Map view">
             {(["baseline","disrupted","recovered"] as const).map((tab,i)=>
@@ -1696,52 +1763,6 @@ export function NetworkMap({
           <label><input type="checkbox" checked={showSites} onChange={e=>setShowSites(e.target.checked)}/>All locations and facilities</label>
           <p className="muted">Pinned endpoints and disruption markers stay visible.</p>
         </div>}
-        {!layers && !showLegend && (target || preview || times || (evidence && (showLighting || showSteps))) &&
-          <div className="planning-key">
-            {preview && <div className="planning-target backup-key">
-              <span role="status">Backup · Without {preview.suspended.join(" + ")}</span>
-              <button className="icon-button" aria-label="Close backup preview" onClick={onClosePreview}><X/></button>
-            </div>}
-            {times && timeLimit && <div className="planning-counts reach-key" role="status">
-              <span>{showSites ? Object.values(times).filter(t=>within(t,timeLimit)).length + " within " + timeLimit + " min"
-                : "Enable all locations to see rings"}</span>
-            </div>}
-            {target && <div className="planning-target">
-              <i className="line-key strengthening" aria-hidden="true"/>
-              <span role="status">#{target.entry.rank} {displayAsset(target.entry.label)}{!target.bounds && " · No geometry"}</span>
-              {onClearPlanningTarget && <button className="icon-button" aria-label="Clear infrastructure highlight"
-                title="Clear infrastructure highlight" onClick={()=>{
-                  onClearPlanningTarget();
-                  layerButton.current?.focus({ preventScroll: true });
-                }}><X/></button>}
-            </div>}
-            {evidence && (showLighting || showSteps) && (() => {
-              const useTrips = Boolean(!preview && tripsData);
-              const activeWalk = useTrips
-                ? (selectedAltRoute ? selectedAltRoute.edges.filter(edge => edge.kind === "walk") : [])
-                : walk;
-              const activeTagCount = (ids: Set<string>) =>
-                activeWalk.filter(edge => ids.has(edge.edge_id)).length;
-              const hasRoute = useTrips
-                ? Boolean(selectedAltRoute)
-                : trip?.status === "reachable";
-              const statusLabel = hasRoute
-                ? activeWalk.length + " walk links"
-                : useTrips ? tripsData?.status : trip?.status;
-              return <div role="status" className="planning-counts">
-                {statusLabel && <strong>Trip · {statusLabel}</strong>}
-                {showLighting && <span><i className="line-key lighting" aria-hidden="true"/>Tagged lit
-                  {hasRoute && <b>{activeTagCount(evidence.lighting.ids)}</b>}
-                </span>}
-                {showLighting && hasRoute && <span>Lighting unknown
-                  <b>{activeWalk.length - activeTagCount(evidence.lighting.ids)}</b>
-                </span>}
-                {showSteps && <span><i className="line-key stairs" aria-hidden="true"/>Stairs{avoidSteps && " (excluded)"}
-                  {hasRoute && <b>{activeTagCount(evidence.stairs.ids)}</b>}
-                </span>}
-              </div>;
-            })()}
-          </div>}
         {loadingTiles && <span className="map-message tile-loading" role="status">Loading {base==="satellite"?"satellite":"street"} tiles…</span>}
         {!study.features?.features?.length && <span className="map-message" role="status">No network geometry for this study.</span>}
         <div className="map-tools">
@@ -1759,7 +1780,7 @@ export function NetworkMap({
             {journeyMap.onNext && <button onClick={journeyMap.onNext} aria-label="Next map instruction">Next</button>}
             <button onClick={journeyMap.onStop} aria-label="End map guidance">End</button></div>
         </div> : !browsing && tripSummary(() => setExpanded(false))}
-        <button ref={legendButton} className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" aria-expanded={showLegend}>
+        <button ref={legendButton} className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" title="Map legend" aria-expanded={showLegend}>
           <ListFilter/> <span>Legend</span> <ChevronDown/>
         </button>
         {showLegend && <div className="map-legend" aria-label="Map symbology legend">
@@ -1774,7 +1795,8 @@ export function NetworkMap({
             <span><i className="line-key closure"/>Walk/road closed ×</span>
             <span><i className="line-key bus-closure"/>Bus suspended ×</span>
             <span><i className="line-key reopen"/>Reopened ✓</span>
-            {selectedAltRoute && <span><i className="stop-key board"/>Board / <i className="stop-key alight"/>Alight</span>}
+            {selectedAltRoute && <span><i className="stop-key board"/>Board / <i className="stop-key alight"/>Alight / <i className="stop-key xfer"/>Transfer</span>}
+            {journeyMap.incidents && <span><i className="line-key incident"/>Traffic incident</span>}
             {evidence && showLighting && <span><i className="line-key lighting"/>Tagged lit</span>}
             {evidence && showSteps && <span><i className="line-key stairs"/>Mapped stairs</span>}
             {target && <span><i className="line-key strengthening"/>Selected asset</span>}
@@ -1785,7 +1807,7 @@ export function NetworkMap({
           </div>
           {evidence && (showLighting || showSteps) && <p className="muted">Counts refer to walk links on the selected trip. Untagged links have unknown conditions.</p>}
           <p>◆ Isolated · △ Partial zone loss<br/>× Lost site · ⊘ Closed or unreachable</p>
-          <p className="muted">Blue dots show walking. Amber marks approximate access. Grey lines show alternatives. Leader lines connect offset symbols to their anchors. Bus paths without GTFS shapes are estimated or schematic.</p>
+          <p className="muted">Blue circle marks Start and red pin marks End. Blue dots show walking. Amber marks approximate access. Coloured alternative lines show other routes; a purple dot marks where the selected path differs. Leader lines connect offset symbols to their anchors. Bus paths without GTFS shapes are estimated or schematic.</p>
           {proxyFacilities && <p className="muted">{study.facilities.length} facilities are routing proxies with unverified entrances. Tilak Bridge closures affect walking links only.</p>}
         </div>}
       </div>

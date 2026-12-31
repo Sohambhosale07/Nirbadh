@@ -372,8 +372,10 @@ def _summarize_safety(
         notes.append(f"{lit_pct}% of mapped street walking is tagged lit (OSM lit=yes).")
     elif lit_pct >= 20:
         notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_disp:.1f} min is lighting-unknown.")
-    elif lit_pct == 0:
+    elif lit_pct == 0 and not lit_ids:
         notes.append(f"Lighting unknown on all {walk_unknown_disp:.1f} min of mapped street walking (OSM lacks lit tags here) — verify on site at night.")
+    elif lit_pct == 0:
+        notes.append(f"Less than 0.5% of mapped street walking is tagged lit ({walk_lit_disp:.1f} min lit, {walk_unknown_disp:.1f} min unknown) — verify on site at night.")
     else:
         notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_disp:.1f} min is lighting-unknown — use extra caution at night.")
 
@@ -510,7 +512,8 @@ def _build_legs(
         )
         boundary_crossed = False
         if can_merge:
-            legs[-1]["minutes"] = round(legs[-1]["minutes"] + e.minutes, 3)
+            legs[-1]["_raw_minutes"] += e.minutes
+            legs[-1]["minutes"] = round(legs[-1]["_raw_minutes"], 3)
             legs[-1]["edge_ids"].append(e.id)
             if fid:
                 legs[-1]["feature_ids"].append(fid)
@@ -525,6 +528,7 @@ def _build_legs(
                 "service_name": svc,
                 "direction": direction,
                 "minutes": round(e.minutes, 3),
+                "_raw_minutes": float(e.minutes),
                 "from_node": e.start,
                 "to_node": e.end,
                 "edge_ids": [e.id],
@@ -536,6 +540,8 @@ def _build_legs(
                 "street_names": street_names,
             })
             ride_keys.append(cur_ride_key)
+    for leg in legs:
+        leg.pop("_raw_minutes", None)
     return legs
 
 
@@ -564,14 +570,15 @@ def find_alternate_routes(
     blocked_targets = {causes[fid].target for fid in active_set if fid in causes}
     blocked_targets.update(blocked_assets)
 
-    # Collect deduplicated blocked segments for road-following red highlight on the map
+    # Collect deduplicated blocked segments (including vehicle-only ways when network_edges is passed)
     seen_blocked_fids: set[str] = set()
     blocked_segments: list[dict[str, Any]] = []
     fmap = features_by_id or {}
-    for edge in study.edges:
+    scan_edges = network_edges if network_edges is not None else study.edges
+    for edge in scan_edges:
         if edge.targets & blocked_targets:
             meta = raw_edges.get(edge.id, {})
-            fid = meta.get("feature_id")
+            fid = meta.get("feature_id") or (edge.asset if edge.asset.startswith("osm:way:") else None)
             if not fid or fid in seen_blocked_fids:
                 continue
             seen_blocked_fids.add(fid)
@@ -582,7 +589,7 @@ def find_alternate_routes(
                 "asset": edge.asset,
                 "kind": edge.kind,
                 "service_name": meta.get("service_name"),
-                "label": str(fprops.get("label") or meta.get("service_name") or edge.asset),
+                "label": str(fprops.get("label") or meta.get("road") or meta.get("service_name") or edge.asset),
             })
 
     if to_facility is not None:
@@ -631,7 +638,15 @@ def find_alternate_routes(
 
     affected_by_disaster = False
     if blocked_targets:
-        unblocked_fastest = _dijkstra_path(from_node, target_set, all_outgoing, edge_map)
+        if travel in ("bus", "car") and network_edges is not None:
+            from . import navigation
+            unblocked_fastest = navigation.search(network_edges, frozenset(), from_node, travel)(
+                {"entrance_nodes": tuple(to_nodes)}
+            )
+        else:
+            unblocked_fastest = _dijkstra_path(
+                from_node, target_set, all_outgoing, edge_map, walk_only=(travel == "walk")
+            )
         if unblocked_fastest is not None:
             affected_by_disaster = any(bool(e.targets & blocked_targets) for e in unblocked_fastest)
 
@@ -640,7 +655,6 @@ def find_alternate_routes(
     if fastest is None:
         return {
             "status": "no path",
-            "affected_by_disaster": affected_by_disaster,
             "routes": [],
             "total_found": 0,
             "has_more": False,

@@ -7,11 +7,12 @@ export type Guidance = {
   from:string;
   loading:boolean;
   error:string|null;
+  ignoreEmpty?:boolean;
   reroute:(id:string)=>void;
 };
 
 export function useGps(options:Guidance,steps:Step[]) {
-  const {enabled,scope,from,loading,error,reroute}=options;
+  const {enabled,scope,from,loading,error,ignoreEmpty=false,reroute}=options;
   const [fix,setFix]=useState<Fix|null>(null);
   const [tracking,track]=useState(false);
   const [status,say]=useState("");
@@ -37,8 +38,9 @@ export function useGps(options:Guidance,steps:Step[]) {
     if(start!==from)reroute(start);
   }
   useEffect(()=>{
-    if(!enabled || (session && !active))stopLocation();
-  },[enabled,session,active]);
+    if(session && (!enabled || !active))stopLocation("GPS guidance stopped.");
+    else if(!enabled && tracking)stopLocation("GPS stopped.");
+  },[enabled,session,active,tracking]);
 
   useEffect(()=>{
     if(!tracking)return;
@@ -64,6 +66,7 @@ export function useGps(options:Guidance,steps:Step[]) {
         return;
       }
       if(!reliable(next,Date.now())){
+        clearTimeout(expiry);
         expire();
         return;
       }
@@ -96,6 +99,7 @@ export function useGps(options:Guidance,steps:Step[]) {
 
   useEffect(()=>{
     if(!active || loading)return;
+    if(ignoreEmpty && !error && !steps.length)return;
     if(error || !steps.length){
       stopLocation(error?"GPS guidance ended. Route request failed.":"GPS guidance ended. No route from the new position.");
       return;

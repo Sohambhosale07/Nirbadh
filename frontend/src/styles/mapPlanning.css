@@ -5,14 +5,11 @@
 .map-panel .planning-layers i {margin-left:auto}
 
 .map-panel .planning-key {
-  position:absolute;
-  z-index:1;
-  left:18px;
-  top:72px;
+  position:static;
   display:grid;
   justify-items:start;
   gap:6px;
-  max-width:min(300px,calc(100% - 92px));
+  max-width:min(300px,100%);
   pointer-events:none;
   font-size:12px;
   line-height:1.4;
@@ -24,6 +21,7 @@
   background:var(--glass);
   color:var(--ink);
   box-shadow:var(--shadow);
+  pointer-events:auto;
 }
 .planning-key i {flex:none}
 .planning-target,
@@ -40,6 +38,3 @@
 .planning-counts {display:grid;gap:3px;padding:7px 12px}
 .planning-counts b {margin-left:auto}
 .planning-counts strong {color:var(--text-muted);font-weight:570}
-@container (max-width:525px) {
-  .map-panel .planning-key {top:58px;left:10px;max-width:calc(100% - 70px)}
-}

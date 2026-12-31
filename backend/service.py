@@ -946,7 +946,7 @@ class StudyService:
             self._route_cache.popitem(last=False)
         return response
 
-    def trips(self, req: dict[str, Any]) -> dict[str, Any]:
+    def trips(self, req: dict[str, Any], *, preloaded_speeds: dict[str, float] | None = None) -> dict[str, Any]:
         request_id = req["request_id"]
         loaded = self.require_loaded(request_id=request_id)
 
@@ -1012,12 +1012,21 @@ class StudyService:
         if run_id is not None:
             if scenario_obj is not None or req.get("blocked_assets"):
                 raise APIError(409, "Trip overlays cannot use a recovery run", field="run_id", request_id=request_id)
+            matched_slots: int | None = None
             for slots in (0, 1, 2):
                 params = CompareRequest(**{**scenario_params, "slots": slots}).model_dump()
                 if self._compute_run_id(loaded, params) == run_id:
+                    matched_slots = slots
                     break
             else:
                 raise APIError(409, "Scenario does not match run_id", field="run_id", request_id=request_id)
+            if req.get("slots") is not None and req["slots"] != matched_slots:
+                raise APIError(
+                    409,
+                    "Scenario slots do not match run_id",
+                    field="slots",
+                    request_id=request_id,
+                )
             if stage == "recovered" and run_id not in self._runs:
                 self.compare(params)
 
@@ -1027,16 +1036,26 @@ class StudyService:
             # Standalone disaster scenarios carry no repair plan: keep them disrupted on both
             # disrupted and recovered stages rather than faking full baseline restoration.
             if stage in {"disrupted", "recovered"}:
-                blocked_assets = tuple(scenario_obj["damaged_assets"])
+                blocked_assets = tuple(sorted(set(scenario_obj["damaged_assets"])))
         elif req.get("blocked_assets"):
             if stage in {"disrupted", "recovered"}:
-                blocked_assets = tuple(req["blocked_assets"])
+                blocked_assets = tuple(sorted(set(req["blocked_assets"])))
         elif stage == "disrupted":
             active_failures = tuple(failure_ids)
         elif stage == "recovered":
             if run_id is None and set_id and set_id != EMPTY_SET_ID:
-                # Standalone repair previews respect explicit slots when supplied, otherwise allow up to 2.
+                # Validate action IDs before running a 2-slot compare so invalid set_ids never churn _runs LRU.
                 max_slots = req["slots"] if req.get("slots") is not None else 2
+                case_action_ids = {a.id for a in _filter_case_actions(loaded.actions, frozenset(failure_ids))}
+                raw_parts = [p for p in set_id.split("+") if p]
+                if (
+                    not raw_parts
+                    or len(raw_parts) > max_slots
+                    or len(set(raw_parts)) != len(raw_parts)
+                    or set_id != "+".join(sorted(raw_parts))
+                    or any(aid not in case_action_ids for aid in raw_parts)
+                ):
+                    raise APIError(404, f"Unknown set_id: {set_id!r}", field="set_id", request_id=request_id)
                 params = CompareRequest(**{**scenario_params, "slots": max_slots}).model_dump()
                 run_id = self.compare(params)["run_id"]
             active_failures = tuple(failure_ids)
@@ -1058,10 +1077,13 @@ class StudyService:
                     plan = run.set_to_plan[target]
                     active_failures = tuple(sorted(run.comparison.rows[plan].recovered.state.active))
 
-        speeds = {}
+        speeds: dict[str, float] = {}
         if req.get("use_traffic") and loaded.trip_planner and travel in {"car", "fastest"}:
-            rows = conditions.observations(loaded.places_index)["speeds"]
-            speeds = {key: row["value"] for key, row in rows.items()}
+            if preloaded_speeds is not None:
+                speeds = preloaded_speeds
+            else:
+                rows = conditions.observations(loaded.places_index)["speeds"]
+                speeds = {key: row["value"] for key, row in rows.items()}
         cache_key = (
             loaded.study_sha256, travel, tuple(sorted(speeds.items())),
             from_id,
@@ -1110,6 +1132,13 @@ class StudyService:
             if profile == "car" and travel == "fastest":
                 result["total_found"] += part["total_found"]
                 result["affected_by_disaster"] = result.get("affected_by_disaster", False) or part.get("affected_by_disaster", False)
+                seen_fids = {seg["feature_id"] for seg in result.get("blocked_segments", [])}
+                merged_segs = list(result.get("blocked_segments", []))
+                for seg in part.get("blocked_segments", []):
+                    if seg["feature_id"] not in seen_fids:
+                        seen_fids.add(seg["feature_id"])
+                        merged_segs.append(seg)
+                result["blocked_segments"] = merged_segs
             else:
                 result = part
             if profile == "car" and speeds:

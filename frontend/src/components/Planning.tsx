@@ -163,7 +163,7 @@ export function StrengtheningList({ evidence, target, onSelect }: {
       <p>Rank by complete zone isolations prevented, then trips kept reachable, then minutes saved on trips possible both ways. Equal scores share a rank.</p>
       <p>Standard routing, equal case weights. Totals count repeated events across cases. They do not predict passenger numbers, costs or failure probabilities.</p>
     </details>
-    <p className="prevention-key">Totals over {ranking[0].cases} tests per link · independent of the current severity and repair budget</p>
+    {ranking.length > 0 && <p className="prevention-key">Totals over {ranking[0].cases} tests per link · independent of the current severity and repair budget</p>}
     <ol>
       {ranking.map(row => <li key={row.target}>
         <button aria-pressed={target === row.target} onClick={() => onSelect(target === row.target ? null : row.target)}>

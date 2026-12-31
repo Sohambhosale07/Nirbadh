@@ -1,6 +1,6 @@
 # Vercel Full-Stack Deployment Guide (Frontend + FastAPI Backend)
 
-This guide deploys **both** the React/Vite dashboard and the Python FastAPI backend for **NIRBADH** on a single **Vercel Hobby** `.vercel.app` URL — **₹0/month, no card details, no CORS setup, no Render sleep delays**. Local single-process offline mode (`python -m backend --study data/derived/mumbai/study.json`) remains completely unchanged.
+This guide deploys **both** the React/Vite dashboard and the Python FastAPI backend for **NIRBADH** on a single **Vercel Hobby** `.vercel.app` URL — **₹0/month, no card details, no CORS setup, no Render sleep delays**. Local single-process offline mode (`python -m backend --study data/studies/mumbai/study.json`) remains completely unchanged.
 
 ---
 
@@ -11,11 +11,12 @@ Checked locally via `python -m scripts.check_vercel_deploy`:
 | Metric | Measured Value | Vercel Hobby Limit | Fits? |
 |---|---:|---:|---|
 | Frozen Mumbai `data/studies/mumbai/study.json` | `5,095,182` bytes (`4.86 MB`) | `250 MB` function bundle | Yes |
-| `GET /study` plain JSON | `2,853,721` bytes (`2.72 MB`) | `4.5 MB` response cap | Yes |
-| `GET /study` gzipped wire size | `302,989` bytes (`295.9 KB`) | `4.5 MB` response cap | Yes |
-| Peak backend RAM (9 comparisons + 9 routes) | `~95 MB` | `2 GB` function memory | Yes (~20× headroom) |
-| Frontend `dist` total | `~3.82 MB` | Static CDN | Yes |
-| Frontend source (excl. `node_modules`/`dist`) | `~3.40 MB` | `100 MB` CLI upload | Yes |
+| Companion files (`planning.json`, `trip_planner.json`, `vehicle.json`, `NOTICE.txt`) | `7,075` + `107,254` + `318,781` + `7,056` bytes | `250 MB` function bundle | Yes |
+| `GET /study` plain JSON | `2,977,823` bytes (`2.98 MB`) | `4.5 MB` response cap | Yes |
+| `GET /study` gzipped wire size | `322,985` bytes (`315.4 KB`) | `4.5 MB` response cap | Yes |
+| Peak backend RAM (9 comparisons + 9 routes + `/trips`/`/conditions`) | `180.1 MB` | `2 GB` function memory | Yes (~11× headroom) |
+| Frontend `dist` total | `~4.50 MB` | Static CDN | Yes |
+| Frontend source (excl. `node_modules`/`dist`) | `~4.18 MB` | `100 MB` CLI upload | Yes |
 
 > Local verification only. Vercel cold-start latency (~2–4 s) and serverless instance reuse depend on live Vercel infrastructure.
 
@@ -23,13 +24,13 @@ Checked locally via `python -m scripts.check_vercel_deploy`:
 
 ## 2. How to Deploy (3 Steps)
 
-1. Merge the `sachin/deploy-vercel` pull request into **`main`** on GitHub.
+1. Push your `sachin/` branch and merge the pull request into **`main`** on GitHub.
 2. Sign in to [Vercel](https://vercel.com) with GitHub → **Add New… → Project** → import **`Sohambhosale07/Nirbadh`**.
 3. Leave **Root Directory** as the repository root (`.`). Vercel reads `vercel.json` automatically:
    - `installCommand`: `npm --prefix frontend ci`
    - `buildCommand`: `npm --prefix frontend run build`
    - `outputDirectory`: `frontend/dist`
-   - Python API entrypoint: `api/index.py` (with `requirements.txt` and `data/studies/mumbai/study.json` bundled via `includeFiles`)
+   - Python API entrypoint: `api/index.py` (with `requirements.txt`, `data/studies/mumbai/**`, and backend modules bundled via `includeFiles`)
    - **No environment variables required** and **zero CORS configuration needed** (same origin). Live data is optional, see section 4.
 4. Click **Deploy**.
 
@@ -65,7 +66,7 @@ Without these settings the site shows modelled estimates and says so.
 
 ## 5. Honest Operational & Licensing Notes
 
-- **Stateless serverless cache:** On Vercel, a cold serverless instance does not share the previous instance's in-memory `run_id` cache. `frontend/src/App.tsx` already handles this automatically: if `POST /route` returns `404` for `run_id`, the UI silently re-runs `POST /compare` once and retries `POST /route`.
+- **Stateless serverless cache:** On Vercel, a cold serverless instance does not share the previous instance's in-memory `run_id` cache. `POST /route` and `POST /trips` validate run identity and reconstruct Mumbai runs deterministically when scenario parameters are supplied; if `POST /route` returns `404` for an older `run_id`-only request, `frontend/src/App.tsx` silently re-runs `POST /compare` once and retries `POST /route`.
 - **Cold starts:** Expect ~2–4 s on the very first request after idle (versus ~45–60 s on Render Free). Warm requests typically return in a fraction of a second.
-- **Data provenance & ODbL 1.0 (Decision D3):** `data/studies/mumbai/study.json` is the unchanged frozen `v1` study (`51c72e19...`), shipped alongside `data/studies/mumbai/NOTICE.txt` providing ODbL 1.0 (`https://opendatacommons.org/licenses/odbl/1-0/`), MIT-0 (`https://spdx.org/licenses/MIT-0.html`), and OSM attribution (`https://www.openstreetmap.org/copyright`). `frontend/public/mumbai-context.json` (`3.02 MB`) is also a derived OpenStreetMap extract (`western-zone-261228`, ODbL 1.0).
+- **Data provenance & ODbL 1.0 (Decision D3):** `data/studies/mumbai/study.json` is the unchanged frozen `v1` study (`51c72e19...`), shipped alongside `data/studies/mumbai/NOTICE.txt` providing ODbL 1.0 (`https://opendatacommons.org/licenses/odbl/1-0/`), MIT-0 (`https://spdx.org/licenses/MIT-0.html`), and OSM attribution (`https://www.openstreetmap.org/copyright`). Companion OSM-derived files `data/studies/mumbai/vehicle.json`, `data/studies/mumbai/planning.json`, `data/studies/mumbai/trip_planner.json`, and `frontend/public/mumbai-context.json` are derived from `western-zone-261228` (ODbL 1.0).
 - **Local offline mode:** Unchanged — run `python -m backend --study data/studies/mumbai/study.json --frontend-dist frontend/dist --host 127.0.0.1 --port 8000` (or `data/derived/mumbai/study.json`).

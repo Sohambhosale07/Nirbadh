@@ -133,8 +133,12 @@
 .poi-key { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 999px; font-style: normal; font-weight: 800; font-size: 9px; color: #fff; flex: none }
 .poi-key.police { background: #1d4ed8 }
 .poi-key.hospital { background: #b91c1c }
-.line-key.lit-glow { border-top: 0; background: #facc15; height: 5px }
-.line-key.crowd-glow { border-top: 0; background: #f97316; height: 5px }
+.line-key.lit-glow { border-top: 0; background: #ca8a04; border: 1px solid #713f12; height: 6px }
+[data-theme=dark] .line-key.lit-glow { background: #facc15; border-color: #fde047 }
+.line-key.crowd-glow { border-top: 0; background: #c2410c; height: 5px }
+[data-theme=dark] .line-key.crowd-glow { background: #fb923c }
+.line-key.incident { border-top: 4px solid #9333ea }
+[data-theme=dark] .line-key.incident { border-top-color: #c084fc }
 .scen-meta { font-weight: 600; display: block; margin-top: 2px }
 .scen-meta.sev-critical { color: #b91c1c }
 .scen-meta.sev-severe { color: #c2410c }
@@ -153,15 +157,26 @@ dialog.scenario-index > div { flex: 1; min-height: 0; max-height: 100%; overflow
 .stop-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; margin: 0 2px; vertical-align: middle }
 .stop-key.board { background: #059669 }
 .stop-key.alight { background: #d97706 }
+.stop-key.xfer { background: #0f172a }
+[data-theme=dark] .stop-key.xfer { background: #e2e8f0; border-color: #0f172a }
 .point.stop-dest span { display: block; width: 14px; height: 14px; margin: 4px; border-radius: 4px; background: #d97706; border: 2px solid #fff; box-shadow: 0 0 0 2px #0f172a }
-.stop-popup { display: grid; gap: 6px; min-width: 155px; font-size: 12px }
+.stop-popup { display: grid; gap: 6px; min-width: 155px; font-size: 12px; color: var(--ink) }
 .stop-popup-actions { display: flex; gap: 6px }
-.stop-popup-actions button { flex: 1; padding: 5px 8px; border-radius: 5px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 11px; font-weight: 600; cursor: pointer }
-.stop-popup-actions button:hover { background: #e2e8f0 }
+.stop-popup-actions button { flex: 1; padding: 6px 8px; min-height: 34px; border-radius: 6px; border: 1px solid var(--control, #cbd5e1); background: var(--well, #f8fafc); color: var(--ink, #0f172a); font-size: 11px; font-weight: 600; cursor: pointer }
+.stop-popup-actions button:hover { background: var(--hover, #e2e8f0) }
+.map-panel .leaflet-popup-content-wrapper,
+.map-panel .leaflet-popup-tip { background: var(--panel); color: var(--ink); border: 1px solid var(--edge); box-shadow: var(--shadow) }
+.map-panel .leaflet-popup-tip { border-top: 0; border-left: 0 }
+.map-panel .leaflet-container a.leaflet-popup-close-button { color: var(--text-muted) }
+.map-panel .leaflet-container a.leaflet-popup-close-button:hover { color: var(--ink) }
 .core-scope-pill { padding: 2px 8px; border-radius: 999px; background: var(--warning-bg); color: var(--gold); font-size: 11px; font-weight: 650 }
 .mobile-jump-nav { display: none }
 @media (max-width: 735px) {
-  .mobile-jump-nav { display: flex; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 40; overflow-x: auto }
-  .mobile-jump-nav button { flex: 1 0 auto; min-height: 34px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--well); color: var(--copy); font-size: 12px; font-weight: 600; cursor: pointer }
+  .mobile-jump-nav { display: flex; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 40; overflow-x: auto; height: 52px; align-items: center }
+  .mobile-jump-nav button { flex: 1 0 auto; min-height: 40px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--well); color: var(--copy); font-size: 12px; font-weight: 600; cursor: pointer }
   .mobile-jump-nav button:hover, .mobile-jump-nav button:focus-visible { border-color: var(--accent); color: var(--accent) }
+  .swap-places-btn { min-height: 40px; padding-inline: 12px }
+  .alt-routes-panel, .itinerary, .finder { scroll-margin-top: 108px }
+  #network, .leaflet-container { scroll-margin-top: 52px }
+  .comparison-strip { scroll-margin-top: 56px }
 }

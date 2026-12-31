@@ -8,30 +8,15 @@ Usage (from repository root):
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 
-import uvicorn
-
-from .app import DEFAULT_FRONTEND_DIST, DEFAULT_HAND_STUDY, REPO_ROOT, create_app
-
-
-def load_env(path: Path = REPO_ROOT / ".env") -> None:
-    """Read optional keys for local launches. Variables already set win. Vercel uses its own settings."""
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except FileNotFoundError:
-        return
-    except UnicodeDecodeError:
-        raise SystemExit(f"Save {path.name} as UTF-8 and start again.") from None
-    for line in text.splitlines():
-        name, separator, value = line.partition("=")
-        name = name.strip()
-        if separator and name and not name.startswith("#"):
-            os.environ.setdefault(name, value.strip().strip("\"'"))
+from .app import DEFAULT_FRONTEND_DIST, DEFAULT_HAND_STUDY, create_app
+from .env import load_env
 
 
 def main() -> None:
+    import uvicorn
+
     parser = argparse.ArgumentParser(
         description="Run the Nirbadh local analyst server (Contract C — Proposed)."
     )

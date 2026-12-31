@@ -95,3 +95,16 @@ dispatch instructions, or verified safe/step-free physical routes.
   - For offline, print, or video use where clickable links are unavailable, show
     the plain-text URL https://www.openstreetmap.org/copyright alongside
     "© OpenStreetMap contributors" and "BLRTransit Mumbai GTFS (mdb-3138, MIT-0)".
+
+--------------------------------------------------------------------------------
+5. Companion OSM-Derived Layers (Adjacent to Frozen v1 Study)
+--------------------------------------------------------------------------------
+The following adjacent files derive from the same pinned Geofabrik Western Zone
+extract (western-zone-261228.osm.pbf, ODbL 1.0) and do not modify study.json:
+  - data/studies/mumbai/vehicle.json — connected drivable road graph (8,083
+    nodes, 2,168 ways, one-way tags, illustrative speeds, Tilak Bridge links).
+  - data/studies/mumbai/planning.json — OSM lit/steps tag coverage & rankings.
+  - data/studies/mumbai/trip_planner.json — searchable stops, proxy road-
+    following bus alignments, healthcare/police POIs and synthetic scenarios.
+  - frontend/public/mumbai-context.json — surrounding street/building context
+    for orientation on the local map.

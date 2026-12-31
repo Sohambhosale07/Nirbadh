@@ -396,21 +396,21 @@ class PlaceInfoJSON(BaseModel):
 class TripsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    study_id: str = Field(min_length=1)
-    revision: str = Field(min_length=1)
-    request_id: str = Field(min_length=1)
-    from_id: str = Field(min_length=1)
-    to_id: str = Field(min_length=1)
+    study_id: str = Field(min_length=1, max_length=200)
+    revision: str = Field(min_length=1, max_length=100)
+    request_id: str = Field(min_length=1, max_length=200)
+    from_id: str = Field(min_length=1, max_length=200)
+    to_id: str = Field(min_length=1, max_length=200)
     stage: Literal["baseline", "disrupted", "recovered"] = "disrupted"
-    case_id: str = "BOTH"
+    case_id: str = Field(default="BOTH", min_length=1, max_length=100)
     level: Literal["light", "moderate", "default"] = "default"
     pace: int = 80
     mode: Literal["standard", "avoid_steps"] = "standard"
-    set_id: str | None = None
-    run_id: str | None = None
+    set_id: str | None = Field(default=None, max_length=200)
+    run_id: str | None = Field(default=None, max_length=200)
     slots: int | None = None
-    scenario_id: str | None = None
-    blocked_assets: list[str] | None = None
+    scenario_id: str | None = Field(default=None, max_length=200)
+    blocked_assets: list[str] | None = Field(default=None, max_length=64)
     use_traffic: bool = False
     travel: Literal["mixed", "walk", "bus", "car", "fastest"] = "mixed"
     limit: int = Field(default=12, ge=1, le=20)

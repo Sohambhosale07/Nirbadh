@@ -10,7 +10,7 @@ const day = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",weekday:"sh
 export function MumbaiClock(){
   const [now,setNow]=useState(()=>new Date());
   useEffect(()=>{const id=window.setInterval(()=>setNow(new Date()),10000);return ()=>clearInterval(id)},[]);
-  return <span title="Current time in Mumbai. See Help for the fixed simulation window.">{day.format(now)} · {clock.format(now)} IST</span>;
+  return <span title="Current time in Mumbai. Timetable and study analysis use a fixed window (see Help).">{day.format(now)} · {clock.format(now)} IST · Fixed timetable</span>;
 }
 export function pinPlace(id:string): PlaceInfo {
   const xy=id.split(":").slice(1).map(Number) as XY;
@@ -18,6 +18,14 @@ export function pinPlace(id:string): PlaceInfo {
 }
 export function metres(n:number){return n>=1000?(n/1000).toFixed(2)+" km":Math.round(n)+" m"}
 function bearing(a:XY,b:XY){return Math.atan2((b[0]-a[0])*105200,(b[1]-a[1])*111200)*180/Math.PI}
+function segmentBearing(line:XY[],fromStart:boolean):number|undefined{
+  if(fromStart){
+    for(let i=1;i<line.length;i++)if(distance(line[i-1],line[i])>0)return bearing(line[i-1],line[i]);
+  }else{
+    for(let i=line.length-1;i>0;i--)if(distance(line[i-1],line[i])>0)return bearing(line[i-1],line[i]);
+  }
+  return undefined;
+}
 function directions(route:AlternateRoute, trips:TripsResponse, places:PlaceInfo[]){
   const steps:Step[]=[];
   const name=(id:string)=>places.find(p=>p.node_id===id)?.name ?? "the stop";
@@ -29,12 +37,14 @@ function directions(route:AlternateRoute, trips:TripsResponse, places:PlaceInfo[
     const length=line.slice(1).reduce((total,p,i)=>total+distance(line[i],p),0);
     const bus=e.kind==="ride" && !route.vehicle;
     const road=e.approximate_connector?"approximate access link":bus?e.service_name||"Bus":(e.road && !/^(osm:|Walk to stop|Origin access|Entrance walk)/.test(e.road)?e.road:"local path");
-    const first=line.length>1?bearing(at,line[1]):undefined;
+    const first=segmentBearing(line,true);
     const prev=steps[steps.length-1];
     // A straight-line access link has no trustworthy heading for the first road.
     const continuing=prev?.kind===e.kind && prev.road!=="approximate access link" && !e.approximate_connector;
     const turn=continuing && first!=null && angle!=null ? (first-angle+540)%360-180 : 0;
-    angle=line.length>1?bearing(line[line.length-2],end):undefined;
+    const nextAngle=segmentBearing(line,false);
+    if(nextAngle!=null)angle=nextAngle;
+    else angle=undefined;
     if(prev && prev.kind===e.kind && prev.road===road && (bus || Math.abs(turn)<40)){
       prev.minutes+=e.minutes; prev.length+=length; prev.line.push(...line.slice(1));continue;
     }
@@ -43,7 +53,7 @@ function directions(route:AlternateRoute, trips:TripsResponse, places:PlaceInfo[
     const text=e.kind==="board"?"Wait for and board "+e.service_name+" at "+name(e.start)
       :e.kind==="alight"?"Get off at "+name(e.end)
       :bus?"Ride "+road+(e.direction?" · "+e.direction:"")
-      :e.approximate_connector?"Walk via approximate access":verb+" "+road;
+      :e.approximate_connector?action+" via approximate access":verb+" "+road;
     steps.push({at,line:[...line],length,minutes:e.minutes,kind:e.kind,road,text});
   }
   steps.push({at:trips.to_place.coords,line:[trips.to_place.coords],length:0,minutes:0,kind:"end",road:"",text:"Arrive at "+trips.to_place.name});

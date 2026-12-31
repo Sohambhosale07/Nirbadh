@@ -1,5 +1,6 @@
 """Serve the built UI with synthetic GPS fixes on a separate loopback port for manual QA."""
 from pathlib import Path
+import re
 
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -31,13 +32,20 @@ fixture = """
   Object.defineProperty(navigator,"geolocation",{value:{
     watchPosition(ok,error){
       let count=0;
+      let timer;
       function emit(){
-        if(sample.value==="denied"){error({code:1});return}
+        if(sample.value==="denied"){
+          clearInterval(timer);
+          timers.delete(timer);
+          state.textContent="Denied";
+          error({code:1,PERMISSION_DENIED:1,message:"Permission denied"});
+          return;
+        }
         const [longitude,latitude]=sample.value.split(",").map(Number);
         state.textContent="Fix "+(++count);
         ok({timestamp:Date.now(),coords:{longitude,latitude,accuracy:6}});
       }
-      const timer=setInterval(emit,2100);
+      timer=setInterval(emit,2100);
       timers.set(timer,true);
       emit();
       return timer;
@@ -54,11 +62,18 @@ fixture = """
 
 @app.get("/")
 def preview():
-    html = (DIST / "index.html").read_text(encoding="utf8")
-    return HTMLResponse(html.replace("<body>", "<body>" + fixture))
+    index_path = DIST / "index.html"
+    if not index_path.is_file():
+        return HTMLResponse("Build frontend/dist first with npm --prefix frontend run build.", status_code=503)
+    html = index_path.read_text(encoding="utf8")
+    injected = re.sub(r"<body\b[^>]*>", lambda m: m.group(0) + fixture, html, count=1, flags=re.IGNORECASE)
+    return HTMLResponse(injected, headers={"Cache-Control": "no-store"})
 
 
-app.mount("/", StaticFiles(directory=DIST), name="assets")
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST), name="assets")
 
 if __name__ == "__main__":
+    if not (DIST / "index.html").is_file():
+        raise SystemExit("Build frontend/dist first with npm --prefix frontend run build.")
     uvicorn.run(app, host="127.0.0.1", port=18768)

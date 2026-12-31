@@ -30,12 +30,11 @@ export function useConditions(enabled:boolean, incidents:boolean) {
           {cache:"no-store"},"conditions",controller.signal,7500);
         if(!controller.signal.aborted && !document.hidden)setData(value);
       }catch{
-        if(!controller.signal.aborted)setData(incidents?{...empty,traffic:{status:"unavailable",incidents:[]}}:empty);
+        if(!controller.signal.aborted && !document.hidden)setData(incidents?{...empty,traffic:{status:"unavailable",incidents:[]}}:empty);
       }finally{busy=false}
     }
     const reload=()=>{
-      if(document.hidden)setData(empty);
-      else void update();
+      if(!document.hidden)void update();
     };
     void update();
     const timer=window.setInterval(update,60000);
