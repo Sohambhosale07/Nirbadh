@@ -20,6 +20,7 @@ interface ComparisonStripProps {
   onSelectOrigin: (originId: string) => void;
   onSelectFacility: (facilityId: string) => void;
   isPending: boolean;
+  activeScenarioTitle?: string | null;
 }
 
 type DrawerTab = "affected" | "criticality" | "gaps";
@@ -34,6 +35,7 @@ export function ComparisonStrip({
   onSelectOrigin,
   onSelectFacility,
   isPending,
+  activeScenarioTitle,
 }: ComparisonStripProps) {
   const panel = useRef<HTMLDialogElement>(null);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>("affected");
@@ -72,6 +74,11 @@ export function ComparisonStrip({
     >
       <div className="strip-top">
         <h2>Impact overview</h2>
+        {activeScenarioTitle && (
+          <span className="core-scope-pill" role="status">
+            Core study only (not {activeScenarioTitle})
+          </span>
+        )}
         <span className="muted">
           {compare?.weight_profile_label ?? "Equal locations"} · {compare?.slots ?? 0}{" "}
           {compare?.slots === 1 ? "slot" : "slots"}
@@ -525,8 +532,8 @@ export function ComparisonStrip({
                 <p className="muted" style={{ margin: "4px 0 0" }}>
                   Context note: All {study.facilities.length} Mumbai facilities are routing proxies (physical entrances
                   unverified); any “Entrance walk” edge label denotes a derived proxy connector, and
-                  Tilak Bridge action changes walking links only. All BEST transit paths are
-                  schematic (no GTFS shapes.txt).
+                  Tilak Bridge action changes walking links only. BEST transit paths use estimated
+                  road alignments without GTFS shapes.txt (stop-to-stop geometry shown only when unavailable).
                 </p>
               )}
             </div>

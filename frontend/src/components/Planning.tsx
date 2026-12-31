@@ -1,6 +1,6 @@
 import { ArrowRight, MapPin } from "lucide-react";
 import type {
-  ActiveTab, CompareResponse, MobilityMode, PlanRow, PlanningEvidence, RouteResponse,
+  ActiveTab, AlternateRoute, CompareResponse, MobilityMode, PlanRow, PlanningEvidence, RouteResponse,
   Pace, Severity, StudyResponse, TripPair,
 } from "../types/contractC";
 import { failureName } from "../utils/coords";
@@ -101,26 +101,41 @@ export function JourneyImpact({ study, compare, selected, inspect }: {
   </div>;
 }
 
-export function TripEvidence({ evidence, data, mode }: {
+export function TripEvidence({ evidence, data, mode, selectedAltRoute, activeTab }: {
   evidence: PlanningEvidence;
   data: RouteResponse;
   mode?: MobilityMode;
+  selectedAltRoute?: AlternateRoute | null;
+  activeTab?: ActiveTab;
 }) {
   const stairs = new Set(evidence.step_edges);
   const lit = new Set(evidence.lit_edges);
+  const stageKeys: ActiveTab[] = ["baseline", "disrupted", "recovered"];
+  const usingSelectedAlt = Boolean(
+    selectedAltRoute && activeTab && data[activeTab]?.status === "reachable" &&
+    data[activeTab]?.minutes != null && Math.abs(selectedAltRoute.minutes - (data[activeTab]!.minutes ?? 0)) >= 0.05,
+  );
   return <section className="journey-impact" aria-label="Route evidence">
     <h3>Lighting &amp; access</h3>
-    <p>Walking links on this trip · {mode === "avoid_steps" ? "avoiding mapped stairs" : "standard routing"}</p>
+    <p>
+      Walking links on this trip · {mode === "avoid_steps" ? "avoiding mapped stairs" : "standard routing"}
+      {usingSelectedAlt && selectedAltRoute && ` · ${["Before", "During", "After"][stageKeys.indexOf(activeTab!)]} row reflects your selected ${selectedAltRoute.minutes.toFixed(1)} min option`}
+    </p>
     <table>
       <thead><tr><th>Stage</th><th>Lit</th><th>Unknown</th><th>Stairs</th></tr></thead>
       <tbody>{[data.baseline, data.disrupted, data.recovered].map((trip, i) => {
-        const walk = trip?.edges.filter(e => e.kind === "walk") ?? [];
-        const known = walk.filter(e => lit.has(e.edge_id)).length;
+        const key = stageKeys[i];
+        const useAlt = Boolean(selectedAltRoute && activeTab === key);
+        const walkIds = useAlt
+          ? selectedAltRoute!.edges.filter(e => e.kind === "walk").map(e => e.edge_id)
+          : (trip?.edges.filter(e => e.kind === "walk").map(e => e.edge_id) ?? []);
+        const known = walkIds.filter(id => lit.has(id)).length;
+        const isReachable = useAlt || trip?.status === "reachable";
         return <tr key={i}>
-          <th scope="row">{["Before", "During", "After"][i]}</th>
-          {trip?.status === "reachable" ? <>
-            <td>{known}</td><td>{walk.length - known}</td>
-            <td>{walk.filter(e => stairs.has(e.edge_id)).length}</td>
+          <th scope="row">{["Before", "During", "After"][i]}{useAlt && usingSelectedAlt ? " (selected)" : ""}</th>
+          {isReachable ? <>
+            <td>{known}</td><td>{walkIds.length - known}</td>
+            <td>{walkIds.filter(id => stairs.has(id)).length}</td>
           </> : <td colSpan={3}>{trip?.status ?? "Unavailable"}</td>}
         </tr>;
       })}</tbody>

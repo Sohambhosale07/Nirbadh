@@ -149,6 +149,7 @@ export function App() {
   const [activeScenarioId, setActiveScenarioId] = useState<string | null>(null);
   const [showLighting, setShowLighting] = useState(false);
   const latestTripsReqRef = useRef<string>("");
+  const selectedRouteSigRef = useRef<{ pair: string; services: string[]; core: Set<string> } | null>(null);
 
   const [uiError, setUiError] = useState<UiError | null>(null);
 
@@ -526,6 +527,7 @@ export function App() {
       level: compare.level,
       pace: compare.pace ?? 80,
       mode: compare.mode,
+      slots: isRecordedDrill ? undefined : (compare.slots as 0 | 1 | 2),
       set_id: tripsSetId,
       run_id: isRecordedDrill ? null : compare.run_id,
       scenario_id: activeScenarioId,
@@ -535,9 +537,30 @@ export function App() {
         if (latestTripsReqRef.current !== reqId) return;
         setTripsData(res);
         setTripsMetaKey(reqKey);
-        setSelectedAltRouteId((prev) =>
-          prev && res.routes.some((r) => r.route_id === prev) ? prev : (res.routes[0]?.route_id ?? null),
-        );
+        const pairKey = `${fromPlaceId}|${toPlaceId}`;
+        setSelectedAltRouteId((prev) => {
+          const sig = selectedRouteSigRef.current;
+          if (sig && sig.pair === pairKey && res.routes.length > 0) {
+            let bestId: string | null = null;
+            let bestScore = 0;
+            for (const r of res.routes) {
+              const rCore = new Set(r.edges.filter((e) => !e.approximate_connector && (e.kind === "walk" || e.kind === "ride")).map((e) => e.edge_id));
+              let inter = 0;
+              rCore.forEach((eid) => { if (sig.core.has(eid)) inter += 1; });
+              const union = rCore.size + sig.core.size - inter;
+              const jacc = union > 0 ? inter / union : 0;
+              const svcMatch = r.services.join("|") === sig.services.join("|") ? 0.15 : 0;
+              const score = jacc + svcMatch;
+              if (score > bestScore && jacc >= 0.55) {
+                bestScore = score;
+                bestId = r.route_id;
+              }
+            }
+            if (bestId) return bestId;
+          }
+          if (prev && res.routes.some((r) => r.route_id === prev) && (!sig || sig.pair === pairKey)) return prev;
+          return res.routes[0]?.route_id ?? null;
+        });
       })
       .catch((err) => {
         if (latestTripsReqRef.current !== reqId) return;
@@ -637,6 +660,36 @@ export function App() {
     }
   };
 
+  const showingTrips =
+    tripsData &&
+    !comparing &&
+    !(isRecordedDrill && !activeScenarioId) &&
+    tripsMetaKey === activeTripsKey
+      ? tripsData
+      : null;
+
+  const handleSelectAltRoute = useCallback((routeId: string) => {
+    setSelectedAltRouteId(routeId);
+    const chosen = showingTrips?.routes.find((r) => r.route_id === routeId);
+    if (chosen && showingTrips) {
+      selectedRouteSigRef.current = {
+        pair: `${showingTrips.from_id}|${showingTrips.to_id}`,
+        services: [...chosen.services],
+        core: new Set(chosen.edges.filter((e) => !e.approximate_connector && (e.kind === "walk" || e.kind === "ride")).map((e) => e.edge_id)),
+      };
+    }
+  }, [showingTrips]);
+
+  const visibleRouteIds = useMemo(() => {
+    if (!showingTrips?.routes?.length) return [];
+    if (showAllRoutes) return showingTrips.routes.map((r) => r.route_id);
+    const top3 = showingTrips.routes.slice(0, 3).map((r) => r.route_id);
+    if (selectedAltRouteId && !top3.includes(selectedAltRouteId) && showingTrips.routes.some((r) => r.route_id === selectedAltRouteId)) {
+      top3.push(selectedAltRouteId);
+    }
+    return top3;
+  }, [showingTrips, showAllRoutes, selectedAltRouteId]);
+
   const brand = <div className="brand">
     <img src="/nirbadh.svg" alt="" width="36" height="36" />
     <h1>Nirbadh</h1>
@@ -683,13 +736,6 @@ export function App() {
   const exercise = mumbai ? stories[appliedCaseId] : undefined;
   const events = study.failures.filter(f=>(compare?.active_failure_ids ?? scenario?.failure_ids)?.includes(f.id));
   const showing = compare && !comparing && routeData?.origin_id===selectedOriginId && routeData.facility_id===selectedFacilityId && routeData.run_id===compare.run_id && routeData.set_id===selectedSetId ? routeData : null;
-  const showingTrips =
-    tripsData &&
-    !comparing &&
-    !(isRecordedDrill && !activeScenarioId) &&
-    tripsMetaKey === activeTripsKey
-      ? tripsData
-      : null;
   const openTrip = () => {
     setPane("trip");
     requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.scrollIntoView({block:"start"}));
@@ -746,7 +792,7 @@ export function App() {
           <p>One slot funds one reopening. Each location counts equally. Restoring access to a service category can still leave a specific site unreachable. See Detailed comparison for individual sites.</p>
           <h3>How are plans ranked?</h3>
           <p>Automatic plans retain at least 70% of the best critical access gain. From 60% to under 70% they need review. Below 60% they are restricted. When no critical gain is possible this percentage does not apply.</p>
-          {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines are schematic. The Tilak closure affects walking links only. Sewree isolation models a single 3.26 m connector.</p>}
+          {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines use estimated road alignments (no GTFS shapes.txt). The Tilak closure affects walking links only. Sewree isolation models a single 3.26 m connector.</p>}
           {study.planning && <>
             <h3>What can I change?</h3>
             <p>Severity sets the failures. Slots limit repairs. Walking pace and stair avoidance recalculate all three views. Bus wait and ride assumptions stay fixed. Recorded replays use the original 80 m/min pace with stairs allowed.</p>
@@ -776,6 +822,12 @@ export function App() {
           <button className="btn" onClick={handleApply}>Update</button>
         </>}
       </div> : null}
+      <nav className="mobile-jump-nav" aria-label="Quick section jump">
+        <button type="button" onClick={() => document.getElementById("network")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Map</button>
+        <button type="button" onClick={() => { setPane("trip"); requestAnimationFrame(() => document.querySelector<HTMLElement>(".alt-routes-panel, .explorer")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>Options</button>
+        <button type="button" onClick={() => { setPane("trip"); requestAnimationFrame(() => document.querySelector<HTMLElement>(".itinerary, .explorer")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>Directions</button>
+        <button type="button" onClick={() => document.querySelector<HTMLElement>(".comparison-strip")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Impact</button>
+      </nav>
       <main className="workspace">
         <aside className="right-panel" aria-label="Analysis and trip inspection">
           <nav className={"side-switch"+(study.planning?" has-planning":"")} aria-label="Workspace">
@@ -808,8 +860,13 @@ export function App() {
                   <button key={n} aria-pressed={draftSlots===n} aria-label={n+(n===1?" reopening":" reopenings")} onClick={()=>setDraftSlots(n)}>{n} {n===1?"slot":"slots"}</button>)}
               </div>
               <button className="btn btn-primary run" disabled={comparing||loadingStudy||!draftCaseId} onClick={handleApply}>
-                {comparing ? <><LoaderCircle className="spin"/>Analyzing…</>:<><Play fill="currentColor"/>Run analysis</>}
+                {comparing ? <><LoaderCircle className="spin"/>Analyzing…</>:<><Play fill="currentColor"/>{activeScenario ? "Run core study analysis" : "Run analysis"}</>}
               </button>
+              {activeScenario && (
+                <p className="scenario-scope">
+                  Active trip scenario overlays Trip Explorer only. Running analysis switches back to the core study ({caseName(draftCaseId)}).
+                </p>
+              )}
             </section>
             {exercise?.trip && !isPending && !comparing && compare?.execution_mode==="recorded_playback" &&
               <button className="study-trip" onClick={()=>{
@@ -849,7 +906,19 @@ export function App() {
                 requestAnimationFrame(()=>document.querySelector<HTMLElement>(".decision")?.scrollIntoView({block:"start"}));
               }}
               isPending={isPending || comparing}/>
-            {events.length>0 && <section className="events">
+            {activeScenario ? (
+              <section className="events">
+                <div className="section-title"><h2>Trip scenario closures</h2><span className="count">{activeScenario.damaged_labels.length}</span></div>
+                {activeScenario.damaged_labels.map((lbl) => (
+                  <div className="event is-closed" key={lbl}>
+                    {lbl.toUpperCase().includes("BEST") ? <BusFront/> : <Construction/>}
+                    <span>{lbl}</span>
+                    <small className="closed">Closed</small>
+                  </div>
+                ))}
+                <p className="scenario-scope">Core study disruptions are separate — click Run core study analysis to switch back.</p>
+              </section>
+            ) : events.length>0 && <section className="events">
               <div className="section-title"><h2>Scenario disruptions</h2><span className="count">{events.length}</span></div>
               {events.map(event=>{
                 const clear = activeTab==="recovered" && selectedRow?.action_ids.some(id=>study.actions.find(a=>a.id===id)?.clears.includes(event.id));
@@ -890,15 +959,11 @@ export function App() {
               tripsData={showingTrips} tripsLoading={tripsLoading}
               tripsError={tripsError} onRetryTrips={()=>setTripsRetryTick(n=>n+1)}
               selectedAltRouteId={selectedAltRouteId}
-              onSelectAltRoute={setSelectedAltRouteId}
+              onSelectAltRoute={handleSelectAltRoute}
               showAllRoutes={showAllRoutes}
               onShowMoreRoutes={() => {
                 if (showAllRoutes) {
                   setShowAllRoutes(false);
-                  const top3 = showingTrips?.routes.slice(0, 3) ?? [];
-                  if (selectedAltRouteId && top3.length && !top3.some(r => r.route_id === selectedAltRouteId)) {
-                    setSelectedAltRouteId(top3[0].route_id);
-                  }
                 } else {
                   setShowAllRoutes(true);
                   if (showingTrips?.has_more && tripsLimit < 20) setTripsLimit(20);
@@ -925,9 +990,12 @@ export function App() {
           selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
           onSelectOrigin={pickOrigin} onSelectFacility={pickFacility}
           tripsData={backup ? null : showingTrips} selectedAltRouteId={selectedAltRouteId}
-          onSelectAltRoute={setSelectedAltRouteId}
+          onSelectAltRoute={handleSelectAltRoute}
           showLighting={showLighting} onToggleLighting={setShowLighting}
           hasActiveScenario={Boolean(activeScenario)}
+          fromPlaceId={fromPlaceId} toPlaceId={toPlaceId}
+          onSelectFromPlace={handleSelectFromPlace} onSelectToPlace={handleSelectToPlace}
+          visibleRouteIds={visibleRouteIds}
           recoveredDisabled={blocked} isPending={isPending||comparing}
           tripSummary={collapse => {
             const activeTrips = backup ? null : showingTrips;
@@ -955,7 +1023,8 @@ export function App() {
       </main>
       <ComparisonStrip study={study} compare={compare} selectedRow={selectedRow}
         activeTab={activeTab} selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
-        onSelectOrigin={pickOrigin} onSelectFacility={pickFacility} isPending={isPending||comparing}/>
+        onSelectOrigin={pickOrigin} onSelectFacility={pickFacility} isPending={isPending||comparing}
+        activeScenarioTitle={activeScenario?.title ?? null}/>
     </div>
   );
 }
