@@ -474,7 +474,11 @@ export interface BlockedSegment {
   label: string;
 }
 
+export type Travel = "mixed" | "walk" | "bus" | "car" | "fastest";
+export type XY = [number, number];
 export interface AlternateRouteEdge {
+  coords?: XY[];
+  road?: string;
   edge_id: string;
   kind: string;
   asset: string;
@@ -507,6 +511,8 @@ export interface AlternateRouteLeg {
 }
 
 export interface AlternateRoute {
+  vehicle?: boolean;
+  observed_ways?: number;
   route_id: string;
   minutes: number;
   walk_minutes: number;
@@ -526,6 +532,8 @@ export interface AlternateRoute {
 }
 
 export interface TripsRequest {
+  travel?: Travel;
+  use_traffic?: boolean;
   study_id: string;
   revision: string;
   request_id: string;
@@ -545,6 +553,8 @@ export interface TripsRequest {
 }
 
 export interface TripsResponse {
+  traffic_ways?: number;
+  reach?: Record<string,number>;
   study_id: string;
   revision: string;
   request_id: string;

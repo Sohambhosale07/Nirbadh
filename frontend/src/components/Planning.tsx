@@ -16,7 +16,8 @@ export function appliedLabel(result: CompareResponse) {
     + " · " + (result.pace ?? 80) + " m/min · ";
 }
 
-export function ScenarioOptions({ study, caseId, level, mode, pace, onLevel, onMode, onPace }: {
+export function ScenarioOptions({ study, caseId, level, mode, pace, onLevel, onMode, onPace, tripOnly = false }: {
+  tripOnly?: boolean;
   study: StudyResponse;
   caseId: string;
   level: Severity;
@@ -27,9 +28,10 @@ export function ScenarioOptions({ study, caseId, level, mode, pace, onLevel, onM
   onMode: (value: MobilityMode) => void;
 }) {
   const options = study.scenario_levels?.[caseId];
-  if (!options) return null;
-  const failures = study.failures.filter(f => options[level]?.includes(f.id));
+  if (!options && !tripOnly) return null;
+  const failures = study.failures.filter(f => options?.[level]?.includes(f.id));
   return <>
+    {!tripOnly && options && <>
     {options.light && <>
       <div className="budget-title">Failure severity</div>
       <div className="slot-group severity" role="group" aria-label="Failure severity">
@@ -41,6 +43,7 @@ export function ScenarioOptions({ study, caseId, level, mode, pace, onLevel, onM
       {options.light ? <strong>{failures.length} selected · </strong> : "Fixed suspension · "}
       {failures.map(failureName).join(", ")}.
     </p>
+    </>}
     <div className="budget-title">Walking pace</div>
     <div className="slot-group pace" role="group" aria-label="Walking pace">
       {([80, 50] as const).map(n => <button key={n} aria-pressed={n === pace} onClick={() => onPace(n)}>

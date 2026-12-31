@@ -1,5 +1,15 @@
 # Nirbadh | Master Project Plan & Task Board
 
+## Local integration handoff - Trip navigation and essential services
+
+**R2-NAV - Implemented locally, pending review.** Passed 93 engine/API tests, 74 script tests, six dashboard checks and TypeScript. Verified the bundle using the Vite API. Windows denied normal esbuild and browser child processes. Browser checks covered five viewport sizes, emergency and police results, simulated GPS recalculation, arrival and denied permission. Physical GPS, external provider data and the full automated browser matrix remain unverified.
+
+Sachin requested local integration on the existing audit branch. Scope reassigned to Sachin includes navigation, map and facility controls (Om review), trip planning and deployment (Soham review), mobility checks (Srushti review), derived data and submission materials. The published recovery graph and policy stay frozen. No approval or release is implied.
+
+## Local integration handoff - Round 2 audit
+
+**R2-AUDIT - Pending review.** Sachin requested a cross-directory integration pass on `sachin/round2-audit-fixes` from `6e4ac85`. Local implementation is reassigned to Sachin for the dashboard and browser checks (Om reviews), backend and deployment validation (Soham reviews), frozen-study tests (Srushti reviews), documentation and submission. Keep the packaged Mumbai data, synthetic disruptions, scoring policy and shared history unchanged. This records scope only. No reviewer approval or release is implied.
+
 ## Local integration handoff · Dashboard QA
 
 **IM-1 follow-up · Done locally, pending review.** Sachin requested the four dashboard audit fixes on top of `3f8fe04`. The handoff covers map target placement, keyboard selection, credit wrapping, demo wording and the corresponding browser tests. Om retains frontend review. The study, routing rules, API and release status stay unchanged.

@@ -1,5 +1,18 @@
 # Nirbadh — Urban Mobility Disruption & Recovery Decision Tool
 
+## Local navigation update
+
+Choose **Facilities** to filter hospitals, police stations, schools, markets and bus stops. Results are ranked by simulated journey time from the chosen start. Select a pin or result for directions. **Emergency** compares three facilities with published emergency services by estimated travel time. The directory includes [Gleneagles Parel](https://www.gleneagleshospitals.co.in/mumbai/speciality/emergency), [Siddhivinayak Healthcare](https://www.siddhivinayakhealthcare.co.in/our-services) and [Parel Hospital](https://www.parelhospital.com/contact.php). The last uses an approximate address pin at 96/97 Jerbai Wadia Road. The routes use modelled entrances. They cannot determine medical suitability or current capacity. Other health locations remain searchable separately. Verify access and availability directly.
+
+**Trip Explorer** supports map clicks, swapping endpoints, optional GPS and route alternatives. Blue dots indicate walking, solid blue indicates bus or car, and amber indicates approximate access. **Start navigation** previews steps. **My location** displays a GPS marker with permission. **Use as start** sends a rounded position to the route server. **Follow GPS & reroute** updates progress and sends a new start if repeated accurate readings indicate a detour. Choose **Stop GPS** to stop tracking. See [Navigation and live data](NAVIGATION.md) for limits and testing. The IST clock is current. The timetable is fixed. Open **Show impact overview** for recovery metrics.
+
+The trip API accepts mixed, walk, bus, car or fastest. The reach map gives minutes by place for the current stage and profile. The finder adds 22 health locations and eight police stations to the original 84 places. Only eight origins and 19 facilities count toward recovery. Standalone scenarios have no reopening plan.
+
+The car layer uses 8,274 nodes from the OpenStreetMap extract credited in [NOTICE.txt](data/studies/mumbai/NOTICE.txt), © OpenStreetMap contributors, ODbL 1.0. Rebuild using `python scripts/build_vehicle_network.py data/raw/geofabrik/western-zone-261228.osm.pbf` with Osmium. The model includes mapped one-way directions, illustrative speeds and matching road and access closures. It excludes turn restrictions, parking and emergency vehicle privileges. Fresh operator-supplied speeds override defaults on matching roads only.
+
+The hosted links below describe the existing project. This local branch awaits review and deployment.
+
+
 **Track 5 · Survival City · SC-1 Urban Mobility · Team Psychopan, VIT Pune**
 
 Nirbadh helps a municipal transport or disaster-planning analyst decide where a scarce **reopening slot (`0`, `1`, or `2` slots)** goes first when simultaneous street/access closures and public transit suspensions hit a city corridor. Instead of blindly prioritizing the busiest road (**usage-first**), Nirbadh evaluates walking and bus trips in one pure-Python engine (`nirbadh/`) and applies **Standard Recovery Policy V1.0** with a **70% automatic / 60% review critical-access safeguard** so time savings on already-working routes cannot silently override reconnecting isolated locations to hospitals and markets.

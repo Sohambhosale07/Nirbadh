@@ -57,50 +57,47 @@ async function parseJsonOrThrow<T>(res: Response, fallbackRequestId: string): Pr
   return parsed as T;
 }
 
-export async function fetchStudy(): Promise<StudyResponse> {
-  const requestId = nextRequestId("study");
-  const res = await fetch(`/study?request_id=${encodeURIComponent(requestId)}`, {
-    method: "GET",
-    headers: { Accept: "application/json", "X-Request-Id": requestId },
-  });
-  return parseJsonOrThrow<StudyResponse>(res, requestId);
+// Include the body download in the deadline.
+export async function requestJson<T>(
+  path: string, init: RequestInit, id: string, signal?: AbortSignal, timeout = 30000,
+): Promise<T> {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal?.aborted) cancel();
+  signal?.addEventListener("abort", cancel, { once: true });
+  const timer = window.setTimeout(cancel, timeout);
+  try {
+    const response = await fetch(path, { ...init, signal: controller.signal });
+    return await parseJsonOrThrow<T>(response, id);
+  } catch (error) {
+    if (controller.signal.aborted && !signal?.aborted) {
+      throw new Error("The request timed out. Check your connection and retry.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
+  }
 }
 
-export async function postCompare(payload: CompareRequest): Promise<CompareResponse> {
-  const res = await fetch("/compare", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      "X-Request-Id": payload.request_id,
-    },
-    body: JSON.stringify(payload),
-  });
-  return parseJsonOrThrow<CompareResponse>(res, payload.request_id);
+export function fetchStudy(signal?: AbortSignal) {
+  const id = nextRequestId("study");
+  return requestJson<StudyResponse>("/study?request_id=" + encodeURIComponent(id), {
+    headers: { Accept: "application/json", "X-Request-Id": id },
+  }, id, signal);
 }
 
-export async function postRoute(payload: RouteRequest): Promise<RouteResponse> {
-  const res = await fetch("/route", {
+function post<T>(path: string, body: { request_id: string }, signal?: AbortSignal) {
+  return requestJson<T>(path, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      "X-Request-Id": payload.request_id,
-    },
-    body: JSON.stringify(payload),
-  });
-  return parseJsonOrThrow<RouteResponse>(res, payload.request_id);
+    headers: { "Content-Type": "application/json", Accept: "application/json", "X-Request-Id": body.request_id },
+    body: JSON.stringify(body),
+  }, body.request_id, signal);
 }
 
-export async function postTrips(payload: TripsRequest): Promise<TripsResponse> {
-  const res = await fetch("/trips", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Accept: "application/json",
-      "X-Request-Id": payload.request_id,
-    },
-    body: JSON.stringify(payload),
-  });
-  return parseJsonOrThrow<TripsResponse>(res, payload.request_id);
-}
+export const postCompare = (body: CompareRequest, signal?: AbortSignal) =>
+  post<CompareResponse>("/compare", body, signal);
+export const postRoute = (body: RouteRequest, signal?: AbortSignal) =>
+  post<RouteResponse>("/route", body, signal);
+export const postTrips = (body: TripsRequest, signal?: AbortSignal) =>
+  post<TripsResponse>("/trips", body, signal);

@@ -524,5 +524,47 @@ class TripPlannerTests(unittest.TestCase):
         self.assertFalse(StudyService._is_valid_trip_planner({"study_id": self.study["study_id"]}, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
 
 
+    def test_recovered_run_binding_after_restart(self) -> None:
+        identity = dict(study_id=self.study["study_id"], revision="v1", request_id="audit", case_id="BOTH")
+        trip = dict(identity, from_id="O_SEWREE_NAKA", to_id="F_H_WADIA", stage="recovered",
+                    set_id="ACT_SEWREE_ACCESS")
+        cold = TestClient(create_app(study_path=MUMBAI_STUDY, frontend_dist=None))
+        for budget in (0, 1):
+            run = self.client.post("/compare", json=dict(identity, slots=budget)).json()
+            request = dict(trip, run_id=run["run_id"])
+            for client in (self.client, cold):
+                for mismatch in (dict(pace=50), dict(mode="avoid_steps"), dict(level="light"),
+                                 dict(run_id="unknown"), dict(blocked_assets=["ACCESS_O_SEWREE_NAKA"])):
+                    self.assertEqual(client.post("/trips", json={**request, **mismatch}).status_code, 409)
+                response = client.post("/trips", json=request)
+                self.assertEqual(response.status_code, 200 if budget else 404)
+                if budget:
+                    self.assertEqual(response.json()["status"], "reachable")
+                else:
+                    self.assertEqual(response.json()["field"], "set_id")
+
+    def test_disaster_cutoffs_and_lighting(self) -> None:
+        for sc in self.study["disaster_scenarios"]:
+            start, end = sc["recommended_trip"]
+            for stage in ("baseline", "disrupted"):
+                body = self.client.post("/trips", json=dict(
+                    study_id=self.study["study_id"], revision="v1", request_id="check",
+                    from_id=start, to_id=end, scenario_id=sc["id"], stage=stage,
+                )).json()
+                expected = sc["expected_" + stage + "_min"]
+                if expected is None:
+                    self.assertEqual(body["status"], "no path")
+                    self.assertTrue(body["affected_by_disaster"])
+                else:
+                    self.assertEqual(round(body["routes"][0]["minutes"], 1), expected)
+                for route in body["routes"]:
+                    lighting = route["safety"]
+                    if not lighting["lit_edge_ids"]:
+                        self.assertEqual(lighting["level"], "caution")
+                        self.assertNotIn("Moderate", lighting["label"])
+                    edge_ids = [edge["edge_id"] for edge in route["edges"]]
+                    self.assertEqual(len(edge_ids), len(set(edge_ids)))
+
+
 if __name__ == "__main__":
     unittest.main()

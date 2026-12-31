@@ -1,14 +1,17 @@
 """Reproduce the frozen Mumbai v1 engine evidence with python -m tests.mumbai_replay."""
 
 import json
+from pathlib import Path
 from math import fsum
 from time import perf_counter
 
 from nirbadh.recovery import compare, criticality
 from scripts.check_v1_reconciliation import (
-    CASES_PATH, CROSSWALK_PATH, REGISTER_PATH, STUDY_PATH, verify_freeze,
+    CASES_PATH, CROSSWALK_PATH, REGISTER_PATH, verify_freeze,
 )
 from scripts.validate_study import validate_contract_a
+
+STUDY_PATH = Path(__file__).resolve().parents[1] / "data/studies/mumbai/study.json"
 
 # The reviewed canonical JSON digest, independent of indentation and line endings.
 V1_SHA256 = "51c72e19e1016a964a1d5f6e0627efb75fd1fa137609a91ffb51dc1f142b1972"

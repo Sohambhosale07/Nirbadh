@@ -1,0 +1,153 @@
+.map-panel .line-key.nav-walk {border-top:4px dotted #3184e5;background:none}
+.map-panel .line-key.nav-ride {border-top:4px solid #3184e5;background:none}
+/* Shared controls for finding a destination and following a trip. */
+.side-switch:has(button:nth-child(4)) {
+  grid-template-columns: .95fr 1.18fr .95fr 1.12fr;
+  padding-inline: 7px;
+  gap: 3px;
+}
+.side-switch:has(button:nth-child(4)) button {font-size:clamp(11px, .91vw, 13px); min-width:0}
+.finder,.journey-tools,.directions-card,.finder article,.emergency-box {
+  display:grid;
+  gap:12px;
+  grid-template-columns:minmax(0,1fr);
+  font-size:13px;
+  line-height:1.45;
+}
+.finder {padding:var(--pad)}
+.finder h2 {margin:0}
+.finder small,.directions-card small,.finder article>span {font-size:12px;color:var(--text-muted)}
+.finder article,.directions-card,.emergency-box {
+  padding:14px;
+  border-radius:12px;
+  background:var(--well);
+  border:1px solid var(--line);
+  gap:8px;
+  overflow-wrap:anywhere;
+}
+.finder article>strong {font-size:15px}
+.finder article.top-match {border-color:var(--accent);background:var(--selection)}
+.finder .top-match>small:first-child,.finder a {font-weight:650;color:var(--accent)}
+.emergency-box {background:var(--danger-bg);color:var(--red)}
+.finder .emergency-box a {color:inherit}
+.emergency-box a:first-of-type {font-size:16px}
+.finder select,.finder input[type=search] {
+  background:var(--well);border-radius:8px;border:1px solid var(--control);font:inherit;
+  padding:10px;width:100%;color:var(--ink);min-width:0;
+}
+.finder select {margin-top:4px}
+.filter-buttons,.care-links,.pin-actions,.facility-actions {display:flex;flex-wrap:wrap;gap:6px}
+.care-links {column-gap:13px;font-size:12px}
+.filter-buttons button,.pin-actions button,.facility-actions button {
+  border-radius:9px;
+  padding:6px 9px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  font-size:12px;
+  font-weight:600;
+  min-height:34px;
+  background:var(--well);
+  border:1px solid var(--line);
+  color:var(--ink);
+}
+.filter-buttons button:hover,.pin-actions button:hover,.facility-actions button:hover {background:var(--hover)}
+.filter-buttons button[aria-pressed=true],.facility-actions button[aria-pressed=true] {
+  background:var(--selection);color:var(--accent);border-color:var(--accent);
+}
+.filter-buttons button:disabled {opacity:.5}
+.directions-card {border-left:4px solid #3184e5}
+.directions-card .section-title {flex-wrap:wrap;gap:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.directions-card summary {cursor:pointer;font-weight:630;padding-block:5px}
+.directions-card ol {padding-inline-start:20px;margin-block:5px}
+.directions-card li button,.poi-group .text-button {text-align:left;padding-block:5px}
+.place-picker-label::before {
+  display:inline-block;content:"";margin-right:8px;background:#236cdf;width:11px;height:11px;
+  border-radius:50%;box-shadow:inset 0 0 0 2px var(--panel),0 0 0 1px #236cdf;
+}
+.place-picker-label[for=to-place-trigger]::before {background:#d82c41;border-radius:50% 50% 2px;transform:rotate(45deg);box-shadow:none}
+.impact-toggle,.trip-context {
+  display:flex;flex:none;justify-content:center;align-items:center;gap:6px 20px;flex-wrap:wrap;
+  padding:10px 16px;background:var(--panel);border-top:1px solid var(--line);font-size:13px;
+}
+.impact-toggle {color:var(--accent);font-weight:670}
+.impact-toggle:hover {background:var(--hover)}
+.impact-toggle small {color:var(--text-muted);font-weight:500;font-size:12px}
+.impact-toggle span::before {content:"▴";margin-right:8px}
+.impact-toggle[aria-expanded=true] span::before {content:"▾"}
+.facility-actions {position:absolute;top:73px;left:18px;z-index:1}
+.facility-actions button {font-size:13px;box-shadow:var(--shadow);padding:8px 13px;border-radius:24px}
+.facility-actions button:last-child {color:var(--red);background:var(--danger-bg);border-color:currentColor}
+.facility-actions button:last-child:hover {text-decoration:underline}
+.map-panel .nav-pin.origin.pinned span {
+  width:23px;height:23px;border:4px solid white;background:#176be5;box-shadow:0 0 0 6px #237fff4a,0 2px 6px #17234180;
+}
+.map-panel .point.pinned.facility.nav-pin {background:transparent;border:none;box-shadow:none}
+.nav-pin.facility span {
+  display:grid;place-items:center;transform:rotate(45deg);width:25px;height:25px;
+  background:#d62840;border:2px solid #fff;border-radius:50% 50% 4px;box-shadow:2px 2px 5px #34060c77;
+}
+.nav-pin.facility span::after {content:"";width:8px;height:8px;background:white;border-radius:50%}
+.map-panel .pin-label.start {border-color:#398fff}
+.map-panel .pin-label.end {border-color:#ee6170}
+.leaflet-container .leaflet-marker-icon.finder-pin {
+  display:grid;place-items:center;color:white;background-color:var(--place-bg,#075c62);border:2px solid #fff;
+  border-radius:10px;box-shadow:0 1px 6px #11273b66;font-size:15px;font-weight:780;
+}
+.leaflet-container .leaflet-marker-icon.finder-pin.cluster {border-radius:50%;box-shadow:0 0 0 5px #44bea963}
+.finder-pin.hospital {--place-bg:#b5233d}
+.finder-pin.police {--place-bg:#1556aa}
+.finder-pin.school {--place-bg:#723597}
+.finder-pin.market {--place-bg:#894417}
+@container (max-width: 700px) {
+  .facility-actions {top:60px;left:10px}
+}
+@media(max-width:850px) {
+  .facility-actions {top:60px;left:10px}
+  .facility-actions button {font-size:12px;padding:5px 10px}
+  .filter-buttons button,.pin-actions button {min-height:40px}
+  .side-switch:has(button:nth-child(4)) button {font-size:12px}
+  .impact-toggle small {display:none}
+}
+@media(max-width:370px) {
+  .side-switch:has(button:nth-child(4)) button {font-size:11px}
+}
+
+.finder .quick-care {
+  display:grid;gap:5px;text-align:left;justify-content:start;padding:12px;border-radius:10px;
+  background:var(--selection);color:var(--ink);border:1px solid var(--accent);
+}
+.finder .quick-care span:last-child {color:var(--accent);font-weight:650}
+
+.road-status a {color:var(--accent);text-decoration:underline}
+.bed-links summary {cursor:pointer;color:var(--accent);font-weight:610;padding-block:5px}
+.guidance-actions {display:flex;align-items:center;gap:6px}
+@container (max-width:525px) {
+  .guidance-actions {display:grid;gap:2px}
+  .guidance-actions button {min-height:32px}
+}
+.gps-opt-in,.road-status,.bed-sources {display:grid;gap:6px;justify-items:start}
+.road-status,.bed-sources {font-size:12px;padding:10px 12px;border-radius:10px;background:var(--well);border:1px solid var(--line)}
+.road-status button {padding:4px 0}
+.finder .bed-sources {grid-template-columns:1fr 1fr;line-height:1.4}
+.bed-sources strong,.bed-sources small {grid-column:1/-1}
+.finder .bed-report {color:var(--accent);font-weight:600}
+.gps-opt-in .btn {width:100%}
+.map-guidance,.traffic-note {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;position:absolute;
+  z-index:2;left:18px;background:var(--well);color:var(--ink);box-shadow:var(--shadow);
+  padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.4;
+}
+.map-guidance {bottom:18px;max-width:min(440px,calc(100% - 228px));border-left:4px solid #3184e5}
+.map-guidance strong {display:block;overflow-wrap:anywhere}
+.map-guidance small,.traffic-note small {display:block;color:var(--text-muted)}
+.map-guidance button,.traffic-note button {min-height:36px;min-width:36px;color:var(--accent);font-weight:650}
+.traffic-note {top:118px;max-width:calc(100% - 94px);border-left:4px solid #a331cf}
+.traffic-note button {font-size:20px}
+@container (max-width:700px) {
+  .map-guidance,.traffic-note {font-size:12px;left:10px;padding:6px 9px}
+  .map-guidance {bottom:10px;max-width:calc(100% - 123px)}
+  .map-guidance strong {display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .traffic-note {top:99px}
+}

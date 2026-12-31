@@ -162,6 +162,7 @@ async function exercise(browser, width, height) {
     const street = await update("Run analysis");
     assert.equal(street.active_failure_ids.length,3);
     assert.equal(street.slots,2);
+    await get(".impact-toggle").click();
     await press("Detailed comparison");
     await get("dialog[open]").getByText("Individual trips delayed").waitFor();
     await press("Infrastructure criticality (7)");

@@ -14,7 +14,7 @@ from nirbadh.mumbai import check_trip
 from nirbadh.recovery import criticality
 from nirbadh.routing import evaluate
 from scripts.check_v1_reconciliation import MANIFEST_DIR
-from tests.mumbai_replay import STUDY_PATH, V1_SHA256, compare_case, frozen_inputs
+from tests.mumbai_replay import V1_SHA256, compare_case, frozen_inputs
 
 SEWREE = "ACT_SEWREE_ACCESS"
 TATA = "ACT_TATA_HOSP_APPROACH"
@@ -50,7 +50,6 @@ def reverse_times(study, disabled):
             yield origin, site, minutes
 
 
-@unittest.skipUnless(STUDY_PATH.is_file(), "Build the ignored Mumbai v1 study to verify recovery")
 class MumbaiRecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

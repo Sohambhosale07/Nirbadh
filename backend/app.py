@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -30,6 +32,7 @@ from .schemas import (
     TripsResponse,
 )
 from .service import StudyService
+from .conditions import Traffic, observations
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_HAND_STUDY = REPO_ROOT / "data" / "fixtures" / "hand" / "study.json"
@@ -96,6 +99,24 @@ def create_app(
         envelope = ErrorEnvelope(error=exc.error, field=exc.field, request_id=exc.request_id)
         return JSONResponse(status_code=exc.status_code, content=envelope.model_dump())
 
+    # Calculations use shared per-study LRU caches. Serialize cache mutations
+    # off the event loop so health checks and study reads remain responsive.
+    calculation_lock = Lock()
+
+    def calculate(operation, validated):
+        with calculation_lock:
+            return operation(validated)
+
+    traffic = Traffic()
+
+    @app.get("/conditions")
+    def conditions(incidents: bool = False):
+        loaded = service.require_loaded()
+        data = observations(loaded.places_index) if loaded.trip_planner else {"beds": {}, "speeds": {}, "source": None}
+        if incidents and loaded.trip_planner:
+            data["traffic"] = traffic.get()
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
     @app.get("/healthz")
     async def healthz() -> dict[str, Any]:
         loaded = service.require_loaded()
@@ -117,7 +138,7 @@ def create_app(
         # 503 MUST precede 422 when the study bundle is unavailable or invalid.
         service.require_loaded(request_id=req_id)
         validated = _validate_model(CompareRequest, payload, parsed_ok, req_id)
-        return service.compare(validated)
+        return await run_in_threadpool(calculate, service.compare, validated)
 
     @app.post("/route", response_model=RouteResponse, response_model_exclude_unset=True)
     async def post_route(request: Request) -> dict[str, Any]:
@@ -125,7 +146,7 @@ def create_app(
         # 503 MUST precede 422 when the study bundle is unavailable or invalid.
         service.require_loaded(request_id=req_id)
         validated = _validate_model(RouteRequest, payload, parsed_ok, req_id)
-        return service.route(validated)
+        return await run_in_threadpool(calculate, service.route, validated)
 
     @app.post("/trips", response_model=TripsResponse, response_model_exclude_unset=True)
     async def post_trips(request: Request) -> dict[str, Any]:
@@ -133,7 +154,7 @@ def create_app(
         # 503 MUST precede 422 when the study bundle is unavailable or invalid.
         service.require_loaded(request_id=req_id)
         validated = _validate_model(TripsRequest, payload, parsed_ok, req_id)
-        return service.trips(validated)
+        return await run_in_threadpool(calculate, service.trips, validated)
 
     if frontend_dist is not None:
         dist_path = Path(frontend_dist)

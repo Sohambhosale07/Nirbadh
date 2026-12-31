@@ -1,4 +1,4 @@
-"""Mumbai v1 routing checks. Only the locally generated graph is optional."""
+"""Mumbai v1 routing checks. Use the packaged graph."""
 
 import json
 import unittest
@@ -10,14 +10,13 @@ from nirbadh.routing import Facility, Origin, Study, evaluate
 from scripts.validate_study import validate_contract_a
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-STUDY = DATA / "derived/mumbai/study.json"
+STUDY = DATA / "studies/mumbai/study.json"
 
 
 def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@unittest.skipUnless(STUDY.is_file(), "Build data/derived/mumbai/study.json to check Mumbai v1")
 class MumbaiRoutingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
