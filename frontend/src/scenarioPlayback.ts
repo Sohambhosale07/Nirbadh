@@ -1,3 +1,4 @@
+import { requestJson } from "./api/client";
 import type {
   CaseInfo, CompareRequest, CompareResponse, RouteEdge, RouteRequest, RouteResponse,
   StudyResponse, Trip, AlternativeFacility
@@ -15,12 +16,10 @@ interface Recording {
 type Pair = [number, number, number, AlternativeFacility | null];
 let recording: Recording | undefined;
 
-export async function withDrills(study: StudyResponse) {
+export async function withDrills(study: StudyResponse, signal?: AbortSignal) {
   if (study.study_id !== "mumbai-dadar-best212") return study;
   try {
-    const res = await fetch("/mumbai-drills.json");
-    if (!res.ok) return study;
-    const data: Recording = await res.json();
+    const data = await requestJson<Recording>("/mumbai-drills.json", {}, "drills", signal, 5000);
     if (study.study_sha256 !== data.source) return study;
     const added = data.cases.filter(c => !study.cases.some(x=>x.case_id===c.case_id));
     if (added.length !== data.cases.length) return study;

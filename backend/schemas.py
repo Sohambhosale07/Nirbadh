@@ -411,6 +411,8 @@ class TripsRequest(BaseModel):
     slots: int | None = None
     scenario_id: str | None = None
     blocked_assets: list[str] | None = None
+    use_traffic: bool = False
+    travel: Literal["mixed", "walk", "bus", "car", "fastest"] = "mixed"
     limit: int = Field(default=12, ge=1, le=20)
 
     @field_validator("slots", mode="before")
@@ -438,6 +440,8 @@ class TripsRequest(BaseModel):
 
 
 class TripsResponse(BaseModel):
+    traffic_ways: int = 0
+    reach: dict[str, float] | None = None
     study_id: str
     revision: str
     request_id: str

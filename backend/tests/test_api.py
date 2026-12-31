@@ -31,7 +31,7 @@ except ImportError:  # Allows stdlib-only `unittest discover` runs when backend 
     validate_contract_a = None  # type: ignore[assignment]
     _BACKEND_DEPS_OK = False
 
-MUMBAI_STUDY = REPO_ROOT / "data" / "derived" / "mumbai" / "study.json"
+MUMBAI_STUDY = REPO_ROOT / "data" / "studies" / "mumbai" / "study.json"
 EXAMPLES_DIR = REPO_ROOT / "backend" / "examples"
 
 
@@ -659,10 +659,7 @@ class ContractCScaffoldTests(unittest.TestCase):
         self.assertEqual(live_rt, saved_rt)
 
 
-@unittest.skipUnless(
-    _BACKEND_DEPS_OK and MUMBAI_STUDY.is_file(),
-    "Build data/derived/mumbai/study.json (and install backend/requirements.txt) for Mumbai API parity checks",
-)
+@unittest.skipUnless(_BACKEND_DEPS_OK, "Install backend/requirements.txt")
 class MumbaiBackendParityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:

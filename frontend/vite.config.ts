@@ -9,9 +9,10 @@ export default defineConfig({
     proxy: {
       "/study": "http://127.0.0.1:8000",
       "/compare": "http://127.0.0.1:8000",
-      "/route": "http://127.0.0.1:8000",
       "/trips": "http://127.0.0.1:8000",
+      "/conditions": "http://127.0.0.1:8000",
       "/healthz": "http://127.0.0.1:8000",
+      "/route": "http://127.0.0.1:8000",
     },
   },
 });

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from .navigation import road_names
+
+import hashlib
 import math
 import re
 from collections import defaultdict
@@ -288,6 +291,7 @@ def _collect_route_coords(
         meta = raw_edges.get(e.id, {})
         fid = meta.get("feature_id")
         if not fid:
+            pts.extend(meta.get("coords", []))
             continue
         rg = ride_geometries.get(fid)
         if rg and rg.get("status") == "derived_estimated" and rg.get("coords"):
@@ -361,7 +365,6 @@ def _summarize_safety(
     total_walk = walk_lit_min + walk_unknown_min
     lit_pct = int(round((walk_lit_min / total_walk) * 100)) if total_walk > 0 else None
 
-    crowd_level = crowding["level"] if crowding else None
     notes: list[str] = []
     if lit_pct is None:
         notes.append("Minimal mapped street walking on this route — lighting unverified.")
@@ -374,13 +377,8 @@ def _summarize_safety(
     else:
         notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_disp:.1f} min is lighting-unknown — use extra caution at night.")
 
-    if crowd_level in {"high", "moderate"}:
-        notes.append(f"Estimated bus load (rule-based, not live occupancy and excluded from safety rating): {crowding['label'].lower() if crowding else ''}.")
-    elif crowd_level == "unknown":
-        notes.append("Bus passenger load is unknown — cannot confirm crowd presence.")
-    elif crowd_level == "low":
-        notes.append("Lower estimated bus ridership (rule-based, excluded from safety rating).")
-
+    if crowding:
+        notes.append(f"Estimated bus load (rule-based, not live occupancy and excluded from safety rating): {crowding['label'].lower()}.")
     if nearby_police:
         notes.append(f"{len(nearby_police)} police station(s) within 280 m (straight-line) of the route.")
     if nearby_hospitals:
@@ -388,30 +386,19 @@ def _summarize_safety(
     if has_steps:
         notes.append("Includes mapped stair segments.")
 
-    # Honest lighting-gated safety indicator: never award "moderate"/"better" with 0% confirmed lighting,
-    # and never let unverified rule-based bus crowding boost safety points.
-    score_pts = 0
-    if lit_pct is not None and lit_pct >= 50:
-        score_pts += 2
-    elif lit_pct is not None and lit_pct >= 20:
-        score_pts += 1
-    if nearby_police:
-        score_pts += 1
-    if nearby_hospitals:
-        score_pts += 1
-
-    if lit_pct is None or lit_pct == 0:
-        safety_level = "caution"
-        safety_label = "Lighting unknown — verify on site"
-    elif lit_pct < 20:
-        safety_level = "caution"
-        safety_label = "Low confirmed lighting — verify on site"
-    elif lit_pct >= 50 and score_pts >= 3:
-        safety_level = "better"
-        safety_label = "Higher mapped lighting & nearby POIs"
+    # Keep the legacy display keys for older clients. Colour depends only on
+    # lighting coverage. Nearby buildings and passenger estimates cannot establish lighting.
+    safety_level = "caution"
+    if lit_pct is None:
+        safety_label = "No street lighting data"
+    elif not lit_ids:
+        safety_label = "Lighting unknown"
     else:
-        safety_level = "moderate"
-        safety_label = "Partial mapped lighting"
+        safety_label = f"{lit_pct}% of street walking tagged lit"
+        if lit_pct >= 50:
+            safety_level = "better"
+        elif lit_pct >= 20:
+            safety_level = "moderate"
 
     return {
         "level": safety_level,
@@ -513,7 +500,7 @@ def _build_legs(
                 ride_keys.append(None)
             continue
 
-        cur_ride_key = (e.asset, svc, direction) if kind == "ride" else None
+        cur_ride_key = ("car" if svc == "Car" else e.asset, svc, direction) if kind == "ride" else None
         can_merge = (
             not boundary_crossed
             and bool(legs)
@@ -542,7 +529,7 @@ def _build_legs(
                 "to_node": e.end,
                 "edge_ids": [e.id],
                 "feature_ids": [fid] if fid else [],
-                "approximate_connector": bool(conn and conn.get("approximate")),
+                "approximate_connector": bool(meta.get("approximate") or (conn and conn.get("approximate"))),
                 "connector_note": conn.get("note") if conn else None,
                 "geometry_status": geom_status,
                 "crowding": crowd,
@@ -567,6 +554,9 @@ def find_alternate_routes(
     lit_edges: set[str] | None = None,
     step_edges: set[str] | None = None,
     only_detours_if_affected: bool = False,
+    network_edges=None,
+    precomputed=None,
+    travel="mixed",
 ) -> dict[str, Any]:
     """Find bounded, deterministic, materially distinct feasible itineraries."""
     active_set = frozenset(active_failures)
@@ -630,7 +620,7 @@ def find_alternate_routes(
     all_outgoing: dict[str, list[Edge]] = defaultdict(list)
     edge_map = index(study.edges)
     service_of_edge: dict[str, str] = {}
-    for edge in study.edges:
+    for edge in network_edges if network_edges is not None else study.edges:
         meta = raw_edges.get(edge.id, {})
         svc = meta.get("service_name")
         if svc and edge.kind in ("board", "ride"):
@@ -645,10 +635,12 @@ def find_alternate_routes(
         if unblocked_fastest is not None:
             affected_by_disaster = any(bool(e.targets & blocked_targets) for e in unblocked_fastest)
 
-    fastest = _dijkstra_path(from_node, target_set, outgoing, edge_map)
+    fastest = (_dijkstra_path(from_node, target_set, outgoing, edge_map)
+               if precomputed is None else next(iter(precomputed), None))
     if fastest is None:
         return {
             "status": "no path",
+            "affected_by_disaster": affected_by_disaster,
             "routes": [],
             "total_found": 0,
             "has_more": False,
@@ -665,9 +657,11 @@ def find_alternate_routes(
             candidates.append(path)
 
     _try_add(fastest)
+    for extra in precomputed or ():
+        _try_add(extra)
 
     # Search for alternate detour paths in baseline/recovered views, or when disrupted by active blocks.
-    if not only_detours_if_affected or not blocked_targets or affected_by_disaster:
+    if precomputed is None and (not only_detours_if_affected or not blocked_targets or affected_by_disaster):
         # 1. Walking-only alternative
         walk_path = _dijkstra_path(from_node, target_set, outgoing, edge_map, walk_only=True)
         _try_add(walk_path)
@@ -753,11 +747,11 @@ def find_alternate_routes(
         for e in path:
             if e.kind == "ride":
                 svc = service_of_edge.get(e.id, e.asset)
+                run_key = "car" if svc == "Car" else e.asset
                 dm = re.search(r"_DIR(\d+)$", e.asset, re.IGNORECASE)
                 dlabel = f"dir {dm.group(1)}" if dm else ""
-                key = (svc, e.asset)
-                if not raw_svc_runs or raw_svc_runs[-1][1] != e.asset:
-                    raw_svc_runs.append((f"{svc} ({dlabel})" if dlabel else svc, e.asset))
+                if not raw_svc_runs or raw_svc_runs[-1][1] != run_key:
+                    raw_svc_runs.append((f"{svc} ({dlabel})" if dlabel else svc, run_key))
         plain_names = [re.sub(r"\s*\(dir \d+\)$", "", lbl) for lbl, _ in raw_svc_runs]
         name_dup = {n for n in plain_names if plain_names.count(n) > 1}
         services = [
@@ -765,9 +759,9 @@ def find_alternate_routes(
             for lbl, _ in raw_svc_runs
         ]
         transfers = max(0, boardings - 1)
-        crowding_summary, ride_crowding = _summarize_crowding(path, trip_planner_data)
+        crowding_summary, ride_crowding = (None, {}) if travel == "car" else _summarize_crowding(path, trip_planner_data)
         approx_connectors = [
-            e.id for e in path if connector_audit.get(e.id, {}).get("approximate")
+            e.id for e in path if raw_edges.get(e.id, {}).get("approximate") or connector_audit.get(e.id, {}).get("approximate")
         ]
 
         route_coords = _collect_route_coords(path, raw_edges, fmap, ride_geometries)
@@ -784,7 +778,18 @@ def find_alternate_routes(
             geom_status = meta.get("geometry_status")
             if fid and fid in ride_geometries:
                 geom_status = ride_geometries[fid].get("status", geom_status)
+            geometry = (ride_geometries.get(fid) or {}).get("coords") or meta.get("coords") or (
+                fmap.get(fid, {}).get("geometry", {}).get("coordinates") if fid else None)
+            # Board and alight features are GeoJSON Points, not LineStrings.
+            if geometry and isinstance(geometry[0], (int, float)):
+                geometry = [geometry]
+            road = meta.get("road") or fmap.get(fid, {}).get("properties", {}).get("label")
+            if e.kind == "walk" and (road or "").startswith("osm:"):
+                road = road_names().get(e.asset, "local path")
             edge_items.append({
+                "coords": geometry,
+                "road": road,
+
                 "edge_id": e.id,
                 "kind": e.kind,
                 "asset": e.asset,
@@ -795,12 +800,14 @@ def find_alternate_routes(
                 "direction": meta.get("direction"),
                 "feature_id": fid,
                 "geometry_status": geom_status,
-                "approximate_connector": bool(connector_audit.get(e.id, {}).get("approximate")),
+                "approximate_connector": bool(meta.get("approximate") or connector_audit.get(e.id, {}).get("approximate")),
                 "is_lit": e.id in lit_set if e.kind == "walk" else None,
                 "crowding": ride_crowding.get(e.id),
             })
 
         built.append({
+            "vehicle": travel == "car",
+            "route_id": "route-" + hashlib.sha256("|".join(e.id for e in path).encode()).hexdigest()[:16],
             "minutes": total_min,
             "walk_minutes": walk_min,
             "wait_minutes": wait_min,
@@ -820,9 +827,8 @@ def find_alternate_routes(
         })
 
     built.sort(key=lambda r: r["_sort_key"])
-    for idx, row in enumerate(built, start=1):
+    for row in built:
         row.pop("_sort_key", None)
-        row["route_id"] = f"route-{idx}"
 
     total_found = len(built)
     truncated = built[:limit]

@@ -1,3 +1,5 @@
+import { localTime } from "../api/useConditions";
+import { useJourneyMap, endpointIcon, type JourneyMap } from "./JourneyMap";
 import {
   Cross, Plus, Minus, Navigation2, ChevronDown, X, Satellite, Map as MapIcon, MapPinned,
   GraduationCap,
@@ -48,6 +50,7 @@ const lightRoutes: typeof darkRoutes = {
 };
 
 interface NetworkMapProps {
+  journeyMap: JourneyMap;
   dark: boolean;
   resetMap: number;
   tripSummary: (collapse: () => void) => React.ReactNode;
@@ -81,6 +84,7 @@ interface NetworkMapProps {
   onSelectFromPlace?: (placeId: string) => void;
   onSelectToPlace?: (placeId: string) => void;
   visibleRouteIds?: string[];
+  tripAvoidSteps?: boolean;
 }
 
 function resolveFeatureLine(
@@ -297,6 +301,7 @@ export function NetworkMap({
   onSelectFromPlace,
   onSelectToPlace,
   visibleRouteIds,
+  tripAvoidSteps = false, journeyMap,
 }: NetworkMapProps) {
   const colors = dark ? darkRoutes : lightRoutes;
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -362,7 +367,7 @@ export function NetworkMap({
     if (!study.planning) return null;
     return { lighting: layer(study.planning.lit_edges), stairs: layer(study.planning.step_edges) };
   }, [study, featureById]);
-  const avoidSteps = compare?.mode === "avoid_steps";
+  const avoidSteps = hasActiveScenario ? tripAvoidSteps : compare?.mode === "avoid_steps";
   const excludedSteps = avoidSteps ? evidence?.stairs.ids : undefined;
   const target = useMemo(() => {
     if (!planningTarget || !study.planning) return null;
@@ -531,6 +536,10 @@ export function NetworkMap({
   const [expanded, setExpanded] = useState(false);
   const [mapView, setMapView] = useState({ zoom: 0 });
   const mapZoom = mapView.zoom;
+  const browsing = journeyMap.pins !== null;
+  const navigating = journeyMap.navigating;
+  const compactTrip = !!tripsData?.routes.length && (navigating || mapZoom < 15) && !timeLimit;
+  useJourneyMap(mapRef, journeyMap, mapZoom, study);
   const lastFocus = useRef(0);
   useEffect(() => {
     if (!expanded) return;
@@ -555,17 +564,18 @@ export function NetworkMap({
   }, [expanded,layers,showLegend]);
 
   const selectedAltRoute: AlternateRoute | null = useMemo(() => {
-    if (!tripsData?.routes?.length) return null;
+    if (browsing || !tripsData?.routes?.length) return null;
     return tripsData.routes.find((r) => r.route_id === selectedAltRouteId) ?? tripsData.routes[0];
-  }, [tripsData, selectedAltRouteId]);
+  }, [tripsData, selectedAltRouteId, browsing]);
 
   const lastAltFocus = useRef<string | null>(null);
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const altKey = selectedAltRoute
-      ? `${tripsData?.from_id ?? ""}|${tripsData?.to_id ?? ""}|${selectedAltRoute.route_id}`
+      ? `${tripsData?.scenario_id ?? ""}|${activeTab}|${tripsData?.from_id ?? ""}|${tripsData?.to_id ?? ""}|${selectedAltRoute.route_id}`
       : null;
+    if (browsing) { lastAltFocus.current=null; return; }
     const altChanged = Boolean(altKey && altKey !== lastAltFocus.current);
     const explicitFocus = focusTrip && lastFocus.current !== focusTrip;
     if (!altChanged && !explicitFocus) return;
@@ -573,9 +583,9 @@ export function NetworkMap({
     const points: L.LatLngTuple[] = [];
     if (selectedAltRoute) {
       for (const edge of selectedAltRoute.edges) {
-        if (!edge.feature_id) continue;
-        const feat = featureById.get(edge.feature_id);
-        const resolved = resolveFeatureLine(feat, edge.feature_id, study);
+        if (!edge.feature_id && !edge.coords?.length) continue;
+        const feat = featureById.get(edge.feature_id ?? "");
+        const resolved = !edge.feature_id && edge.coords?.length ? {coords:edge.coords, isUnavailable:false} : resolveFeatureLine(feat, edge.feature_id!, study);
         if (resolved.coords.length) {
           points.push(...resolved.coords.map(lonLatToLatLng));
         }
@@ -583,6 +593,8 @@ export function NetworkMap({
       if (tripsData?.from_place?.coords && tripsData?.to_place?.coords) {
         points.push(lonLatToLatLng(tripsData.from_place.coords), lonLatToLatLng(tripsData.to_place.coords));
       }
+    } else if (tripsData && !browsing) {
+      points.push(lonLatToLatLng(tripsData.from_place.coords),lonLatToLatLng(tripsData.to_place.coords));
     } else if (routeData) {
       for (const edge of trip?.edges ?? []) {
         const geometry = featureById.get(edge.feature_id)?.geometry;
@@ -601,7 +613,7 @@ export function NetworkMap({
       map.fitBounds(points, { padding: [76, 105], maxZoom: 17, animate: false });
       hostRef.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [focusTrip, routeData, trip, activeTab, featureById, selectedOriginId, selectedFacilityId, study, selectedAltRoute, tripsData]);
+  }, [focusTrip, routeData, trip, activeTab, featureById, selectedOriginId, selectedFacilityId, study, selectedAltRoute, tripsData, browsing]);
 
   useEffect(()=>{
     const map=mapRef.current;
@@ -778,7 +790,7 @@ export function NetworkMap({
       }
     }
 
-    if (showTransit && transitFeatures.length > 0) {
+    if (showTransit && !browsing && transitFeatures.length > 0) {
       transitLayerRef.current = L.geoJSON(
         {
           type: "FeatureCollection",
@@ -815,7 +827,7 @@ export function NetworkMap({
     for (const pl of study.places ?? []) {
       if (pl.kind === "stop") placeByNode.set(pl.node_id, pl);
     }
-    for (const sf of showTransit ? stopFeatures : []) {
+    for (const sf of showTransit && !browsing ? stopFeatures : []) {
       const coords = sf.geometry.coordinates as [number, number];
       if (!Array.isArray(coords) || coords.length < 2) continue;
       const p = sf.properties ?? {};
@@ -825,7 +837,7 @@ export function NetworkMap({
       const stopMarker = L.circleMarker(lonLatToLatLng(coords), {
         pane: "basePane",
         renderer: baseCanvas,
-        radius: stopPlace ? 3.2 : 2.1,
+        radius: stopPlace ? 3.5 : 2.5, bubblingMouseEvents:false,
         color: colors.transit,
         fillColor: colors.stop,
         fillOpacity: 1,
@@ -866,7 +878,7 @@ export function NetworkMap({
       }
     }
 
-  }, [study, baseGeometries, mumbai, proxyFacilities, showTransit, showWalk, colors, dark, onSelectFromPlace, onSelectToPlace]);
+  }, [study, baseGeometries, mumbai, proxyFacilities, showTransit, showWalk, colors, dark, browsing, onSelectFromPlace, onSelectToPlace]);
 
   // Update base-layer opacity cheaply without rebuilding 3,200+ polylines on trip changes
   useEffect(() => {
@@ -1038,7 +1050,7 @@ export function NetworkMap({
       const shownRoutes = allowedIds
         ? tripsData.routes.filter((r) => allowedIds.has(r.route_id) || r.route_id === selectedAltRoute.route_id)
         : tripsData.routes;
-      const otherRoutes = shownRoutes.filter((r) => r.route_id !== selectedAltRoute.route_id);
+      const otherRoutes = navigating ? [] : shownRoutes.filter((r) => r.route_id !== selectedAltRoute.route_id);
       const altPalette = dark
         ? ["#a78bfa", "#38bdf8", "#fbbf24", "#f472b6", "#2dd4bf", "#fb923c"]
         : ["#7c3aed", "#0369a1", "#b45309", "#be185d", "#0f766e", "#c2410c"];
@@ -1047,14 +1059,14 @@ export function NetworkMap({
         const altLabel = `${altRoute.minutes.toFixed(1)} min · ${altRoute.is_walk_only ? "Walk only" : altRoute.services.join(" → ")} (click to select)`;
         const groupLines: L.Polyline[] = [];
         for (const edge of altRoute.edges) {
-          if (!edge.feature_id) continue;
-          const feat = featureById.get(edge.feature_id);
-          const resolved = resolveFeatureLine(feat, edge.feature_id, study);
+          if (!edge.feature_id && !edge.coords?.length) continue;
+          const feat = featureById.get(edge.feature_id ?? "");
+          const resolved = !edge.feature_id && edge.coords?.length ? {coords:edge.coords, isUnavailable:false} : resolveFeatureLine(feat, edge.feature_id!, study);
           if (resolved.coords.length < 2) continue;
           const latlngs = resolved.coords.map(lonLatToLatLng);
           const poly = L.polyline(latlngs, {
             color: altColor,
-            weight: 3.8,
+            weight: 3.8, bubblingMouseEvents:false,
             dashArray: edge.kind === "walk" ? "5, 6" : undefined,
             opacity: 0.60,
           })
@@ -1072,9 +1084,9 @@ export function NetworkMap({
       });
 
       const selSegments = selectedAltRoute.edges.flatMap((edge) => {
-        if (!edge.feature_id) return [];
-        const feat = featureById.get(edge.feature_id);
-        const resolved = resolveFeatureLine(feat, edge.feature_id, study);
+        if (!edge.feature_id && !edge.coords?.length) return [];
+        const feat = featureById.get(edge.feature_id ?? "");
+        const resolved = !edge.feature_id && edge.coords?.length ? {coords:edge.coords, isUnavailable:false} : resolveFeatureLine(feat, edge.feature_id!, study);
         if (resolved.coords.length < 2) return [];
         return [{ edge, resolved, latlngs: resolved.coords.map(lonLatToLatLng) }];
       });
@@ -1127,26 +1139,10 @@ export function NetworkMap({
       for (const { edge, resolved, latlngs } of selSegments) {
         const isRide = edge.kind === "ride";
         const isApprox = edge.approximate_connector;
-        const color = isRide
-          ? resolved.isUnavailable
-            ? "#94a3b8"
-            : dark
-              ? "#00d4ff"
-              : "#0284c7"
-          : isApprox
-            ? "#f59e0b"
-            : dark
-              ? "#00e676"
-              : "#059669";
-        const dashArray = isRide
-          ? resolved.isUnavailable
-            ? "2, 6"
-            : undefined
-          : isApprox
-            ? "2, 5"
-            : "8, 6";
+        const color = isApprox ? "#ed9222" : resolved.isUnavailable ? "#94a3b8" : dark ? "#50aaff" : "#1967d2";
+        const dashArray = isRide && !resolved.isUnavailable ? undefined : "2, 7";
         const parts = [
-          `${isRide ? `Ride ${edge.service_name ?? "Bus"}` : "Walk"}: ${edge.minutes.toFixed(1)} min`,
+          `${isRide ? selectedAltRoute.vehicle ? "Drive" : `Ride ${edge.service_name ?? "Bus"}` : "Walk"}: ${edge.minutes.toFixed(1)} min`,
         ];
         if (isApprox) parts.push("Approximate access connector");
         if (edge.kind === "walk") {
@@ -1167,42 +1163,23 @@ export function NetworkMap({
           .addTo(overlayGroup);
       }
 
-      // Render nearby police stations (blue P) and hospitals (red H) below pinned endpoints
+      // Avoid duplicating study pins or covering the selected trip at low zoom.
       const narrowMap = (mapRef.current?.getSize().x ?? 900) <= 525;
-      const maxPois = narrowMap ? 4 : 8;
-      const badgeSize = narrowMap ? 20 : 24;
-      for (const pol of (selectedAltRoute.nearby_police ?? []).slice(0, maxPois)) {
-        L.marker(lonLatToLatLng(pol.coords), {
-          icon: L.divIcon({
-            className: "poi-badge police",
-            html: `<span title="Police">P</span>`,
-            iconSize: [badgeSize, badgeSize],
-            iconAnchor: [badgeSize / 2, badgeSize / 2],
-          }),
-          zIndexOffset: 120,
-        })
-          .bindTooltip(
-            tipText(`Police: ${pol.name}${pol.distance_m != null ? ` (${pol.distance_m} m straight-line)` : ""}`),
-            { direction: "top" },
-          )
-          .addTo(overlayGroup);
-      }
-
-      for (const hosp of (selectedAltRoute.nearby_hospitals ?? []).slice(0, maxPois)) {
-        L.marker(lonLatToLatLng(hosp.coords), {
-          icon: L.divIcon({
-            className: "poi-badge hospital",
-            html: `<span title="Healthcare POI">H</span>`,
-            iconSize: [badgeSize, badgeSize],
-            iconAnchor: [badgeSize / 2, badgeSize / 2],
-          }),
-          zIndexOffset: 110,
-        })
-          .bindTooltip(
-            tipText(`Healthcare POI: ${hosp.name}${hosp.distance_m != null ? ` (${hosp.distance_m} m straight-line)` : ""}`),
-            { direction: "top" },
-          )
-          .addTo(overlayGroup);
+      if (!compactTrip && mapZoom >= 16) {
+        const maxPois = narrowMap ? 4 : 8;
+        const badgeSize = narrowMap ? 20 : 24;
+        const taken = new Set([tripsData.from_id, tripsData.to_id, ...study.facilities.map(f=>f.id)]);
+        for (const type of ["police","hospital"] as const) {
+          const nearby = type==="police" ? selectedAltRoute.nearby_police : selectedAltRoute.nearby_hospitals;
+          for(const item of (nearby ?? []).slice(0,maxPois)) {
+            if(taken.has(item.id))continue;
+            L.marker(lonLatToLatLng(item.coords), {
+              icon:L.divIcon({className:"poi-badge "+type,html:type==="police"?"<span>P</span>":"<span>H</span>",iconSize:[badgeSize,badgeSize],iconAnchor:[badgeSize/2,badgeSize/2]}),
+              title:item.name,zIndexOffset:110
+            }).bindTooltip(tipText(item.name+" · "+item.distance_m+" m straight-line"),{direction:"top"})
+              .on("click",()=>journeyMap.onGo(item.id)).addTo(overlayGroup);
+          }
+        }
       }
 
       // Mark every boarding, alighting, and transfer stop on the selected route
@@ -1341,7 +1318,7 @@ export function NetworkMap({
     featureById,
     failureById,
     proxyFacilities, colors, dark,
-    tripsData, selectedAltRoute, onSelectAltRoute, hasActiveScenario, visibleRouteIds,
+    tripsData, selectedAltRoute, onSelectAltRoute, hasActiveScenario, visibleRouteIds, journeyMap.onGo, compactTrip, mapZoom, navigating,
   ]);
 
   // Render Origin & Facility markers synced with selection & isolation status
@@ -1466,6 +1443,7 @@ export function NetworkMap({
       const right = labelRight(marker.getLatLng(),start);
       const node = document.createElement("span");
       node.textContent = text.replace(/\s*\(proxy\)$/i, "").split(" / ")[0];
+      if(size.x<525 && node.textContent.length>17)node.textContent=node.textContent.slice(0,16)+"…";
       L.tooltip({
         permanent: true,
         pane: "tooltipPane",
@@ -1479,7 +1457,9 @@ export function NetworkMap({
         .addTo(markerGroup!);
     }
 
+    if (browsing) return;
     for (const o of study.origins) {
+      if (o.id === selectedFacilityId && o.id !== selectedOriginId) continue;
       const iso = activeSnap?.isolation[o.id];
       const isIso = Boolean(iso?.complete || iso?.critical || iso?.medical);
       const isPartial = !isIso && partialSet.has(o.zone);
@@ -1491,7 +1471,7 @@ export function NetworkMap({
       const pinnedStart = o.id === activeFromId;
       const pinnedEnd = o.id === activeToId;
       const pinned = pinnedStart || pinnedEnd;
-      if (!pinned && !showSites) continue;
+      if (!pinned && (!showSites || navigating || (compactTrip && map.getSize().x<525))) continue;
 
       const flags: string[] = [];
       if (iso?.complete) flags.push("Complete");
@@ -1507,7 +1487,7 @@ export function NetworkMap({
         pinnedStart && startPosition ? startPosition : pinnedEnd && sitePosition ? sitePosition : place(o.coords, false),
         {
           title: o.label,
-          icon: makeOriginIcon(state, pinned),
+          icon: pinned ? endpointIcon(pinnedStart) : makeOriginIcon(state, false),
           zIndexOffset: pinned ? 500 : 200,
         },
       );
@@ -1519,6 +1499,7 @@ export function NetworkMap({
     }
 
     for (const f of study.facilities) {
+      if (f.id === selectedOriginId) continue;
       const state: "reachable" | "origin_lost" | "global_gap" | "site_closed" = !f.available
         ? "site_closed"
         : globalGaps.has(f.id)
@@ -1529,7 +1510,7 @@ export function NetworkMap({
       const pinnedStart = f.id === activeFromId;
       const pinnedEnd = f.id === activeToId;
       const pinned = pinnedStart || pinnedEnd;
-      if (!pinned && !showSites) continue;
+      if (!pinned && (!showSites || navigating || (compactTrip && map.getSize().x<525))) continue;
       const statusText =
         state === "site_closed"
           ? "Site closed"
@@ -1548,7 +1529,7 @@ export function NetworkMap({
       const title = time?.minutes != null
         ? f.name + " · " + time.minutes.toFixed(1) + " min · " + (inRange ? "within " : "over ") + timeLimit + " min"
         : f.name;
-      const icon = makeFacilityIcon(f.category, state, pinned);
+      const icon = pinned ? endpointIcon(false) : makeFacilityIcon(f.category, state, false);
       if (inRange) icon.options.className += " within-limit";
       const m = L.marker(
         pinnedStart && startPosition ? startPosition : pinnedEnd && sitePosition ? sitePosition : nearby.get(f.id) ?? place(f.coords, false),
@@ -1599,7 +1580,7 @@ export function NetworkMap({
     onSelectOrigin,
     onSelectFacility,
     mapView, showSites, expanded, times, timeLimit, showLighting, showSteps, target, preview,
-    proxyFacilities, colors, tripsData, hasActiveScenario,
+    proxyFacilities, colors, tripsData, hasActiveScenario, browsing, compactTrip, navigating,
   ]);
 
   // Changing the incident should not leave a new closure outside a previous
@@ -1644,11 +1625,22 @@ export function NetworkMap({
       <div className="map-container-wrap">
         <div ref={hostRef} className="leaflet-host" role="region"
           aria-label="Study network map. Use Trip Explorer or Detailed comparison to select locations with the keyboard."/>
+        {!!study.places?.length && <div className="facility-actions">
+          <button aria-pressed={browsing} onClick={()=>{setExpanded(false);journeyMap.onFinder()}}>Facilities</button>
+          <button onClick={()=>{setExpanded(false);journeyMap.onFinder(true)}}>✚ Emergency</button>
+        </div>}
+        {journeyMap.incidents && <div className="traffic-note" role="status">
+          <div>{!journeyMap.traffic?"Checking traffic…":journeyMap.traffic.status==="current"
+            ? "TomTom · "+journeyMap.traffic.incidents.length+" reported incidents · "+localTime(journeyMap.traffic.checked!)
+            : "Traffic incidents unavailable"}
+          <small>Map overlay only · travel times unchanged</small></div>
+          <button aria-label="Close traffic overlay" onClick={()=>journeyMap.setIncidents(false)}>×</button>
+        </div>}
         <div className="map-toolbar">
           <div className="state-tabs" role="group" aria-label="Map view">
             {(["baseline","disrupted","recovered"] as const).map((tab,i)=>
               <button key={tab} className={"state-tab "+tab} aria-pressed={activeTab===tab}
-                disabled={!compare && i!==0 || (recoveredDisabled || hasActiveScenario) && tab==="recovered"}
+                disabled={!compare && !hasActiveScenario && i!==0 || (recoveredDisabled || hasActiveScenario) && tab==="recovered"}
                 title={hasActiveScenario && tab==="recovered" ? "Standalone trip scenarios have no reopening plan; clear the scenario to compare recovery." : undefined}
                 onClick={()=>onChangeTab(tab)}>
                 <i/><span className="view-full">{["Before disruption","During disruption","After recovery"][i]}</span>
@@ -1700,6 +1692,7 @@ export function NetworkMap({
           </>:<p className="muted">Synthetic hand fixture. No geographic imagery is used.</p>}
           <label><input type="checkbox" checked={showWalk} onChange={e=>setShowWalk(e.target.checked)}/>Walking network</label>
           <label><input type="checkbox" checked={showTransit} onChange={e=>setShowTransit(e.target.checked)}/>Bus routes and stops</label>
+          {mumbai && <label><input type="checkbox" checked={journeyMap.incidents} onChange={e=>journeyMap.setIncidents(e.target.checked)}/>Traffic incidents</label>}
           <label><input type="checkbox" checked={showSites} onChange={e=>setShowSites(e.target.checked)}/>All locations and facilities</label>
           <p className="muted">Pinned endpoints and disruption markers stay visible.</p>
         </div>}
@@ -1759,7 +1752,13 @@ export function NetworkMap({
             <button className="icon-button" aria-label="Zoom out" title="Zoom out" disabled={mapZoom<=(mumbai?12:10)} onClick={()=>mapRef.current?.zoomOut()}><Minus/></button>
           </div>
         </div>
-        {tripSummary(() => setExpanded(false))}
+        {journeyMap.navigating ? <div className="map-guidance">
+          <div><small>{journeyMap.following?"GPS guidance":"Route preview"}</small>
+            <strong>{journeyMap.instruction}</strong></div>
+          <div className="guidance-actions">
+            {journeyMap.onNext && <button onClick={journeyMap.onNext} aria-label="Next map instruction">Next</button>}
+            <button onClick={journeyMap.onStop} aria-label="End map guidance">End</button></div>
+        </div> : !browsing && tripSummary(() => setExpanded(false))}
         <button ref={legendButton} className="mini-key" onClick={()=>{setShowLegend(!showLegend);setLayers(false)}} aria-label="Map legend" aria-expanded={showLegend}>
           <ListFilter/> <span>Legend</span> <ChevronDown/>
         </button>
@@ -1770,7 +1769,7 @@ export function NetworkMap({
           <div className="key-grid">
             <span><i className="origin-key"/>Origin</span><span><Cross/>Hospital</span>
             <span><ShoppingBasket/>Market</span><span><GraduationCap/>School</span>
-            <span><i className="line-key"/>Walking trip</span><span><i className="line-key ride"/>Bus ride</span>
+            <span><i className="line-key nav-walk"/>Walk</span><span><i className="line-key nav-ride"/>Bus or car</span>
             <span><i className="line-key street"/>Walk network</span><span><i className="line-key transit"/>Bus network</span>
             <span><i className="line-key closure"/>Walk/road closed ×</span>
             <span><i className="line-key bus-closure"/>Bus suspended ×</span>
@@ -1786,7 +1785,7 @@ export function NetworkMap({
           </div>
           {evidence && (showLighting || showSteps) && <p className="muted">Counts refer to walk links on the selected trip. Untagged links have unknown conditions.</p>}
           <p>◆ Isolated · △ Partial zone loss<br/>× Lost site · ⊘ Closed or unreachable</p>
-          <p className="muted">Dashed teal indicates a walking detour. Leader lines connect offset symbols to their anchors. Bus paths without GTFS shapes are estimated or schematic.</p>
+          <p className="muted">Blue dots show walking. Amber marks approximate access. Grey lines show alternatives. Leader lines connect offset symbols to their anchors. Bus paths without GTFS shapes are estimated or schematic.</p>
           {proxyFacilities && <p className="muted">{study.facilities.length} facilities are routing proxies with unverified entrances. Tilak Bridge closures affect walking links only.</p>}
         </div>}
       </div>

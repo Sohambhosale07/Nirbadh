@@ -1,3 +1,5 @@
+import { Car } from "lucide-react";
+import type { Travel, PlaceInfo } from "../types/contractC";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -38,6 +40,9 @@ import type { Backup, Pace, TimeLimit } from "../types/contractC";
 import { fmtMin, isMumbaiStudy, isProxyFacilityStudy } from "../utils/coords";
 
 interface TravelInspectorProps {
+  journeyTools?: React.ReactNode;
+  travel?: Travel;
+  availablePlaces?:PlaceInfo[];
   pace: Pace;
   limit: TimeLimit | null;
   onLimit: (value: TimeLimit | null) => void;
@@ -98,6 +103,7 @@ function formatTripDelta(base: Trip | null, curr: Trip | null): string | null {
 }
 
 export function TravelInspector({
+  travel="mixed", availablePlaces, journeyTools,
   pace, limit, onLimit, preview, onPreview,
   mode,
   onFocus,
@@ -137,11 +143,11 @@ export function TravelInspector({
 }: TravelInspectorProps) {
   const proxyStudy = isProxyFacilityStudy(study);
   const selectedFacility = study.facilities.find((f) => f.id === selectedFacilityId);
-  const places = study.places ?? [];
+  const places = availablePlaces ?? study.places ?? [];
   const hasPlaces = places.length > 0 && !!onSelectFromPlace && !!onSelectToPlace && !(isRecordedDrill && !activeScenario);
   const activeFrom = fromPlaceId || selectedOriginId;
   const activeTo = toPlaceId || selectedFacilityId;
-  const isOriginToFacility =
+  const isOriginToFacility = travel === "mixed" &&
     study.origins.some((o) => o.id === activeFrom) &&
     study.facilities.some((f) => f.id === activeTo);
   const isReversedCorePair =
@@ -187,7 +193,7 @@ export function TravelInspector({
     <section
       className="card explorer"
       aria-label="Trip Explorer"
-      aria-busy={routeLoading || isPending}
+      aria-busy={routeLoading || tripsLoading || isPending}
     >
       <div className="section-title">
         <h2>
@@ -280,15 +286,17 @@ export function TravelInspector({
           </label>
         </div>
       )}
+      {!preview && journeyTools}
       {preview && <p className="backup-caption" role="status">Backup preview · Without {preview.suspended.join(" + ")}. Map and journey legs show the backup. The times below compare the main routes.</p>}
-      {activeScenario && activeTab === "disrupted" && (
+      {activeScenario && (
         <div className={`scenario-damage-banner sev-${activeScenario.severity.toLowerCase()}`} role="status">
           <div className="damage-banner-head">
             <AlertTriangle size={15} aria-hidden="true" />
             <strong>{activeScenario.title}</strong>
             <span className="sev-chip">{activeScenario.severity}</span>
           </div>
-          <p>{activeScenario.highlight_note}</p>
+          <p>{activeTab === "baseline" ? "Before the simulated closure" : activeScenario.highlight_note}</p>
+          <p>{comparePace} m/min &middot; {compareMode === "avoid_steps" ? "Avoiding mapped stairs" : "Standard walking links"}</p>
           <div className="damaged-chips">
             {activeScenario.damaged_labels.map((lbl) => (
               <span key={lbl} className="damaged-chip">Closed: {lbl}</span>
@@ -356,7 +364,7 @@ export function TravelInspector({
                           {r.minutes.toFixed(1)} min
                         </strong>
                         <span className="alt-route-services">
-                          {r.is_walk_only ? "Walk only" : r.services.join(" → ")}
+                          {r.vehicle ? "Car" : r.is_walk_only ? "Walk only" : r.services.join(" → ")}
                         </span>
                       </div>
                       <div className="alt-route-meta">
@@ -365,9 +373,9 @@ export function TravelInspector({
                           <span>{(r.wait_minutes ?? 0).toFixed(1)} min wait</span>
                         )}
                         {!r.is_walk_only && r.ride_minutes > 0 && (
-                          <span>{r.ride_minutes.toFixed(1)} min ride</span>
+                          <span>{r.ride_minutes.toFixed(1)} min {r.vehicle ? "drive" : "ride"}</span>
                         )}
-                        {!r.is_walk_only && (
+                        {!r.is_walk_only && !r.vehicle && (
                           <span>
                             {r.transfers} transfer{r.transfers === 1 ? "" : "s"}
                           </span>
@@ -423,7 +431,7 @@ export function TravelInspector({
                   Showing top 20 found (bounded search — not exhaustive; {tripsData.total_found} total returned by search).
                 </p>
               )}
-              {tripsData.crowding_meta?.basis && (
+              {tripsData.routes.some(r=>r.crowding) && tripsData.crowding_meta?.basis && (
                 <p className="muted crowding-basis">
                   Passenger crowding ({tripsData.crowding_meta.time_period}): {tripsData.crowding_meta.basis} — distinct from road traffic.
                 </p>
@@ -554,8 +562,8 @@ export function TravelInspector({
                     {fmtMin(selectedAltRoute.wait_minutes ?? 0)} wait
                   </>
                 )}
-                <BusFront />
-                {fmtMin(selectedAltRoute.ride_minutes)} ride
+                {selectedAltRoute.vehicle ? <Car/> : <BusFront />}
+                {fmtMin(selectedAltRoute.ride_minutes)} {selectedAltRoute.vehicle ? "drive" : "ride"}
               </>
             )}
             <ChevronDown />
@@ -592,7 +600,7 @@ export function TravelInspector({
                   : "";
                 return (
                 <li key={i} className={"leg-" + leg.kind}>
-                  {leg.kind === "walk" ? <Footprints /> : leg.kind === "wait" ? <Clock3 /> : <BusFront />}
+                  {leg.kind === "walk" ? <Footprints /> : leg.kind === "wait" ? <Clock3 /> : selectedAltRoute.vehicle ? <Car/> : <BusFront />}
                   <span>
                     {leg.kind === "walk"
                       ? leg.approximate_connector
@@ -602,7 +610,7 @@ export function TravelInspector({
                           : `Walk${viaText || " along mapped street"}`
                       : leg.kind === "wait"
                         ? `Wait for ${leg.service_name ?? "Bus"}`
-                        : `Ride ${leg.service_name ?? "Bus"}`}
+                        : selectedAltRoute.vehicle ? "Drive" : `Ride ${leg.service_name ?? "Bus"}`}
                     {leg.kind !== "walk" && leg.direction ? ` (${leg.direction})` : ""}
                     {leg.kind === "ride" &&
                       (leg.geometry_status === "unavailable"
@@ -620,7 +628,7 @@ export function TravelInspector({
               <div className="safety-detail-head">
                 <strong>
                   <ShieldCheck size={14} aria-hidden="true" />
-                  Women&apos;s safety check · {selectedAltRoute.safety.label}
+                  Route lighting and nearby services · {selectedAltRoute.safety.label}
                 </strong>
                 {onToggleHighlightSafety && (
                   <button
@@ -664,7 +672,7 @@ export function TravelInspector({
                 ))}
               </ul>
               <p className="muted crowding-basis">
-                Heuristic indicator from partial OSM lighting tags (4.6% of walkable ways), rule-based crowding estimates, and straight-line POI proximity. Cannot certify safety or open hours — verify on site.
+                Lighting tags cover 4.6% of walkable ways. Crowding is estimated and distances are straight-line. Check conditions and opening hours locally. These details cannot establish route safety.
               </p>
             </div>
           )}
@@ -677,7 +685,7 @@ export function TravelInspector({
                   <ul>
                     {selectedAltRoute.nearby_police!.slice(0, 8).map((p) => (
                       <li key={p.id}>
-                        <span>{p.name}</span>
+                        <button className="text-button" onClick={()=>onSelectToPlace?.(p.id)}>{p.name}</button>
                         <small>{p.distance_m} m</small>
                       </li>
                     ))}
@@ -690,7 +698,7 @@ export function TravelInspector({
                   <ul>
                     {selectedAltRoute.nearby_hospitals!.slice(0, 8).map((h) => (
                       <li key={h.id}>
-                        <span>{h.name}</span>
+                        <button className="text-button" onClick={()=>onSelectToPlace?.(h.id)}>{h.name}</button>
                         <small>{h.distance_m} m</small>
                       </li>
                     ))}
@@ -699,9 +707,9 @@ export function TravelInspector({
               )}
             </div>
           )}
-          <p>
+          {!selectedAltRoute.vehicle && <p>
             {selectedAltRoute.transfers} transfer{selectedAltRoute.transfers === 1 ? "" : "s"}
-          </p>
+          </p>}
         </details>
       ) : isSamePlace ? null : (!activeScenario && (preview || !hasPlaces) && activeTrip?.status === "reachable") ? (
         <details className="itinerary" open>
