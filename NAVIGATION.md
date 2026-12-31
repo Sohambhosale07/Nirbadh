@@ -26,10 +26,19 @@ The [BMC portal](https://bmchealth.in/en/) and [Charity Commissioner directory](
 
 Without credentials and a provider feed, estimates remain available offline. No example represents live availability.
 
+For local runs, copy `.env.example` to `.env` and fill in what you have. Git and Vercel uploads ignore `.env`. For the hosted site, see the [deployment guide](deploy/DEPLOYMENT_GUIDE.md#4-optional-live-data). Check either one without revealing a key:
+
+```powershell
+python -m scripts.check_live_data
+python -m scripts.check_live_data --site https://nirbadh.vercel.app
+```
+
 - **Incidents** are opt-in through Layers or Trip Explorer. Set the server environment variable `TOMTOM_API_KEY` to an authorized [TomTom Incident Details](https://docs.tomtom.com/traffic-api/documentation/tomtom-maps/v1/traffic-incidents/incident-details) key. The backend queries the same corridor at most once per minute per worker when requested. Purple incident markers and lines are informational. A nearby incident cannot identify the exact affected road or direction reliably enough to change routing.
-- **Speeds and beds** use an operator-supplied JSON file. Set `NIRBADH_OBSERVATIONS` to its absolute path outside public assets. The operator's trusted integration replaces it atomically with current provider records. The server exposes only checked records through `GET /conditions`. The client polls every minute while visible. No patient information or credentials belong in the file.
+- **Speeds and beds** come from one JSON document in the format below. Set `NIRBADH_OBSERVATIONS` to its absolute path outside public assets, or to an `https://` feed you are authorized to use. Use a feed on Vercel, where a deployed file cannot be replaced. The operator's trusted integration replaces a local file atomically. A feed is read at most once per minute per worker. `NIRBADH_OBSERVATIONS_TOKEN` is optional and is sent only to that address as a bearer token. Plain HTTP is refused. If a refresh fails, earlier records stay only until their own expiry. The server exposes only checked records through `GET /conditions`, where `feed` is `unconfigured`, `connected` or `unavailable`. The client polls every minute while visible. No patient information or credentials belong in the document.
 - **Speed records** use exact OSM way IDs in the vehicle layer. Values in km/h from 1 to 120 replace fixed speeds for those ways in both directions. Zero marks a full closure. Records expire after five minutes. Only Car and Fastest requests with `use_traffic` enabled use these observations. Missing roads retain their modelled speeds.
 - **Bed records** use exact hospital place IDs from `/study`. An integer zero is a reported zero. Missing, malformed, future and expired reports are unknown. Aggregate bed counts expire after 15 minutes. They never establish suitability for a particular service or affect emergency ranking.
+
+**No bed feed is connected.** Checked on 31 December 2026 at 19:20 IST. The BMC portal links a public [Bed Availability Dashboard](https://bmchealth.in/en/). It had no records for 30 or 31 December, its records carry a date without a time, only the Sewri TB hospital group matches a place in this study, and it offers no JSON feed. That cannot meet the 15-minute rule above. Ask BMC or a hospital for an authorized feed before connecting one.
 
 The example timestamps below are deliberately expired. Use Unix seconds for each observation.
 
@@ -41,6 +50,23 @@ The example timestamps below are deliberately expired. Use Unix seconds for each
 }
 ```
 
+## Phone test
+
+GPS needs HTTPS, so use `https://nirbadh.vercel.app` on the phone. Guidance works only between longitudes 72.833 and 72.861 and latitudes 18.995 and 19.033. Outside that area, for example in Pune, steps 1 and 2 are the whole test. For the rest, go to the corridor or set a mock location app in Android developer options and record the result as simulated.
+
+| Step | Expected | Field result |
+|---|---|---|
+| 1. **Directions → My location**, then allow | Permission prompt, then a purple marker or an area message | Pending |
+| 2. Same step outside the corridor | “Outside the Mumbai corridor. Choose a map pin.” and GPS stops | Pending |
+| 3. Outdoors at Dadar East, choose Tata Memorial, then **Follow GPS & reroute** | “GPS guidance · accuracy ±N m”, with N at most 35 | Pending |
+| 4. Walk under a flyover or lock the screen briefly | Guidance pauses, then continues without another tap | Pending |
+| 5. Leave the route by more than 50 m for 10 seconds | One new route from the current position | Pending |
+| 6. **Stop GPS** | Marker disappears and the phone's location indicator turns off | Pending |
+
+Record the phone, browser, date, place and accuracy with each result. `scripts/check_gps.cjs` covers the same steps with emulated positions. It does not replace this test.
+
 ## Checks
+
+With the built app running, `node scripts/check_gps.cjs 8000` walks an emulated phone through permission, weak signal, a brief loss of position, rerouting and arrival. It uses the same optional `playwright-core` install as the UI suite in the README.
 
 Run `node scripts/check_navigation.mjs` on Node 22.18+ to test GPS logic. Run `python -m unittest backend.tests.test_conditions backend.tests.test_navigation` for routing and data validation. The separate `python -m scripts.gps_preview` test server at port 18768 substitutes synthetic positions only on that test page. Start at Dadar East, choose Car and Tata Memorial, and enable GPS guidance. Select Off route, check the new starting pin, then choose Tata Memorial to confirm arrival and watch cleanup. Denied tests the manual fallback. The standard app never loads the test provider.
