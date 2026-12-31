@@ -148,3 +148,20 @@
 
 dialog.scenario-index[open] { max-height: 91dvh; overflow: hidden; display: flex; flex-direction: column }
 dialog.scenario-index > div { flex: 1; min-height: 0; max-height: 100%; overflow-y: auto; box-sizing: border-box }
+
+.line-key.bus-closure { border-top: 4px dashed #db2777 }
+.stop-key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; margin: 0 2px; vertical-align: middle }
+.stop-key.board { background: #059669 }
+.stop-key.alight { background: #d97706 }
+.point.stop-dest span { display: block; width: 14px; height: 14px; margin: 4px; border-radius: 4px; background: #d97706; border: 2px solid #fff; box-shadow: 0 0 0 2px #0f172a }
+.stop-popup { display: grid; gap: 6px; min-width: 155px; font-size: 12px }
+.stop-popup-actions { display: flex; gap: 6px }
+.stop-popup-actions button { flex: 1; padding: 5px 8px; border-radius: 5px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 11px; font-weight: 600; cursor: pointer }
+.stop-popup-actions button:hover { background: #e2e8f0 }
+.core-scope-pill { padding: 2px 8px; border-radius: 999px; background: var(--warning-bg); color: var(--gold); font-size: 11px; font-weight: 650 }
+.mobile-jump-nav { display: none }
+@media (max-width: 735px) {
+  .mobile-jump-nav { display: flex; gap: 6px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 40; overflow-x: auto }
+  .mobile-jump-nav button { flex: 1 0 auto; min-height: 34px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--well); color: var(--copy); font-size: 12px; font-weight: 600; cursor: pointer }
+  .mobile-jump-nav button:hover, .mobile-jump-nav button:focus-visible { border-color: var(--accent); color: var(--accent) }
+}

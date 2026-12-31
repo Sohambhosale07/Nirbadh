@@ -144,14 +144,26 @@ export function TravelInspector({
   const isOriginToFacility =
     study.origins.some((o) => o.id === activeFrom) &&
     study.facilities.some((f) => f.id === activeTo);
+  const isReversedCorePair =
+    study.facilities.some((f) => f.id === activeFrom) &&
+    study.origins.some((o) => o.id === activeTo);
 
   const selectedAltRoute: AlternateRoute | null =
     tripsData?.routes.find((r) => r.route_id === selectedAltRouteId) ??
     tripsData?.routes[0] ??
     null;
+  const isSamePlace = Boolean(activeFrom && activeFrom === activeTo) || tripsData?.status === "same_place";
+  const topThree = (tripsData?.routes ?? []).slice(0, 3);
   const visibleRoutes = showAllRoutes
     ? (tripsData?.routes ?? [])
-    : (tripsData?.routes ?? []).slice(0, 3);
+    : selectedAltRoute && !topThree.some((r) => r.route_id === selectedAltRoute.route_id)
+      ? [...topThree, selectedAltRoute]
+      : topThree;
+  const altSelectedIsNonFastest = Boolean(
+    selectedAltRoute &&
+    tripsData?.routes[0] &&
+    selectedAltRoute.route_id !== tripsData.routes[0].route_id,
+  );
 
   const mainTrip: Trip | null = !routeData
     ? null
@@ -301,7 +313,7 @@ export function TravelInspector({
               <span>{tripsError}</span>
               {onRetryTrips && <button type="button" className="text-button" onClick={onRetryTrips}><RotateCcw size={13} /> Retry</button>}
             </div>
-          ) : activeFrom && activeFrom === activeTo ? (
+          ) : isSamePlace ? (
             <p className="loss-text" role="status">
               From and To are the same place. Choose a different destination to compare routes.
             </p>
@@ -317,17 +329,18 @@ export function TravelInspector({
             <>
               {activeTab === "disrupted" && tripsData.affected_by_disaster === false ? (
                 <p className="muted single-route-note">
-                  Your normal route is clear of this disaster area — no alternate detour needed.
+                  Your normal fastest route is clear of this disaster area — showing regular route options.
                 </p>
               ) : tripsData.routes.length === 1 && (
                 <p className="muted single-route-note">
-                  Only 1 feasible route found for this selection.
+                  1 feasible route found in bounded search.
                 </p>
               )}
               <div className="alt-routes-list" role="list">
                 {visibleRoutes.map((r, idx) => {
                   const isSelected = selectedAltRoute?.route_id === r.route_id;
                   const crowd = r.crowding;
+                  const isPinnedFourth = !showAllRoutes && idx === 3;
                   return (
                     <button
                       key={r.route_id}
@@ -339,7 +352,7 @@ export function TravelInspector({
                     >
                       <div className="alt-route-top">
                         <strong>
-                          {idx === 0 ? "Fastest · " : ""}
+                          {idx === 0 ? "Fastest · " : isPinnedFourth ? "Selected · " : ""}
                           {r.minutes.toFixed(1)} min
                         </strong>
                         <span className="alt-route-services">
@@ -350,6 +363,9 @@ export function TravelInspector({
                         <span>{r.walk_minutes.toFixed(1)} min walk</span>
                         {!r.is_walk_only && (r.wait_minutes ?? 0) > 0 && (
                           <span>{(r.wait_minutes ?? 0).toFixed(1)} min wait</span>
+                        )}
+                        {!r.is_walk_only && r.ride_minutes > 0 && (
+                          <span>{r.ride_minutes.toFixed(1)} min ride</span>
                         )}
                         {!r.is_walk_only && (
                           <span>
@@ -371,7 +387,9 @@ export function TravelInspector({
                             title={r.safety.notes.join(" ")}
                           >
                             <ShieldCheck size={11} aria-hidden="true" />
-                            {r.safety.lit_pct != null ? `${r.safety.lit_pct}% lit` : r.safety.label}
+                            {r.safety.lit_pct == null || r.safety.lit_pct === 0
+                              ? "Lighting unknown"
+                              : `${r.safety.lit_pct}% confirmed lit`}
                           </span>
                         )}
                         {((r.nearby_hospitals?.length ?? 0) > 0 || (r.nearby_police?.length ?? 0) > 0) && (
@@ -402,7 +420,7 @@ export function TravelInspector({
               )}
               {tripsData.has_more && tripsData.routes.length >= 20 && (
                 <p className="muted single-route-note">
-                  Showing top 20 of {tripsData.total_found} feasible routes.
+                  Showing top 20 found (bounded search — not exhaustive; {tripsData.total_found} total returned by search).
                 </p>
               )}
               {tripsData.crowding_meta?.basis && (
@@ -414,8 +432,18 @@ export function TravelInspector({
           ) : null}
         </section>
       )}
+      {isReversedCorePair && (
+        <p className="muted single-route-note">
+          Before / During / After comparison cards apply to standard origin → facility trips. Reverse trips show live options above.
+        </p>
+      )}
       {isOriginToFacility && (
         <>
+          {altSelectedIsNonFastest && selectedAltRoute && (
+            <p className="muted single-route-note">
+              Cards below show fastest trip times; details show your selected {selectedAltRoute.minutes.toFixed(1)} min option.
+            </p>
+          )}
           <div className="trip-states" aria-label="Trip comparison" aria-live="polite">
             {(["baseline", "disrupted", "recovered"] as const).map((state, i) => {
               let labelText = "—";
@@ -478,7 +506,7 @@ export function TravelInspector({
                   aria-pressed={activeTab === state}
                   className={"time " + state + " " + (lost ? "lost" : "")}
                 >
-                  <span>{["Before", "During", "After"][i]}</span>
+                  <span>{["Before", "During", "After"][i]}{altSelectedIsNonFastest && labelText !== "—" && labelText !== "No plan" ? " (fastest)" : ""}</span>
                   <strong>{labelText}</strong>
                   {delta && <small>{delta}</small>}
                 </button>
@@ -496,7 +524,15 @@ export function TravelInspector({
               onSelect={onPickPlace} onFocus={onFocusPlaces}/>
             <BackupOptions stage={mobility} tab={activeTab} primary={mainTrip} preview={preview} onPreview={onPreview}/>
           </>}
-          {!activeScenario && study.planning && routeData && !preview && <TripEvidence evidence={study.planning} data={routeData} mode={mode}/>}
+          {!activeScenario && study.planning && routeData && !preview && (
+            <TripEvidence
+              evidence={study.planning}
+              data={routeData}
+              mode={mode}
+              selectedAltRoute={selectedAltRoute}
+              activeTab={activeTab}
+            />
+          )}
         </>
       )}
       {alt && isOriginToFacility && !activeScenario && (
@@ -527,8 +563,9 @@ export function TravelInspector({
           <h3>Selected route legs</h3>
           <ol>
             {selectedAltRoute.legs
-              .reduce<Array<{ leg: AlternateRoute["legs"][number]; minutes: number; segments: number }>>((acc, leg) => {
+              .reduce<Array<{ leg: AlternateRoute["legs"][number]; minutes: number; segments: number; streets: string[] }>>((acc, leg) => {
                 const prev = acc[acc.length - 1];
+                const names = leg.street_names ?? [];
                 if (
                   prev &&
                   leg.kind === "walk" &&
@@ -537,21 +574,32 @@ export function TravelInspector({
                 ) {
                   prev.minutes += leg.minutes;
                   prev.segments += 1;
+                  for (const nm of names) {
+                    if (nm && prev.streets[prev.streets.length - 1] !== nm && !prev.streets.includes(nm)) {
+                      prev.streets.push(nm);
+                    }
+                  }
                 } else {
-                  acc.push({ leg, minutes: leg.minutes, segments: 1 });
+                  acc.push({ leg, minutes: leg.minutes, segments: 1, streets: [...names] });
                 }
                 return acc;
               }, [])
-              .map(({ leg, minutes, segments }, i) => (
+              .map(({ leg, minutes, segments, streets }, i) => {
+                const viaText = streets.length > 0
+                  ? streets.length <= 3
+                    ? ` via ${streets.join(", ")}`
+                    : ` via ${streets.slice(0, 3).join(", ")} +${streets.length - 3} more`
+                  : "";
+                return (
                 <li key={i} className={"leg-" + leg.kind}>
                   {leg.kind === "walk" ? <Footprints /> : leg.kind === "wait" ? <Clock3 /> : <BusFront />}
                   <span>
                     {leg.kind === "walk"
                       ? leg.approximate_connector
-                        ? "Access walk (approximate connector)"
+                        ? "Access walk (approximate connector, gate unverified)"
                         : segments > 1
-                          ? `Walk along mapped streets (${segments} segments)`
-                          : "Walk along mapped street"
+                          ? `Walk${viaText || " along mapped streets"} (${segments} segments)`
+                          : `Walk${viaText || " along mapped street"}`
                       : leg.kind === "wait"
                         ? `Wait for ${leg.service_name ?? "Bus"}`
                         : `Ride ${leg.service_name ?? "Bus"}`}
@@ -564,7 +612,8 @@ export function TravelInspector({
                   </span>
                   <strong>{fmtMin(minutes, 2)}</strong>
                 </li>
-              ))}
+                );
+              })}
           </ol>
           {selectedAltRoute.safety && (
             <div className={"safety-detail-card level-" + selectedAltRoute.safety.level}>
@@ -588,11 +637,13 @@ export function TravelInspector({
               </div>
               <div className="safety-metrics">
                 <span>
-                  Lit walking:{" "}
+                  Confirmed lit walking:{" "}
                   <strong>
-                    {selectedAltRoute.safety.lit_pct != null
-                      ? `${selectedAltRoute.safety.lit_pct}% (${selectedAltRoute.safety.walk_lit_minutes.toFixed(1)} min)`
-                      : "N/A"}
+                    {selectedAltRoute.safety.lit_pct == null
+                      ? "Unknown (minimal street walk)"
+                      : selectedAltRoute.safety.lit_pct === 0
+                        ? "0% confirmed (lighting unknown)"
+                        : `${selectedAltRoute.safety.lit_pct}% (${selectedAltRoute.safety.walk_lit_minutes.toFixed(1)} min)`}
                   </strong>
                 </span>
                 <span>
@@ -652,7 +703,7 @@ export function TravelInspector({
             {selectedAltRoute.transfers} transfer{selectedAltRoute.transfers === 1 ? "" : "s"}
           </p>
         </details>
-      ) : (!activeScenario && activeTrip?.status === "reachable") ? (
+      ) : isSamePlace ? null : (!activeScenario && (preview || !hasPlaces) && activeTrip?.status === "reachable") ? (
         <details className="itinerary" open>
           <summary>
             <Footprints />
@@ -682,7 +733,7 @@ export function TravelInspector({
                   {leg.kind === "walk" ? "Walk" : leg.kind === "wait" ? "Wait for " : "Ride "}
                   {leg.service_name}
                   {proxyStudy && leg.service_name?.includes("Entrance walk") && " (derived connector)"}
-                  {leg.kind === "ride" && " (schematic)"}
+                  {leg.kind === "ride" && " (est. road path)"}
                 </span>
                 <strong>{fmtMin(leg.minutes, 2)}</strong>
               </li>
@@ -692,7 +743,7 @@ export function TravelInspector({
             {activeTrip.boardings} boarding{activeTrip.boardings === 1 ? "" : "s"}
           </p>
         </details>
-      ) : (!activeScenario && activeTrip) ? (
+      ) : (!activeScenario && (preview || !hasPlaces) && activeTrip) ? (
         <p className="loss-text">
           {activeTrip.status === "unknown"
             ? "Availability is unknown."
@@ -700,19 +751,11 @@ export function TravelInspector({
               ? "The destination is closed."
               : "No route reaches this site in this view."}
         </p>
-      ) : activeScenario && tripsData ? (
-        <p className="loss-text">
-          {tripsData.status === "site closed"
-            ? "The destination is closed in this scenario."
-            : tripsData.status === "same_place"
-              ? "From and To are the same place."
-              : "No route reaches this site in this scenario."}
-        </p>
-      ) : (
+      ) : (hasPlaces && tripsData && tripsData.status !== "reachable") ? null : (!activeScenario && !hasPlaces) ? (
         <p className="muted">
           {routeLoading ? "Loading trip…" : "No trip available in this view."}
         </p>
-      )}
+      ) : null}
       {examples.length>0 && <div className="examples">
         <h3>Example trips</h3>
         {examples.map(([label,from,to])=>

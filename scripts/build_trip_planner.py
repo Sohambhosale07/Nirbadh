@@ -689,7 +689,153 @@ def build_disaster_scenarios(study: dict[str, Any]) -> list[dict[str, Any]]:
     return scenarios
 
 
+def _shortest_between_sets(
+    start_nid: int,
+    target_nids: set[int],
+    adj: dict[int, list[tuple[int, float, float, int]]],
+    max_cost: float,
+) -> dict[int, tuple[float, list[int], float, list[str]]]:
+    dist_map: dict[int, float] = {start_nid: 0.0}
+    prev: dict[int, tuple[int | None, float, int | None]] = {start_nid: (None, 0.0, None)}
+    pq: list[tuple[float, int]] = [(0.0, start_nid)]
+    hits: dict[int, tuple[float, list[int], float, list[str]]] = {}
+    while pq:
+        cost, u = heapq.heappop(pq)
+        if cost > dist_map.get(u, float("inf")):
+            continue
+        if cost > max_cost:
+            break
+        if u in target_nids and u not in hits:
+            path_nodes: list[int] = []
+            total_m = 0.0
+            way_ids: list[int] = []
+            cur: int | None = u
+            while cur is not None:
+                path_nodes.append(cur)
+                p, em, wid = prev[cur]
+                total_m += em
+                if wid is not None:
+                    way_ids.append(wid)
+                cur = p
+            path_nodes.reverse()
+            way_ids.reverse()
+            hits[u] = (cost, path_nodes, total_m, [str(w) for w in way_ids])
+            if len(hits) == len(target_nids):
+                break
+        for v, edge_cost, edge_m, wid in adj.get(u, ()):
+            nc = cost + edge_cost
+            if nc < dist_map.get(v, float("inf")):
+                dist_map[v] = nc
+                prev[v] = (u, edge_m, wid)
+                heapq.heappush(pq, (nc, v))
+    return hits
+
+
+def chain_asset_segments(
+    ride_edges: list[dict[str, Any]],
+    nodes: dict[str, dict[str, Any]],
+    pat_to_stop: dict[str, str],
+    adj: dict[int, list[tuple[int, float, float, int]]],
+    coords: dict[int, tuple[float, float]],
+    way_names: dict[int, str],
+    reachable_nodes: set[int],
+) -> dict[str, dict[str, Any]]:
+    """Chain consecutive ride segments per bus direction so segment joins meet at the exact same OSM node."""
+    def _seg_idx(edge: dict[str, Any]) -> int:
+        for p in edge["id"].split("_"):
+            if p.startswith("s") and p[1:].isdigit():
+                return int(p[1:])
+        return 0
+
+    ordered = sorted(ride_edges, key=_seg_idx)
+    if not ordered:
+        return {}
+
+    stop_coords: list[list[float]] = [nodes[pat_to_stop[ordered[0]["start"]]]["coords"]]
+    for e in ordered:
+        stop_coords.append(nodes[pat_to_stop[e["end"]]]["coords"])
+
+    cands: list[list[tuple[int, float]]] = []
+    for lon, lat in stop_coords:
+        hits = _snap_candidates(lon, lat, reachable_nodes, coords, radius_m=180.0, limit=12)
+        if not hits:
+            hits = _snap_candidates(lon, lat, reachable_nodes, coords, radius_m=280.0, limit=12)
+        cands.append(hits)
+
+    # DP over stop index k -> osm_node_id: (cum_cost, back_node, path_nodes, road_m, way_ids)
+    dp: list[dict[int, tuple[float, int | None, list[int], float, list[str]]]] = [
+        {nid: (d * 2.0, None, [], 0.0, []) for nid, d in cands[0]}
+    ]
+    for k, e in enumerate(ordered):
+        prev_layer = dp[-1]
+        next_cands = dict(cands[k + 1])
+        next_targets = set(next_cands.keys())
+        slon, slat = stop_coords[k]
+        elon, elat = stop_coords[k + 1]
+        straight = haversine_m(slon, slat, elon, elat)
+        max_cost = max(straight * 4.5, 2200.0)
+        next_layer: dict[int, tuple[float, int | None, list[int], float, list[str]]] = {}
+
+        if prev_layer and next_targets:
+            for u, (ucost, _, _, _, _) in prev_layer.items():
+                hits = _shortest_between_sets(u, next_targets, adj, max_cost)
+                for v, (edge_cost, path_nodes, edge_m, way_ids) in hits.items():
+                    if straight > 30.0 and edge_m > max(straight * 4.2, 850.0):
+                        continue
+                    cand_cost = ucost + edge_cost + next_cands[v] * 2.0
+                    prev_best = next_layer.get(v)
+                    if prev_best is None or cand_cost < prev_best[0]:
+                        next_layer[v] = (cand_cost, u, path_nodes, edge_m, way_ids)
+        dp.append(next_layer)
+
+    out: dict[str, dict[str, Any]] = {}
+    if dp[-1]:
+        # Backtrack full zero-gap continuous node chain
+        end_node = min(dp[-1], key=lambda n: dp[-1][n][0])
+        chosen: list[tuple[list[int], float, list[str]]] = []
+        cur: int | None = end_node
+        for k in range(len(ordered), 0, -1):
+            _, back_u, path_nodes, edge_m, way_ids = dp[k][cur]  # type: ignore[index]
+            chosen.append((path_nodes, edge_m, way_ids))
+            cur = back_u
+        chosen.reverse()
+        for k, (e, (path_nodes, edge_m, way_ids)) in enumerate(zip(ordered, chosen)):
+            slon, slat = stop_coords[k]
+            elon, elat = stop_coords[k + 1]
+            straight = haversine_m(slon, slat, elon, elat)
+            line = [[round(coords[n][0], 6), round(coords[n][1], 6)] for n in path_nodes]
+            if len(line) < 2:
+                # Same snapped OSM node (very close consecutive stops): duplicate node coordinate so join stays 0 m
+                pt = [round(coords[path_nodes[0]][0], 6), round(coords[path_nodes[0]][1], 6)] if path_nodes else [round(slon, 6), round(slat, 6)]
+                line = [pt, pt]
+            road_names: list[str] = []
+            for wid_s in way_ids:
+                wid = int(wid_s)
+                if wid in way_names:
+                    wn = way_names[wid]
+                    if not road_names or road_names[-1] != wn:
+                        road_names.append(wn)
+            out[e["feature_id"]] = {
+                "coords": line,
+                "status": "derived_estimated",
+                "road_names": road_names,
+                "road_meters": round(edge_m, 1),
+                "straight_meters": round(straight, 1),
+            }
+        return out
+
+    # Fallback: match independently if no full chain exists (reports any remaining gap honestly).
+    for k, e in enumerate(ordered):
+        out[e["feature_id"]] = match_ride_segment(
+            stop_coords[k], stop_coords[k + 1], adj, coords, way_names, reachable_nodes
+        )
+    return out
+
+
 def main() -> None:
+    import sys
+
+    geom_only = "--geometry-only" in sys.argv
     study = json.loads(STUDY_PATH.read_text(encoding="utf-8"))
     if BUS_CACHE_PATH.is_file():
         cache = json.loads(BUS_CACHE_PATH.read_text(encoding="utf-8"))
@@ -706,23 +852,28 @@ def main() -> None:
         if e["kind"] in ("board", "alight")
     }
 
-    ride_geometries: dict[str, Any] = {}
-    matched = 0
-    unavailable = 0
+    by_asset: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in study["edges"]:
-        if e["kind"] != "ride":
-            continue
-        s_stop = nodes[pat_to_stop[e["start"]]]
-        e_stop = nodes[pat_to_stop[e["end"]]]
-        info = match_ride_segment(s_stop["coords"], e_stop["coords"], adj, coords, way_names, reachable_nodes)
-        ride_geometries[e["feature_id"]] = info
-        if info["status"] == "unavailable":
-            unavailable += 1
-        else:
-            matched += 1
+        if e["kind"] == "ride":
+            by_asset[e["asset"]].append(e)
 
-    police_stations, hospitals = extract_safety_pois(PBF_PATH, study, OUTER_BBOX)
-    disaster_scenarios = build_disaster_scenarios(study)
+    ride_geometries: dict[str, Any] = {}
+    for asset, edges in sorted(by_asset.items()):
+        ride_geometries.update(
+            chain_asset_segments(edges, nodes, pat_to_stop, adj, coords, way_names, reachable_nodes)
+        )
+
+    matched = sum(1 for info in ride_geometries.values() if info["status"] != "unavailable")
+    unavailable = sum(1 for info in ride_geometries.values() if info["status"] == "unavailable")
+
+    if geom_only and OUT_PATH.is_file():
+        existing = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+        police_stations = existing["police_stations"]
+        hospitals = existing["hospitals"]
+        disaster_scenarios = existing["disaster_scenarios"]
+    else:
+        police_stations, hospitals = extract_safety_pois(PBF_PATH, study, OUTER_BBOX)
+        disaster_scenarios = build_disaster_scenarios(study)
 
     payload = {
         "study_id": study["manifest"]["study_id"],

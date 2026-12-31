@@ -503,6 +503,7 @@ export interface AlternateRouteLeg {
   connector_note: string | null;
   geometry_status: string | null;
   crowding: CrowdingInfo | null;
+  street_names?: string[];
 }
 
 export interface AlternateRoute {
@@ -537,6 +538,7 @@ export interface TripsRequest {
   mode: MobilityMode;
   set_id?: string | null;
   run_id?: string | null;
+  slots?: 0 | 1 | 2;
   scenario_id?: string | null;
   blocked_assets?: string[] | null;
   limit?: number;

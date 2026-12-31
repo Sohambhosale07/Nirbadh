@@ -41,15 +41,6 @@ def build_app(study_path: Path | None = None) -> FastAPI:
             f"Expected frozen Mumbai v1 study ({V1_SHA256}), got {loaded.study_sha256}"
         )
 
-    @api.get("/healthz", include_in_schema=False)
-    async def healthz() -> dict[str, str]:
-        return {
-            "status": "ok",
-            "study_id": loaded.study_id,
-            "revision": loaded.revision,
-            "study_sha256": loaded.study_sha256,
-        }
-
     return api
 
 

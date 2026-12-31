@@ -408,9 +408,19 @@ class TripsRequest(BaseModel):
     mode: Literal["standard", "avoid_steps"] = "standard"
     set_id: str | None = None
     run_id: str | None = None
+    slots: int | None = None
     scenario_id: str | None = None
     blocked_assets: list[str] | None = None
     limit: int = Field(default=12, ge=1, le=20)
+
+    @field_validator("slots", mode="before")
+    @classmethod
+    def _validate_optional_slots(cls, value: Any) -> int | None:
+        if value is None:
+            return None
+        if type(value) is not int or value not in (0, 1, 2):
+            raise ValueError("slots must be an integer in {0, 1, 2}")
+        return value
 
     @field_validator("pace", mode="before")
     @classmethod

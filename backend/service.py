@@ -413,9 +413,13 @@ class StudyService:
                     if tp_path.is_file():
                         try:
                             loaded_tp = json.loads(tp_path.read_text(encoding="utf-8"))
-                            if isinstance(loaded_tp, dict) and loaded_tp.get("study_sha256") == study_sha:
+                            if self._is_valid_trip_planner(loaded_tp, study_id, revision, study_sha):
                                 trip_planner_data = loaded_tp
                                 break
+                            study_payload.setdefault("display_warnings", []).append(
+                                "Optional trip_planner.json failed integrity checks; alternate trip overlays disabled."
+                            )
+                            break
                         except (OSError, ValueError):
                             study_payload.setdefault("display_warnings", []).append(
                                 "Optional trip_planner.json could not be loaded; alternate trip overlays disabled."
@@ -469,6 +473,33 @@ class StudyService:
         except (OSError, json.JSONDecodeError, ContractAError, ValueError, KeyError, TypeError) as exc:
             self.loaded = None
             self.load_error = f"Study bundle unavailable or failed validation: {exc}"
+
+    @staticmethod
+    def _is_valid_trip_planner(
+        payload: Any,
+        study_id: str,
+        revision: str,
+        study_sha: str,
+    ) -> bool:
+        if not isinstance(payload, dict):
+            return False
+        if (
+            payload.get("study_sha256") != study_sha
+            or payload.get("study_id") != study_id
+            or payload.get("revision") != revision
+        ):
+            return False
+        if not isinstance(payload.get("ride_geometries"), dict):
+            return False
+        if not isinstance(payload.get("connector_audit"), dict):
+            return False
+        crowding = payload.get("crowding")
+        if not isinstance(crowding, dict) or not isinstance(crowding.get("by_edge"), dict):
+            return False
+        for key in ("police_stations", "hospitals", "disaster_scenarios"):
+            if not isinstance(payload.get(key), list):
+                return False
+        return True
 
     @staticmethod
     def _validate_proof_trips(
@@ -989,6 +1020,13 @@ class StudyService:
                         field="run_id",
                         request_id=request_id,
                     )
+                if req.get("slots") is not None and req["slots"] != cp["slots"]:
+                    raise APIError(
+                        409,
+                        "Scenario slots do not match run_id",
+                        field="slots",
+                        request_id=request_id,
+                    )
                 if cached_run.comparison.blocked_reason is not None:
                     if set_id and set_id != EMPTY_SET_ID:
                         raise APIError(
@@ -1011,13 +1049,33 @@ class StudyService:
                     active_failures = tuple(cached_run.comparison.rows[plan].recovered.state.active)
             elif set_id and set_id != EMPTY_SET_ID:
                 # Stateless fallback for cold serverless workers where run_id is not cached in memory.
+                expected_slots = req.get("slots")
+                if expected_slots is None and run_id:
+                    for cand_slots in (0, 1, 2):
+                        cand_id = self._compute_run_id(
+                            loaded,
+                            {
+                                "case_id": req_case_id,
+                                "level": scenario_params["level"],
+                                "slots": cand_slots,
+                                "policy_version": "V1.0",
+                                "mode": scenario_params["mode"],
+                                "weight_profile": "equal_locations",
+                                "clock_ref": None,
+                                "pace": scenario_params["pace"],
+                            },
+                        )
+                        if cand_id == run_id:
+                            expected_slots = cand_slots
+                            break
                 case_actions = _filter_case_actions(loaded.actions, frozenset(failure_ids))
                 actions_by_id = {a.id: a for a in case_actions}
                 raw_parts = [part for part in set_id.split("+") if part]
                 canonical = "+".join(sorted(raw_parts))
+                max_allowed = expected_slots if expected_slots is not None else 2
                 if (
                     not raw_parts
-                    or len(raw_parts) > 2
+                    or len(raw_parts) > max_allowed
                     or len(set(raw_parts)) != len(raw_parts)
                     or set_id != canonical
                     or any(aid not in actions_by_id for aid in raw_parts)
@@ -1081,7 +1139,7 @@ class StudyService:
             features_by_id=loaded.features_by_id,
             lit_edges=loaded.lit_edges,
             step_edges=loaded.step_edges,
-            only_detours_if_affected=(stage == "disrupted" or scenario_obj is not None or bool(blocked_assets)),
+            only_detours_if_affected=False,
         )
 
         response = {

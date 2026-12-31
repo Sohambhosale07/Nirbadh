@@ -76,6 +76,11 @@ interface NetworkMapProps {
   showLighting?: boolean;
   onToggleLighting?: (next: boolean) => void;
   hasActiveScenario?: boolean;
+  fromPlaceId?: string;
+  toPlaceId?: string;
+  onSelectFromPlace?: (placeId: string) => void;
+  onSelectToPlace?: (placeId: string) => void;
+  visibleRouteIds?: string[];
 }
 
 function resolveFeatureLine(
@@ -287,6 +292,11 @@ export function NetworkMap({
   showLighting: showLightingProp,
   onToggleLighting,
   hasActiveScenario = false,
+  fromPlaceId,
+  toPlaceId,
+  onSelectFromPlace,
+  onSelectToPlace,
+  visibleRouteIds,
 }: NetworkMapProps) {
   const colors = dark ? darkRoutes : lightRoutes;
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -358,8 +368,20 @@ export function NetworkMap({
     if (!planningTarget || !study.planning) return null;
     const entry = study.planning.strengthening.find(item => item.target === planningTarget);
     if (!entry) return null;
-    const lines = planningLines(study.features.features.filter(f => f.properties.asset === planningTarget));
-    return { entry, lines, bounds: lines.length ? L.latLngBounds(lines.flat()) : null };
+    const resolvedLines: L.LatLngTuple[][] = [];
+    const seen = new Set<string>();
+    for (const f of study.features.features) {
+      if (f.properties.asset !== planningTarget || f.geometry.type !== "LineString") continue;
+      const fid = String((f.properties?.feature_id ?? f.id ?? "") || "");
+      const resolved = resolveFeatureLine(f, fid, study);
+      if (resolved.coords.length < 2) continue;
+      const key = resolved.coords.join(";");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      seen.add([...resolved.coords].reverse().join(";"));
+      resolvedLines.push(resolved.coords.map(lonLatToLatLng));
+    }
+    return { entry, lines: resolvedLines, bounds: resolvedLines.length ? L.latLngBounds(resolvedLines.flat()) : null };
   }, [study, planningTarget]);
   const trip = preview?.trip ?? routeData?.[activeTab];
   const times = timeLimit ? routeData?.mobility?.[activeTab]?.sites : undefined;
@@ -789,25 +811,62 @@ export function NetworkMap({
       ).addTo(baseGroup);
     }
 
+    const placeByNode = new Map<string, NonNullable<StudyResponse["places"]>[number]>();
+    for (const pl of study.places ?? []) {
+      if (pl.kind === "stop") placeByNode.set(pl.node_id, pl);
+    }
     for (const sf of showTransit ? stopFeatures : []) {
       const coords = sf.geometry.coordinates as [number, number];
       if (!Array.isArray(coords) || coords.length < 2) continue;
       const p = sf.properties ?? {};
-      const lbl = String(p.label ?? p.node_id ?? "Stop");
-      L.circleMarker(lonLatToLatLng(coords), {
+      const nodeId = String(p.node_id ?? "");
+      const stopPlace = placeByNode.get(nodeId);
+      const lbl = stopPlace?.display_name ?? String(p.label ?? nodeId ?? "Stop");
+      const stopMarker = L.circleMarker(lonLatToLatLng(coords), {
         pane: "basePane",
         renderer: baseCanvas,
-        radius: 2.1,
+        radius: stopPlace ? 3.2 : 2.1,
         color: colors.transit,
         fillColor: colors.stop,
         fillOpacity: 1,
         weight: 1.5,
       })
-        .bindTooltip(tipText(`Stop: ${lbl}`), { direction: "top" })
+        .bindTooltip(tipText(stopPlace ? `Stop: ${lbl} (click to set From / To)` : `Stop: ${lbl}`), { direction: "top" })
         .addTo(baseGroup);
+      if (stopPlace && (onSelectFromPlace || onSelectToPlace)) {
+        const box = document.createElement("div");
+        box.className = "stop-popup";
+        const heading = document.createElement("strong");
+        heading.textContent = lbl;
+        box.appendChild(heading);
+        const actions = document.createElement("div");
+        actions.className = "stop-popup-actions";
+        if (onSelectFromPlace) {
+          const fromBtn = document.createElement("button");
+          fromBtn.type = "button";
+          fromBtn.textContent = "Set as From";
+          fromBtn.addEventListener("click", () => {
+            onSelectFromPlace(stopPlace.place_id);
+            map.closePopup();
+          });
+          actions.appendChild(fromBtn);
+        }
+        if (onSelectToPlace) {
+          const toBtn = document.createElement("button");
+          toBtn.type = "button";
+          toBtn.textContent = "Set as To";
+          toBtn.addEventListener("click", () => {
+            onSelectToPlace(stopPlace.place_id);
+            map.closePopup();
+          });
+          actions.appendChild(toBtn);
+        }
+        box.appendChild(actions);
+        stopMarker.bindPopup(box, { closeButton: true, autoPan: true });
+      }
     }
 
-  }, [study, baseGeometries, mumbai, proxyFacilities, showTransit, showWalk, colors, dark]);
+  }, [study, baseGeometries, mumbai, proxyFacilities, showTransit, showWalk, colors, dark, onSelectFromPlace, onSelectToPlace]);
 
   // Update base-layer opacity cheaply without rebuilding 3,200+ polylines on trip changes
   useEffect(() => {
@@ -857,6 +916,7 @@ export function NetworkMap({
       asset: string,
       title: string,
       reasonLabel: string,
+      kind = "walk",
     ) => {
       if (!fid || closedFeaturesDrawn.has(fid)) return;
       const feat = featureById.get(fid);
@@ -866,22 +926,25 @@ export function NetworkMap({
       const resolved = resolveFeatureLine(feat, fid, study);
       if (resolved.coords.length < 2) return;
       const latlngs = resolved.coords.map(lonLatToLatLng);
+      const isBus = kind === "ride";
+      const lineColor = isBus ? "#db2777" : "#ff1744";
+      const prefix = isBus ? "BUS SUSPENDED" : "WALK/ROAD CLOSED";
 
-      // Outer bright glowing red halo so damaged roads/bridges/buses pop immediately
+      // Outer bright glowing halo so closures pop immediately while distinguishing walk/road vs bus
       L.polyline(latlngs, {
         interactive: false,
-        color: "#ff1744",
-        weight: 12,
-        opacity: 0.30,
+        color: lineColor,
+        weight: isBus ? 11 : 13,
+        opacity: isBus ? 0.24 : 0.30,
       }).addTo(overlayGroup);
 
       L.polyline(latlngs, {
-        color: "#ff1744",
-        weight: 5.5,
-        dashArray: "9, 6",
+        color: lineColor,
+        weight: isBus ? 4.8 : 5.5,
+        dashArray: isBus ? "14, 6, 3, 6" : "7, 5",
         opacity: 1.0,
       })
-        .bindTooltip(tipText(`CLOSED · ${title} — ${reasonLabel}`), { sticky: true })
+        .bindTooltip(tipText(`${prefix} · ${title} — ${reasonLabel}`), { sticky: true })
         .addTo(overlayGroup);
 
       if (!closedBadgeAssets.has(asset)) {
@@ -890,7 +953,7 @@ export function NetworkMap({
           closedBadgeAssets.add(asset);
           closedBadgeCoords.push({
             latlng: mid,
-            tip: `CLOSED: ${title} (${reasonLabel})`,
+            tip: `${prefix}: ${title} (${reasonLabel})`,
           });
         }
       }
@@ -904,6 +967,7 @@ export function NetworkMap({
           seg.asset,
           seg.label || seg.service_name || seg.asset,
           scenLabel,
+          seg.kind || "walk",
         );
       }
     } else if (!(hasActiveScenario && activeTab === "disrupted")) {
@@ -914,6 +978,7 @@ export function NetworkMap({
         const feat = featureById.get(fid);
         const props = feat?.properties ?? {};
         const asset = String(props.asset ?? edgeId);
+        const edgeKind = String(props.kind ?? (asset.startsWith("BEST_") ? "ride" : "walk"));
         const title =
           asset === "STREET_TILAK_BRIDGE"
             ? "Tilak Bridge walking links only"
@@ -921,7 +986,7 @@ export function NetworkMap({
         const reasonLabels = reasons
           .map((r) => (failureById.has(r) ? failureName(failureById.get(r)!) : r))
           .join("; ");
-        drawBlockedSegment(fid, asset, title, reasonLabels);
+        drawBlockedSegment(fid, asset, title, reasonLabels, edgeKind);
       }
     }
 
@@ -967,28 +1032,44 @@ export function NetworkMap({
       ...closedBadgeCoords.map((b) => ({ ...b, reopened: false })),
     ];
 
-    // Render alternate routes (selectable from the map) + selected route on top.
+    // Render alternate routes (synced with visible sidebar cards, distinct colors) + selected route on top.
     if (selectedAltRoute && tripsData && tripsData.routes.length > 0) {
-      const otherRoutes = tripsData.routes.filter((r) => r.route_id !== selectedAltRoute.route_id);
-      for (const altRoute of otherRoutes) {
+      const allowedIds = visibleRouteIds?.length ? new Set(visibleRouteIds) : null;
+      const shownRoutes = allowedIds
+        ? tripsData.routes.filter((r) => allowedIds.has(r.route_id) || r.route_id === selectedAltRoute.route_id)
+        : tripsData.routes;
+      const otherRoutes = shownRoutes.filter((r) => r.route_id !== selectedAltRoute.route_id);
+      const altPalette = dark
+        ? ["#a78bfa", "#38bdf8", "#fbbf24", "#f472b6", "#2dd4bf", "#fb923c"]
+        : ["#7c3aed", "#0369a1", "#b45309", "#be185d", "#0f766e", "#c2410c"];
+      otherRoutes.forEach((altRoute, altIdx) => {
+        const altColor = altPalette[altIdx % altPalette.length];
         const altLabel = `${altRoute.minutes.toFixed(1)} min · ${altRoute.is_walk_only ? "Walk only" : altRoute.services.join(" → ")} (click to select)`;
+        const groupLines: L.Polyline[] = [];
         for (const edge of altRoute.edges) {
           if (!edge.feature_id) continue;
           const feat = featureById.get(edge.feature_id);
           const resolved = resolveFeatureLine(feat, edge.feature_id, study);
           if (resolved.coords.length < 2) continue;
           const latlngs = resolved.coords.map(lonLatToLatLng);
-          L.polyline(latlngs, {
-            color: dark ? "#94a3b8" : "#64748b",
-            weight: 3.5,
-            dashArray: edge.kind === "walk" ? "5, 5" : undefined,
-            opacity: 0.52,
+          const poly = L.polyline(latlngs, {
+            color: altColor,
+            weight: 3.8,
+            dashArray: edge.kind === "walk" ? "5, 6" : undefined,
+            opacity: 0.60,
           })
             .on("click", () => onSelectAltRoute?.(altRoute.route_id))
+            .on("mouseover", () => {
+              groupLines.forEach((l) => l.setStyle({ weight: 6, opacity: 0.96 }));
+            })
+            .on("mouseout", () => {
+              groupLines.forEach((l) => l.setStyle({ weight: 3.8, opacity: 0.60 }));
+            })
             .bindTooltip(tipText(altLabel), { sticky: true })
             .addTo(overlayGroup);
+          groupLines.push(poly);
         }
-      }
+      });
 
       const selSegments = selectedAltRoute.edges.flatMap((edge) => {
         if (!edge.feature_id) return [];
@@ -1029,9 +1110,10 @@ export function NetworkMap({
         if (edge.crowding?.level === "high") {
           L.polyline(latlngs, {
             interactive: false,
-            color: "#f97316",
-            weight: 12,
-            opacity: 0.34,
+            color: "#ea580c",
+            weight: 17,
+            dashArray: "10, 6",
+            opacity: 0.68,
           }).addTo(overlayGroup);
         }
         L.polyline(latlngs, {
@@ -1086,13 +1168,16 @@ export function NetworkMap({
       }
 
       // Render nearby police stations (blue P) and hospitals (red H) below pinned endpoints
-      for (const pol of (selectedAltRoute.nearby_police ?? []).slice(0, 8)) {
+      const narrowMap = (mapRef.current?.getSize().x ?? 900) <= 525;
+      const maxPois = narrowMap ? 4 : 8;
+      const badgeSize = narrowMap ? 20 : 24;
+      for (const pol of (selectedAltRoute.nearby_police ?? []).slice(0, maxPois)) {
         L.marker(lonLatToLatLng(pol.coords), {
           icon: L.divIcon({
             className: "poi-badge police",
             html: `<span title="Police">P</span>`,
-            iconSize: [24, 24],
-            iconAnchor: [12, 12],
+            iconSize: [badgeSize, badgeSize],
+            iconAnchor: [badgeSize / 2, badgeSize / 2],
           }),
           zIndexOffset: 120,
         })
@@ -1103,13 +1188,13 @@ export function NetworkMap({
           .addTo(overlayGroup);
       }
 
-      for (const hosp of (selectedAltRoute.nearby_hospitals ?? []).slice(0, 8)) {
+      for (const hosp of (selectedAltRoute.nearby_hospitals ?? []).slice(0, maxPois)) {
         L.marker(lonLatToLatLng(hosp.coords), {
           icon: L.divIcon({
             className: "poi-badge hospital",
             html: `<span title="Healthcare POI">H</span>`,
-            iconSize: [24, 24],
-            iconAnchor: [12, 12],
+            iconSize: [badgeSize, badgeSize],
+            iconAnchor: [badgeSize / 2, badgeSize / 2],
           }),
           zIndexOffset: 110,
         })
@@ -1120,46 +1205,72 @@ export function NetworkMap({
           .addTo(overlayGroup);
       }
 
-      let boardedOnce = false;
-      let sawAlight = false;
+      // Mark every boarding, alighting, and transfer stop on the selected route
+      const stopByNode = new Map<string, NonNullable<StudyResponse["places"]>[number]>();
+      for (const p of study.places ?? []) {
+        if (p.kind === "stop") stopByNode.set(p.node_id, p);
+      }
+      let prevAction: "board" | "alight" | null = null;
+      const markedStops = new Map<string, { coords: [number, number]; label: string; color: string }>();
       for (const edge of selectedAltRoute.edges) {
         if (edge.kind === "board") {
-          if (sawAlight && boardedOnce) {
-            const stopPlace = study.places?.find((p) => p.node_id === edge.start);
-            if (stopPlace) {
-              L.circleMarker(lonLatToLatLng(stopPlace.coords), {
-                radius: 7,
-                color: colors.halo,
-                weight: 3,
-                fillColor: "#0f172a",
-                fillOpacity: 1,
-              })
-                .bindTooltip(tipText(`Transfer at ${stopPlace.display_name}`), { sticky: true })
-                .addTo(overlayGroup);
+          const sp = stopByNode.get(edge.start);
+          if (sp) {
+            const isXfer = prevAction === "alight";
+            const svc = edge.service_name ?? "Bus";
+            markedStops.set(sp.node_id, {
+              coords: sp.coords,
+              label: isXfer ? `Transfer & board ${svc} at ${sp.display_name}` : `Board ${svc} at ${sp.display_name}`,
+              color: isXfer ? "#0f172a" : "#059669",
+            });
+          }
+          prevAction = "board";
+        } else if (edge.kind === "alight") {
+          const sp = stopByNode.get(edge.end);
+          if (sp) {
+            const svc = edge.service_name ?? "Bus";
+            if (!markedStops.has(sp.node_id)) {
+              markedStops.set(sp.node_id, {
+                coords: sp.coords,
+                label: `Alight ${svc} at ${sp.display_name}`,
+                color: "#d97706",
+              });
             }
           }
-          boardedOnce = true;
-        } else if (edge.kind === "alight") {
-          sawAlight = true;
+          prevAction = "alight";
         }
+      }
+      for (const ms of markedStops.values()) {
+        L.circleMarker(lonLatToLatLng(ms.coords), {
+          radius: narrowMap ? 5.5 : 6.8,
+          color: colors.halo,
+          weight: 2.8,
+          fillColor: ms.color,
+          fillOpacity: 1,
+        })
+          .bindTooltip(tipText(ms.label), { sticky: true })
+          .addTo(overlayGroup);
       }
 
       if (otherRoutes.length > 0) {
-        const refEdges = new Set(otherRoutes[0].edges.map((e) => e.edge_id));
+        const unionOtherEdges = new Set<string>();
+        for (const or of otherRoutes) {
+          for (const e of or.edges) unionOtherEdges.add(e.edge_id);
+        }
         const divEdge = selectedAltRoute.edges.find(
-          (e) => e.feature_id && !refEdges.has(e.edge_id) && !e.approximate_connector,
+          (e) => e.feature_id && !unionOtherEdges.has(e.edge_id) && !e.approximate_connector,
         );
         if (divEdge?.feature_id) {
           const resolved = resolveFeatureLine(featureById.get(divEdge.feature_id), divEdge.feature_id, study);
           if (resolved.coords.length > 0) {
             L.circleMarker(lonLatToLatLng(resolved.coords[0]), {
-              radius: 6,
+              radius: 5.5,
               color: "#ffffff",
-              weight: 2.5,
+              weight: 2.2,
               fillColor: "#7c3aed",
               fillOpacity: 1,
             })
-              .bindTooltip(tipText("Routes diverge here"), { sticky: true })
+              .bindTooltip(tipText(`Unique path vs ${otherRoutes.length} shown alternative${otherRoutes.length === 1 ? "" : "s"}`), { sticky: true })
               .addTo(overlayGroup);
           }
         }
@@ -1230,7 +1341,7 @@ export function NetworkMap({
     featureById,
     failureById,
     proxyFacilities, colors, dark,
-    tripsData, selectedAltRoute, onSelectAltRoute, hasActiveScenario,
+    tripsData, selectedAltRoute, onSelectAltRoute, hasActiveScenario, visibleRouteIds,
   ]);
 
   // Render Origin & Facility markers synced with selection & isolation status
@@ -1275,10 +1386,19 @@ export function NetworkMap({
       L.polyline([anchor, pos], { color: colors.leader, weight: 1, interactive: false }).addTo(markerGroup!);
       return pos;
     }
-    const pinnedSite = study.facilities.find((f) => f.id === selectedFacilityId);
-    const sitePosition = pinnedSite && place(pinnedSite.coords, true, !!times && !!timeLimit && within(times[pinnedSite.id],timeLimit));
-    const pinnedOrigin = study.origins.find((o) => o.id === selectedOriginId);
-    const startPosition = pinnedOrigin && place(pinnedOrigin.coords, true);
+    const placesById = new Map((study.places ?? []).map((p) => [p.place_id, p]));
+    const activeFromId = fromPlaceId || selectedOriginId;
+    const activeToId = toPlaceId || selectedFacilityId;
+    const activeFromPlace = placesById.get(activeFromId) ?? null;
+    const activeToPlace = placesById.get(activeToId) ?? null;
+    const pinnedFacilityId = activeToPlace?.kind === "facility" ? activeToPlace.place_id : null;
+    const pinnedStartCoords: [number, number] | null =
+      activeFromPlace?.coords ?? study.origins.find((o) => o.id === selectedOriginId)?.coords ?? null;
+    const pinnedEndCoords: [number, number] | null =
+      activeToPlace?.coords ?? study.facilities.find((f) => f.id === selectedFacilityId)?.coords ?? null;
+
+    const sitePosition = pinnedEndCoords ? place(pinnedEndCoords, true, Boolean(pinnedFacilityId && times && timeLimit && within(times[pinnedFacilityId], timeLimit))) : undefined;
+    const startPosition = pinnedStartCoords ? place(pinnedStartCoords, true) : undefined;
     // Keep permanent endpoint labels clear of closures and other markers.
     const labelRight = (position:L.LatLng, preferRight:boolean) => {
       const pt = map.latLngToContainerPoint(position);
@@ -1368,7 +1488,9 @@ export function NetworkMap({
         : isPartial
           ? "partial"
           : "connected";
-      const pinned = o.id === selectedOriginId;
+      const pinnedStart = o.id === activeFromId;
+      const pinnedEnd = o.id === activeToId;
+      const pinned = pinnedStart || pinnedEnd;
       if (!pinned && !showSites) continue;
 
       const flags: string[] = [];
@@ -1381,15 +1503,18 @@ export function NetworkMap({
           ? "Partial zone loss"
           : "Connected";
 
-      const m = L.marker(pinned && startPosition ? startPosition : place(o.coords, false), {
-        title: o.label,
-        icon: makeOriginIcon(state, pinned),
-        zIndexOffset: pinned ? 500 : 200,
-      });
-      m.bindTooltip(tipText(`${o.label} · Origin (${o.id}) · ${statusText}`), {
+      const m = L.marker(
+        pinnedStart && startPosition ? startPosition : pinnedEnd && sitePosition ? sitePosition : place(o.coords, false),
+        {
+          title: o.label,
+          icon: makeOriginIcon(state, pinned),
+          zIndexOffset: pinned ? 500 : 200,
+        },
+      );
+      m.bindTooltip(tipText(`${o.label} · ${pinnedEnd ? "Destination zone" : "Origin"} (${o.id}) · ${statusText}`), {
         direction: "top",
       });
-      if (pinned) pinLabel(m, o.label, true);
+      if (pinned) pinLabel(m, o.label, pinnedStart);
       selectablePin(m, markerGroup, o.id, () => onSelectOrigin(o.id), focused === o.id);
     }
 
@@ -1401,7 +1526,9 @@ export function NetworkMap({
           : lostFromPinnedOrigin.has(f.id)
             ? "origin_lost"
             : "reachable";
-      const pinned = f.id === selectedFacilityId;
+      const pinnedStart = f.id === activeFromId;
+      const pinnedEnd = f.id === activeToId;
+      const pinned = pinnedStart || pinnedEnd;
       if (!pinned && !showSites) continue;
       const statusText =
         state === "site_closed"
@@ -1423,15 +1550,41 @@ export function NetworkMap({
         : f.name;
       const icon = makeFacilityIcon(f.category, state, pinned);
       if (inRange) icon.options.className += " within-limit";
-      const m = L.marker(pinned && sitePosition ? sitePosition : nearby.get(f.id) ?? place(f.coords, false), {
-        title, icon,
-        zIndexOffset: pinned ? 500 : 180,
-      });
-      m.bindTooltip(tipText(`${title} (${f.category}) · ${statusText}${proxyTag}`), {
+      const m = L.marker(
+        pinnedStart && startPosition ? startPosition : pinnedEnd && sitePosition ? sitePosition : nearby.get(f.id) ?? place(f.coords, false),
+        {
+          title, icon,
+          zIndexOffset: pinned ? 500 : 180,
+        },
+      );
+      m.bindTooltip(tipText(`${title} (${f.category})${pinnedStart ? " · Start" : pinnedEnd ? " · Destination" : ""} · ${statusText}${proxyTag}`), {
         direction: "top",
       });
-      if (pinned) pinLabel(m, f.name, false);
+      if (pinned) pinLabel(m, f.name, pinnedStart);
       selectablePin(m, markerGroup, f.id, () => onSelectFacility(f.id), focused === f.id);
+    }
+
+    // Pin bus-stop endpoints directly so stale origins/facilities never appear pinned instead.
+    if (activeFromPlace?.kind === "stop" && startPosition) {
+      const m = L.marker(startPosition, {
+        title: `Start: ${activeFromPlace.display_name}`,
+        icon: makeOriginIcon("connected", true),
+        zIndexOffset: 520,
+      }).bindTooltip(tipText(`Start stop: ${activeFromPlace.display_name}`), { direction: "top" }).addTo(markerGroup);
+      pinLabel(m, activeFromPlace.name, true);
+    }
+    if (activeToPlace?.kind === "stop" && sitePosition && activeToPlace.place_id !== activeFromPlace?.place_id) {
+      const m = L.marker(sitePosition, {
+        title: `Destination: ${activeToPlace.display_name}`,
+        icon: L.divIcon({
+          className: "point stop-dest pinned",
+          html: "<span></span>",
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        }),
+        zIndexOffset: 520,
+      }).bindTooltip(tipText(`Destination stop: ${activeToPlace.display_name}`), { direction: "top" }).addTo(markerGroup);
+      pinLabel(m, activeToPlace.name, false);
     }
     map.fire("pinschanged");
   }, [
@@ -1441,6 +1594,8 @@ export function NetworkMap({
     activeTab,
     selectedOriginId,
     selectedFacilityId,
+    fromPlaceId,
+    toPlaceId,
     onSelectOrigin,
     onSelectFacility,
     mapView, showSites, expanded, times, timeLimit, showLighting, showSteps, target, preview,
@@ -1617,7 +1772,10 @@ export function NetworkMap({
             <span><ShoppingBasket/>Market</span><span><GraduationCap/>School</span>
             <span><i className="line-key"/>Walking trip</span><span><i className="line-key ride"/>Bus ride</span>
             <span><i className="line-key street"/>Walk network</span><span><i className="line-key transit"/>Bus network</span>
-            <span><i className="line-key closure"/>Closed ×</span><span><i className="line-key reopen"/>Reopened ✓</span>
+            <span><i className="line-key closure"/>Walk/road closed ×</span>
+            <span><i className="line-key bus-closure"/>Bus suspended ×</span>
+            <span><i className="line-key reopen"/>Reopened ✓</span>
+            {selectedAltRoute && <span><i className="stop-key board"/>Board / <i className="stop-key alight"/>Alight</span>}
             {evidence && showLighting && <span><i className="line-key lighting"/>Tagged lit</span>}
             {evidence && showSteps && <span><i className="line-key stairs"/>Mapped stairs</span>}
             {target && <span><i className="line-key strengthening"/>Selected asset</span>}
@@ -1634,7 +1792,7 @@ export function NetworkMap({
       </div>
       <div className="map-attribution-bar" role="contentinfo" aria-label="Map data attribution">
         {mumbai ? <>
-          <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> (ODbL, openstreetmap.org/copyright) · <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">BLRTransit Mumbai GTFS</a> (mdb-3138, MIT-0) · Proxy sites · Schematic buses</span>
+          <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> (ODbL, openstreetmap.org/copyright) · <a href="https://github.com/croyla/mumbai-gtfs" target="_blank" rel="noreferrer">BLRTransit Mumbai GTFS</a> (mdb-3138, MIT-0) · Proxy sites · Est. road bus paths (no shapes.txt)</span>
           {base==="satellite" && <span>EOxCloudless <a href="https://cloudless.eox.at" target="_blank" rel="noreferrer">https://cloudless.eox.at</a> by <a href="https://eox.at" target="_blank" rel="noreferrer">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024) · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</a></span>}
           <span role="status">{tileFailed?"Tiles unavailable · ":""}{loadingTiles?"Loading tiles…":base!=="local"?base==="satellite"?"Satellite · 2024":"OSM streets":contextFailed?"Network only":buildings?"3D · estimated heights":"Local map"}</span>
         </>: <span>{study.manifest.attribution??"Synthetic study geometry"}</span>}

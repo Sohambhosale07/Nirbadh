@@ -371,6 +371,158 @@ class TripPlannerTests(unittest.TestCase):
         )
         self.assertEqual(mismatch.status_code, 409)
 
+    def test_pdf_audit_regressions(self) -> None:
+        import json
+        import math
+        from collections import defaultdict
+        from api.index import build_app
+        from backend.service import StudyService
+
+        # 1. Human stop names (0 raw gtfs_stop_ IDs) & clean zone subtitles (no Z_* leaks)
+        places = self.study["places"]
+        stops = [p for p in places if p["kind"] == "stop"]
+        self.assertEqual(len(stops), 57)
+        self.assertFalse(any(p["name"].startswith("gtfs_stop_") for p in stops))
+        self.assertTrue(any("khodadad circle dadar workshop" in p["display_name"].lower() for p in stops))
+        origins = [p for p in places if p["kind"] == "origin"]
+        self.assertFalse(any("Z_" in p["subtitle"] for p in origins))
+
+        # 2. Continuous bus road geometry (0 disconnected joins > 1 m)
+        raw_study = json.loads(MUMBAI_STUDY.read_text(encoding="utf-8"))
+        rgs = self.study["ride_geometries"]
+        def _hav(a: list[float], b: list[float]) -> float:
+            r = 6371008.8
+            p1, p2 = math.radians(a[1]), math.radians(b[1])
+            dp = p2 - p1
+            dl = math.radians(b[0] - a[0])
+            return 2 * r * math.asin(min(1.0, math.sqrt(math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2)))
+        by_asset: dict[str, list[dict]] = defaultdict(list)
+        for e in raw_study["edges"]:
+            if e["kind"] == "ride":
+                by_asset[e["asset"]].append(e)
+        joins = 0
+        for eds in by_asset.values():
+            for a, b in zip(eds, eds[1:]):
+                joins += 1
+                gap = _hav(rgs[a["feature_id"]]["coords"][-1], rgs[b["feature_id"]]["coords"][0])
+                self.assertLessEqual(gap, 1.0, f"Disconnected join {a['id']} -> {b['id']}: {gap:.2f}m")
+        self.assertEqual(joins, 81)
+
+        # 3. Cut-off trips report affected_by_disaster=True; no 0%-lit positive safety ratings; street names present
+        no_path_count = 0
+        for o in self.study["origins"]:
+            for f in self.study["facilities"]:
+                d_res = self.client.post(
+                    "/trips",
+                    json={
+                        "study_id": self.study["study_id"],
+                        "revision": self.study["revision"],
+                        "request_id": f"audit-d-{o['id']}-{f['id']}",
+                        "from_id": o["id"],
+                        "to_id": f["id"],
+                        "stage": "disrupted",
+                        "case_id": "BOTH",
+                        "level": "default",
+                        "pace": 80,
+                        "mode": "standard",
+                    },
+                ).json()
+                if d_res["status"] == "no path":
+                    no_path_count += 1
+                    self.assertTrue(d_res["affected_by_disaster"], f"{o['id']}->{f['id']}")
+                for rt in d_res["routes"]:
+                    s = rt["safety"]
+                    if s["lit_pct"] == 0 or s["lit_pct"] is None:
+                        self.assertEqual(s["level"], "caution", f"Positive rating with no confirmed lighting: {s}")
+                    for leg in rt["legs"]:
+                        for sn in leg.get("street_names", []):
+                            self.assertFalse(sn.lower().startswith(("osm:", "attach_", "entrance_")), sn)
+        self.assertEqual(no_path_count, 26)
+
+        # 4. Disrupted Dadar East -> Wadia retains alternate options (not collapsed to 1)
+        dw_b = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "audit-dw-b",
+                "from_id": "O_DADAR_E",
+                "to_id": "F_H_WADIA",
+                "stage": "baseline",
+                "case_id": "BOTH",
+                "level": "default",
+            },
+        ).json()
+        dw_d = self.client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "audit-dw-d",
+                "from_id": "O_DADAR_E",
+                "to_id": "F_H_WADIA",
+                "stage": "disrupted",
+                "case_id": "BOTH",
+                "level": "default",
+            },
+        ).json()
+        self.assertGreater(len(dw_b["routes"]), 1)
+        self.assertGreater(len(dw_d["routes"]), 1)
+
+        # 5. Cold worker rejects 2-repair set_id for a 1-slot simulation (via slots=1 or 1-slot run_id)
+        warm_cmp = self.client.post(
+            "/compare",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "audit-cmp-1",
+                "case_id": "BOTH",
+                "level": "default",
+                "slots": 1,
+            },
+        ).json()
+        cold_client = TestClient(create_app(study_path=MUMBAI_STUDY, frontend_dist=None))
+        two_repairs = "+".join(sorted(["ACT_SEWREE_ACCESS", "ACT_BEST_212_DIR1"]))
+        r_by_slots = cold_client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "audit-cold-slots",
+                "from_id": "O_SEWREE_NAKA",
+                "to_id": "F_H_WADIA",
+                "stage": "recovered",
+                "case_id": "BOTH",
+                "level": "default",
+                "slots": 1,
+                "set_id": two_repairs,
+            },
+        )
+        self.assertEqual(r_by_slots.status_code, 404)
+        r_by_run_id = cold_client.post(
+            "/trips",
+            json={
+                "study_id": self.study["study_id"],
+                "revision": self.study["revision"],
+                "request_id": "audit-cold-run",
+                "from_id": "O_SEWREE_NAKA",
+                "to_id": "F_H_WADIA",
+                "stage": "recovered",
+                "case_id": "BOTH",
+                "level": "default",
+                "run_id": warm_cmp["run_id"],
+                "set_id": two_repairs,
+            },
+        )
+        self.assertEqual(r_by_run_id.status_code, 404)
+
+        # 6. Duplicate /healthz removed on Vercel ASGI app & trip_planner validator rejects corrupt payloads
+        vercel_app = build_app(MUMBAI_STUDY)
+        healthz_routes = [r for r in vercel_app.routes if getattr(r, "path", None) == "/healthz"]
+        self.assertEqual(len(healthz_routes), 1)
+        self.assertFalse(StudyService._is_valid_trip_planner({"study_sha256": self.study["study_sha256"]}, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
+        self.assertFalse(StudyService._is_valid_trip_planner({"study_id": self.study["study_id"]}, self.study["study_id"], self.study["revision"], self.study["study_sha256"]))
+
 
 if __name__ == "__main__":
     unittest.main()

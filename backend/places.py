@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from heapq import heappop, heappush
 from typing import Any, Iterable
@@ -46,7 +47,7 @@ def build_places(
             "place_id": oid,
             "kind": "origin",
             "name": name,
-            "locality": str(o.get("zone") or ""),
+            "locality": "",
             "category": None,
             "node_id": node_id,
             "entrance_nodes": [node_id],
@@ -73,13 +74,17 @@ def build_places(
     for nid, n in raw_nodes.items():
         if n.get("kind") != "stop":
             continue
-        name = str(n.get("name") or nid)
-        locality = str(n.get("locality") or n.get("area") or "")
+        raw_label = str(n.get("name") or n.get("label") or nid).strip()
+        code_match = re.search(r"\((BEST_[^)]+)\)\s*$", raw_label)
+        short_code = code_match.group(1) if code_match else ""
+        name = re.sub(r"\s*\(BEST_[^)]+\)\s*$", "", raw_label).strip() or raw_label
+        locality = str(n.get("locality") or n.get("area") or "").strip()
         raw_items.append({
             "place_id": nid,
             "kind": "stop",
             "name": name,
             "locality": locality,
+            "short_code": short_code,
             "category": None,
             "node_id": nid,
             "entrance_nodes": [nid],
@@ -96,7 +101,8 @@ def build_places(
         type_label = PLACE_TYPE_LABELS[item["kind"]]
         locality = item["locality"]
         if name_counts[key] > 1:
-            detail = f"{type_label} · {locality}" if locality else f"{type_label} · {item['place_id']}"
+            extra = locality or item.get("short_code") or item["place_id"]
+            detail = f"{type_label} · {extra}"
             display_name = f"{item['name']} ({detail})"
         else:
             display_name = item["name"]
@@ -358,50 +364,54 @@ def _summarize_safety(
     crowd_level = crowding["level"] if crowding else None
     notes: list[str] = []
     if lit_pct is None:
-        notes.append("Minimal street walking on this route.")
+        notes.append("Minimal mapped street walking on this route — lighting unverified.")
     elif lit_pct >= 55:
         notes.append(f"{lit_pct}% of mapped street walking is tagged lit (OSM lit=yes).")
     elif lit_pct >= 20:
         notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_disp:.1f} min is lighting-unknown.")
+    elif lit_pct == 0:
+        notes.append(f"Lighting unknown on all {walk_unknown_disp:.1f} min of mapped street walking (OSM lacks lit tags here) — verify on site at night.")
     else:
-        notes.append(f"Lighting unknown on most street walking ({walk_unknown_disp:.1f} min untagged in OSM) — use extra caution at night.")
+        notes.append(f"Only {lit_pct}% of mapped street walking is tagged lit; remaining {walk_unknown_disp:.1f} min is lighting-unknown — use extra caution at night.")
 
     if crowd_level in {"high", "moderate"}:
-        notes.append(f"Active transit corridor ({crowding['label'].lower() if crowding else ''}) adds visibility/eyes-on-the-street.")
+        notes.append(f"Estimated bus load (rule-based, not live occupancy and excluded from safety rating): {crowding['label'].lower() if crowding else ''}.")
     elif crowd_level == "unknown":
         notes.append("Bus passenger load is unknown — cannot confirm crowd presence.")
     elif crowd_level == "low":
-        notes.append("Lower estimated bus ridership — may feel quieter off-peak.")
+        notes.append("Lower estimated bus ridership (rule-based, excluded from safety rating).")
 
     if nearby_police:
-        notes.append(f"{len(nearby_police)} police station(s) within 280 m of the route.")
+        notes.append(f"{len(nearby_police)} police station(s) within 280 m (straight-line) of the route.")
     if nearby_hospitals:
-        notes.append(f"{len(nearby_hospitals)} healthcare POI(s) within 280 m of the route.")
+        notes.append(f"{len(nearby_hospitals)} healthcare POI(s) within 280 m (straight-line) of the route.")
     if has_steps:
         notes.append("Includes mapped stair segments.")
 
-    # Transparent, non-opaque safety indicator tier
+    # Honest lighting-gated safety indicator: never award "moderate"/"better" with 0% confirmed lighting,
+    # and never let unverified rule-based bus crowding boost safety points.
     score_pts = 0
     if lit_pct is not None and lit_pct >= 50:
         score_pts += 2
     elif lit_pct is not None and lit_pct >= 20:
         score_pts += 1
-    if crowd_level in {"high", "moderate"}:
-        score_pts += 1
     if nearby_police:
         score_pts += 1
     if nearby_hospitals:
         score_pts += 1
 
-    if score_pts >= 4:
-        safety_level = "better"
-        safety_label = "Better lit & active"
-    elif score_pts >= 2:
-        safety_level = "moderate"
-        safety_label = "Moderate lighting / activity"
-    else:
+    if lit_pct is None or lit_pct == 0:
         safety_level = "caution"
-        safety_label = "Caution at night (lit unknown)"
+        safety_label = "Lighting unknown — verify on site"
+    elif lit_pct < 20:
+        safety_level = "caution"
+        safety_label = "Low confirmed lighting — verify on site"
+    elif lit_pct >= 50 and score_pts >= 3:
+        safety_level = "better"
+        safety_label = "Higher mapped lighting & nearby POIs"
+    else:
+        safety_level = "moderate"
+        safety_label = "Partial mapped lighting"
 
     return {
         "level": safety_level,
@@ -418,13 +428,29 @@ def _summarize_safety(
     }
 
 
+def _clean_street_name(raw_name: Any) -> str | None:
+    if not raw_name:
+        return None
+    text = str(raw_name).strip()
+    if not text:
+        return None
+    low = text.lower()
+    if low.startswith(("osm:", "gtfs:", "street_", "attach_", "entrance_", "stop_attach_", "pat_")):
+        return None
+    if any(tok in low for tok in ("entrance walk", "origin anchor", "stop attachment", "best_", "connector")):
+        return None
+    return text
+
+
 def _build_legs(
     edges: tuple[Edge, ...],
     raw_edges: dict[str, dict[str, Any]],
     connector_audit: dict[str, dict[str, Any]],
     ride_crowding: dict[str, dict[str, Any]],
     ride_geometries: dict[str, dict[str, Any]],
+    features_by_id: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
+    fmap = features_by_id or {}
     legs: list[dict[str, Any]] = []
     ride_keys: list[tuple[str, str | None, str | None] | None] = []
     boundary_crossed = False
@@ -439,6 +465,12 @@ def _build_legs(
             geom_status = ride_geometries[fid].get("status", geom_status)
         conn = connector_audit.get(e.id)
         crowd = ride_crowding.get(e.id)
+        street_names: list[str] = []
+        if kind == "walk" and not (conn and conn.get("approximate")) and not _is_connector(e.id):
+            fprops = fmap.get(fid, {}).get("properties", {}) if fid else {}
+            sname = _clean_street_name(svc) or _clean_street_name(fprops.get("label"))
+            if sname:
+                street_names = [sname]
 
         if kind == "alight":
             boundary_crossed = True
@@ -456,6 +488,7 @@ def _build_legs(
                     "connector_note": None,
                     "geometry_status": None,
                     "crowding": None,
+                    "street_names": [],
                 })
                 ride_keys.append(None)
             continue
@@ -475,6 +508,7 @@ def _build_legs(
                     "connector_note": None,
                     "geometry_status": None,
                     "crowding": None,
+                    "street_names": [],
                 })
                 ride_keys.append(None)
             continue
@@ -512,6 +546,7 @@ def _build_legs(
                 "connector_note": conn.get("note") if conn else None,
                 "geometry_status": geom_status,
                 "crowding": crowd,
+                "street_names": street_names,
             })
             ride_keys.append(cur_ride_key)
     return legs
@@ -568,6 +603,7 @@ def find_alternate_routes(
                 "total_found": 0,
                 "has_more": False,
                 "blocked_segments": blocked_segments,
+                "affected_by_disaster": False,
             }
         if not to_facility.available or to_facility.id in blocked_targets:
             return {
@@ -576,6 +612,7 @@ def find_alternate_routes(
                 "total_found": 0,
                 "has_more": False,
                 "blocked_segments": blocked_segments,
+                "affected_by_disaster": bool(to_facility.id in blocked_targets),
             }
 
     target_set = set(to_nodes)
@@ -586,6 +623,7 @@ def find_alternate_routes(
             "total_found": 0,
             "has_more": False,
             "blocked_segments": blocked_segments,
+            "affected_by_disaster": False,
         }
 
     outgoing: dict[str, list[Edge]] = defaultdict(list)
@@ -615,6 +653,7 @@ def find_alternate_routes(
             "total_found": 0,
             "has_more": False,
             "blocked_segments": blocked_segments,
+            "affected_by_disaster": affected_by_disaster,
         }
 
     candidates: list[tuple[Edge, ...]] = []
@@ -710,12 +749,21 @@ def find_alternate_routes(
         wait_min = round(sum(e.minutes for e in path if e.kind == "board"), 3)
         ride_min = round(sum(e.minutes for e in path if e.kind == "ride"), 3)
         boardings = sum(1 for e in path if e.kind == "board")
-        services: list[str] = []
+        raw_svc_runs: list[tuple[str, str]] = []
         for e in path:
             if e.kind == "ride":
                 svc = service_of_edge.get(e.id, e.asset)
-                if not services or services[-1] != svc:
-                    services.append(svc)
+                dm = re.search(r"_DIR(\d+)$", e.asset, re.IGNORECASE)
+                dlabel = f"dir {dm.group(1)}" if dm else ""
+                key = (svc, e.asset)
+                if not raw_svc_runs or raw_svc_runs[-1][1] != e.asset:
+                    raw_svc_runs.append((f"{svc} ({dlabel})" if dlabel else svc, e.asset))
+        plain_names = [re.sub(r"\s*\(dir \d+\)$", "", lbl) for lbl, _ in raw_svc_runs]
+        name_dup = {n for n in plain_names if plain_names.count(n) > 1}
+        services = [
+            lbl if re.sub(r"\s*\(dir \d+\)$", "", lbl) in name_dup else re.sub(r"\s*\(dir \d+\)$", "", lbl)
+            for lbl, _ in raw_svc_runs
+        ]
         transfers = max(0, boardings - 1)
         crowding_summary, ride_crowding = _summarize_crowding(path, trip_planner_data)
         approx_connectors = [
@@ -767,7 +815,7 @@ def find_alternate_routes(
             "nearby_police": nearby_police,
             "approximate_connectors": approx_connectors,
             "edges": edge_items,
-            "legs": _build_legs(path, raw_edges, connector_audit, ride_crowding, ride_geometries),
+            "legs": _build_legs(path, raw_edges, connector_audit, ride_crowding, ride_geometries, fmap),
             "_sort_key": (total_min, transfers, walk_min, tuple(e.id for e in path)),
         })
 
