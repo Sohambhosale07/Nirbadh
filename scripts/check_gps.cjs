@@ -16,6 +16,7 @@ const DADAR = [72.8475, 19.0172], TATA = [72.84321, 19.00498];
     page.setDefaultTimeout(15000);
     page.on("pageerror", error => errors.push(error.message));
     page.on("request", r => { if (r.url() === origin + "/trips") starts.push(r.postDataJSON().from_id); });
+    await require("./browser_fixture.cjs").connect(page, origin);
     await page.goto(origin);
     await page.locator(".quick-trip strong").filter({hasText: /min/}).waitFor({state: "attached"});
     await page.getByRole("button", {name: "Directions", exact: true}).click();
@@ -63,6 +64,7 @@ const DADAR = [72.8475, 19.0172], TATA = [72.84321, 19.00498];
     assert.deepEqual(errors, []);
     console.log("GPS PHONE CHECK PASS (emulated positions, not a field test)");
   } finally {
+    require("./browser_fixture.cjs").disconnect();
     await browser.close();
   }
 })().catch(error => { console.error(error); process.exit(1); });

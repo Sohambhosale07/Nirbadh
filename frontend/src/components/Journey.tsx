@@ -60,9 +60,9 @@ function directions(route:AlternateRoute, trips:TripsResponse, places:PlaceInfo[
   return steps;
 }
 const modes=[["mixed","Walk + bus",Route],["walk","Walk",Footprints],["bus","Bus",Bus],["car","Car",Car],["fastest","Fastest",Clock3]] as const;
-export function Modes({value,choose}:{value:Travel;choose:(m:Travel)=>void}){
+export function Modes({value,choose,roads=true}:{value:Travel;choose:(m:Travel)=>void;roads?:boolean}){
   return <div className="filter-buttons" role="group" aria-label="Travel mode">
-    {modes.map(([id,label,Icon])=><button key={id} aria-pressed={value===id} onClick={()=>choose(id)}><Icon size={14}/>{label}</button>)}
+    {modes.filter(([id])=>roads || (id!=="car" && id!=="fastest")).map(([id,label,Icon])=><button key={id} aria-pressed={value===id} onClick={()=>choose(id)}><Icon size={14}/>{label}</button>)}
   </div>
 }
 export function useJourney(route:AlternateRoute|undefined,trips:TripsResponse|null,places:PlaceInfo[], options:Guidance){
@@ -111,18 +111,19 @@ export function LocationControl({journey:j,use}:{journey:ReturnType<typeof useJo
   </>;
 }
 
-export function JourneyTools({journey:j,traffic,travel,onTravel,onAccess,onPin,mode,onAlternatives,unavailable}:{
+export function JourneyTools({journey:j,traffic,travel,onTravel,onAccess,onPin,mode,onAlternatives,unavailable,roads}:{
+  roads:boolean;
   traffic:React.ReactNode;
   journey:ReturnType<typeof useJourney>; travel:Travel; onTravel:(m:Travel)=>void;
-  mode:MobilityMode;onAccess:()=>void;onPin:(p:XY,start:boolean)=>void;onAlternatives:()=>void;unavailable:boolean;
+  mode:MobilityMode;onAccess?:(()=>void);onPin:(p:XY,start:boolean)=>void;onAlternatives:()=>void;unavailable:boolean;
 }){
   const left=j.steps.slice(Math.max(0,j.index));
   const mins=left.reduce((t,s)=>t+s.minutes,0)-(j.current?.minutes??0)*j.fraction;
   const length=left.reduce((t,s)=>t+s.length,0)-(j.current?.length??0)*j.fraction;
   return <section className="journey-tools">
-    <Modes value={travel} choose={onTravel}/>
+    <Modes value={travel} choose={onTravel} roads={roads}/>
     <div className="filter-buttons">
-      <button onClick={onAccess} aria-pressed={mode==="avoid_steps" && travel==="walk"}><Accessibility size={14}/>Avoid stairs</button>
+      {onAccess && <button onClick={onAccess} aria-pressed={mode==="avoid_steps" && travel==="walk"}><Accessibility size={14}/>Avoid stairs</button>}
       <LocationControl journey={j} use={xy=>onPin(xy,true)}/>
     </div>
     {j.gps && !j.active && !j.running && j.steps.length>0 && <div className="gps-opt-in">
@@ -133,7 +134,7 @@ export function JourneyTools({journey:j,traffic,travel,onTravel,onAccess,onPin,m
     {unavailable && <button className="btn" onClick={onAlternatives}>Find reachable facilities</button>}
     {j.steps.length>0 && <div className="directions-card">
       <div className="section-title"><strong>{metres(length)} · {mins.toFixed(1)} min {j.running && " left"}</strong>
-        <span>Est. {clock.format(Date.now()+mins*60000)} IST</span></div>
+        <span>Simulated time</span></div>
       {!j.running?<button className="btn btn-primary" onClick={()=>j.move(0)}><Navigation/>Start navigation</button>:<>
         <small>Step {j.index+1} of {j.steps.length} · {j.active?"GPS guidance":"Route preview"}</small>
         <strong aria-live="polite">{j.current.text} {j.current.length>0 && " · "+metres(j.current.length*(1-j.fraction))}</strong>

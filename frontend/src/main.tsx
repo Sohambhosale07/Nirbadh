@@ -4,6 +4,7 @@ import "@fontsource-variable/inter/wght.css";
 import "./styles/app.css";
 import "./styles/atlas.css";
 import { App } from "./App";
+import "./styles/results.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

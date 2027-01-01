@@ -14,6 +14,7 @@ import { fmtNum, fmtPct, formatActionList, planIdsToSetId } from "../utils/coord
 
 interface DecisionPanelProps {
   onInspectTrip: InspectPair;
+  onBreakdown: () => void;
   onDemo: () => void;
   demoNote?: string;
   study: StudyResponse;
@@ -31,7 +32,7 @@ function planName(row: PlanRow, study: StudyResponse) {
 }
 
 export function DecisionPanel({
-  onInspectTrip,
+  onInspectTrip, onBreakdown,
   study,
   compare,
   selectedSetId,
@@ -146,6 +147,18 @@ export function DecisionPanel({
           </div>
         )}
         {!noBudget && selected.retention===null && <p>Benefit <strong>{fmtNum(selected.rb,3)} pts</strong>. No critical access gain is possible.</p>}
+        {!zero && selected.status!=="automatic" && <p className="eligibility-note">
+          <strong>{selected.status==="review"?"Review required":"Restricted to comparison"}</strong> · {fmtNum(selected.cas)} of {fmtNum(compare.maximum_cas)} critical points.
+          {selected.status==="review" ? " Retention is at least 60% but below 70%." : " Retention is below 60%."}
+          {" "}Only automatic plans can be recommended.
+        </p>}
+        {compare.trip_impact && selected.trip_impact && <div className="decision-reach">
+          <span>Service pairs <strong>{!noBudget && compare.disrupted.reachable_pairs+" → "}{selected.recovered.reachable_pairs}/{selected.recovered.total_pairs}</strong></span>
+          <span>Lost trips <strong>{!noBudget && compare.trip_impact.lost+" → "}{selected.trip_impact.lost}/{selected.trip_impact.total}</strong></span>
+          <span>Delayed trips <strong>{!noBudget && compare.trip_impact.delayed+" → "}{selected.trip_impact.delayed}/{selected.trip_impact.total}</strong></span>
+          <small>{noBudget?"During disruption":"During → After plan"} · Fixed service and approximate entrances</small>
+          <button type="button" className="text-button" aria-haspopup="dialog" onClick={onBreakdown} disabled={isPending}>Explore affected trips <ArrowRight/></button>
+        </div>}
         {compare.case_id === "TRANSIT" && compare.trip_impact && selected.trip_impact && (
           <p className="bus-effect">
             <strong>{compare.trip_impact.delayed} of {compare.trip_impact.total} trips slowed.</strong>{" "}
@@ -202,6 +215,7 @@ export function DecisionPanel({
                   className={isRecommended && recommended.includes(id) ? "is-recommended" : undefined}
                   aria-pressed={selectedSetId === id}
                   title={planName(row, study)}
+                  disabled={isPending}
                   onClick={() => onSelectSetId(id)}
                 >
                   <span className="plan-main">
@@ -230,7 +244,7 @@ export function DecisionPanel({
         )}
         <button
           className="text-button"
-          aria-haspopup="dialog" onClick={()=>scores.current?.showModal()}>
+          aria-haspopup="dialog" disabled={isPending} onClick={()=>scores.current?.showModal()}>
           <TableProperties/> {noBudget ? "Scores" : "Compare all plans"}
         </button>
       </div>
@@ -250,6 +264,16 @@ export function DecisionPanel({
             Critical access (CAS) and essential service coverage (ESC) are points. Time saved (LS)
             is in weighted minutes. Benefit (RB) combines them under {compare.policy_version}.
           </p>
+          <div className="score-explainer">
+            <strong>Benefit = CAS + ESC + LS ÷ 60</strong>
+            <p>For each location, restoring hospital access earns 4 critical points. Ending isolation from both hospitals and markets adds 1. A restored market earns 2 coverage points and a school earns 1.</p>
+            <p>Minutes saved to an already reachable nearest service count at 50% for hospitals, 25% for markets and 25% for schools. Individual sites do not earn additional points.</p>
+            <p>Each action uses one slot. The engine checks all sets within the {compare.slots}-slot limit, including no action. Prerequisites must be met and conflicting actions cannot be combined.</p>
+            <p>{zero ? "No critical gain is possible. The safeguard does not apply." :
+              "Best critical gain is "+fmtNum(compare.maximum_cas)+". Retain at least 70% for automatic eligibility. 60% to under 70% needs review. Below 60% is restricted to comparison."}
+              {" "}The highest automatic benefit wins. Equal scores stay tied.</p>
+            <strong>Selected · {fmtNum(selected.cas)} + {fmtNum(selected.esc)} + {fmtNum(selected.ls,3)} ÷ 60 = {fmtNum(selected.rb,3)} pts</strong>
+          </div>
           <div className="table-scroll" tabIndex={0} role="region" aria-label="All feasible plans">
             <table className="data-table">
               <thead>
@@ -262,6 +286,8 @@ export function DecisionPanel({
                   <th>RB</th>
                   <th>Retained</th>
                   <th>Eligibility</th>
+                  <th>Service pairs</th>
+                  {compare.trip_impact && <><th>Lost / {compare.trip_impact.total}</th><th>Delayed / {compare.trip_impact.total}</th></>}
                 </tr>
               </thead>
               <tbody>
@@ -288,6 +314,8 @@ export function DecisionPanel({
                         {zero ? "No limit" : r.status.charAt(0).toUpperCase() + r.status.slice(1)}
                       </span>
                     </td>
+                    <td>{r.recovered.reachable_pairs}/{r.recovered.total_pairs}</td>
+                    {compare.trip_impact && <><td>{r.trip_impact?.lost ?? "—"}</td><td>{r.trip_impact?.delayed ?? "—"}</td></>}
                   </tr>
                 ))}
               </tbody>

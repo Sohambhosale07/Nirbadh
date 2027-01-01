@@ -8,6 +8,9 @@ import { pinId } from "./navigation";
 import { LocationControl, JourneyTools, MumbaiClock, useJourney, pinPlace } from "./components/Journey";
 import { Facilities, filterFacilities, initialFilters } from "./components/Facilities";
 import "./styles/journey.css";
+import { ResultsBar, type AnalysisView } from "./components/Results";
+import { EvidenceButton } from "./components/Evidence";
+import { exportTrip, type RunSelection } from "./scenarioExport";
 import { ComparisonStrip } from "./components/ComparisonStrip";
 import { DecisionPanel } from "./components/DecisionPanel";
 import { NetworkMap } from "./components/NetworkMap";
@@ -27,6 +30,7 @@ import type {
   RouteResponse,
   StudyResponse,
   Travel,
+  TripsRequest,
   XY,
 } from "./types/contractC";
 import {
@@ -147,6 +151,8 @@ export function App() {
   const [toPlaceId, setToPlaceId] = useState("");
   const [travel, setTravel] = useState<Travel>("mixed");
   const [impact, setImpact] = useState(false);
+  const [analysisView,setAnalysisView] = useState<AnalysisView>(null);
+  const [reference, pin] = useState<RunSelection>();
   const [filters, setFilters] = useState(initialFilters);
   const [tripProfile, setTripProfile] = useState<{ pace: Pace; mode: MobilityMode }>({ pace: 80, mode: "standard" });
   const prevTravelRef = useRef<Travel>("mixed");
@@ -239,6 +245,16 @@ export function App() {
         // Ignore stale or out-of-order response
         if (latestCompareReqRef.current !== requestId) return null;
 
+        // Replays contain only core origin → facility pairs at the original profile.
+        // Discard any map pins, reverse endpoints or driving mode from the previous run.
+        if (res.execution_mode === "recorded_playback") {
+          const [from, to] = stories[caseId]?.trip ?? defaultOriginFacility(targetStudy);
+          setTravel("mixed");
+          setSelectedOriginId(from);
+          setSelectedFacilityId(to);
+          setFromPlaceId(from);
+          setToPlaceId(to);
+        }
         setCompare(res);
         setAppliedCaseId(caseId);
         setAppliedSlots(slots);
@@ -386,9 +402,13 @@ export function App() {
     setLoadingStudy(true);
     setUiError(null);
     try {
-      const s = await withDrills(await fetchStudy(controller.signal), controller.signal);
+      const s = await fetchStudy(controller.signal);
       if (ticket !== latestStudy.current) return;
       setStudy(s);
+      // A missing or slow optional archive must never delay initial analysis.
+      void withDrills(s, controller.signal).then(extended=>{
+        if (ticket===latestStudy.current && extended!==s) setStudy(extended);
+      });
       const initCase = defaultCaseId(s);
       const [initOrigin, initFac] = defaultOriginFacility(s);
       setDraftCaseId(initCase);
@@ -444,6 +464,7 @@ export function App() {
   useEffect(() => {
     if (!needsRoute || comparing || !study || !compare || !selectedOriginId || !selectedFacilityId) {
       setRouteLoading(false);
+      if (!needsRoute) setUiError(e=>e?.retryKind==="route"?null:e);
       return;
     }
     void runRoute(study, compare, selectedSetId, selectedOriginId, selectedFacilityId);
@@ -502,6 +523,7 @@ export function App() {
     setDraftMode(compare?.mode ?? "standard");
     setDraftPace(compare?.pace ?? 80);
     setActiveScenarioId(null);
+    if (compare?.execution_mode==="recorded_playback") setTravel("mixed");
     setSelectedAltRouteId(null);
     setTripsLimit(12);
     setShowAllRoutes(false);
@@ -516,7 +538,7 @@ export function App() {
       setTripProfile({ pace: 80, mode: "standard" });
       setDraftPace(80);
       setDraftMode("standard");
-      setDraftCaseId(appliedCaseId);
+      setDraftCaseId(appliedCaseId || (study && defaultCaseId(study)) || "");
       setDraftSlots(appliedSlots);
       setDraftLevel(compare?.level ?? "default");
       setTravel("mixed");
@@ -546,19 +568,26 @@ export function App() {
   const speedKey=usesRoads
     ? JSON.stringify(Object.entries(conditions.speeds).map(([k,v])=>[k,v.value] as const).sort((a,b)=>a[0].localeCompare(b[0])))
     : "";
-  const { showingTrips, tripsLoading, tripsError } = useTrips(
-    !comparing && study?.places?.length && compare && fromPlaceId && toPlaceId &&
+  const tripInput: Omit<TripsRequest, "request_id"> | null =
+    !comparing && study && study.places?.length && (compare || activeScenarioId) && fromPlaceId && toPlaceId &&
       (!isRecordedDrill || activeScenarioId) ? {
         study_id: study.study_id, revision: study.revision,
         from_id: fromPlaceId, to_id: toPlaceId, stage: activeTab,
-        case_id: activeScenarioId ? defaultCaseId(study) : compare.case_id,
-        level: activeScenarioId ? "default" : compare.level,
+        case_id: activeScenarioId ? defaultCaseId(study) : compare!.case_id,
+        level: activeScenarioId ? "default" : compare!.level,
         pace: appliedPace, mode: appliedMode, travel, use_traffic:usesRoads && Object.keys(conditions.speeds).length>0,
         set_id: activeScenarioId ? "none" : selectedSetId,
-        run_id: activeScenarioId ? null : compare.run_id,
+        run_id: activeScenarioId ? null : compare!.run_id,
+        slots: activeScenarioId ? undefined : compare!.slots,
         scenario_id: activeScenarioId, limit: tripsLimit,
-      } : null, tripsRetryTick, speedKey,
-  );
+      } : null;
+  const { showingTrips, tripsLoading, tripsError } = useTrips(tripInput, tripsRetryTick, speedKey);
+  // A trip-only scenario has no /compare row. Calculate the other stage using
+  // the same endpoints and profile rather than the picker's reference times.
+  const otherStage = useTrips(activeScenario && pane==="trip" && tripInput &&
+    fromPlaceId!==toPlaceId && travel==="mixed" && corePair ? {
+      ...tripInput, stage:activeTab==="baseline"?"disrupted":"baseline", limit:1,
+    } : null, tripsRetryTick);
   useEffect(() => {
     setSelectedAltRouteId(null);
     setShowAllRoutes(false);
@@ -597,7 +626,11 @@ export function App() {
 
   const showDecision = () => requestAnimationFrame(()=>{
     const panel = document.querySelector<HTMLElement>(".study-trip, .decision");
-    if (panel && !panel.closest("[hidden]")) panel.scrollIntoView({block:"nearest"});
+    if (panel && !panel.closest("[hidden]")) {
+      panel.scrollIntoView({block:"start"});
+      panel.tabIndex=-1;
+      panel.focus({preventScroll:true});
+    }
   });
 
   const applyTripOptions = () => {
@@ -607,20 +640,25 @@ export function App() {
     setFocusTrip(n => n + 1);
   };
 
+  // A standalone incident may have been opened on top of a frozen drill.
+  // "Run core study" must accept the new profile and use a calculable case.
+  const runCaseId = activeScenarioId && study && !study.scenario_levels?.[draftCaseId]
+    ? defaultCaseId(study) : draftCaseId;
   const handleApply = () => {
-    if (!study || !draftCaseId) return;
+    if (!study || !runCaseId) return;
     const nextTab: ActiveTab = draftSlots === 0 ? "disrupted" : "recovered";
     setPane("scenario");
     setTarget(null);
     if (activeScenarioId) {
       setTripProfile({ mode: "standard", pace: 80 });
+      setDraftCaseId(runCaseId);
       setTravel("mixed");
     }
     setActiveScenarioId(null);
     setShowAllRoutes(false);
     setTripsLimit(12);
     setSelectedAltRouteId(null);
-    void runCompare(study, draftCaseId, draftSlots, nextTab, undefined, draftLevel, draftMode, draftPace).then(result=>{if(result)showDecision()});
+    void runCompare(study, runCaseId, draftSlots, nextTab, undefined, draftLevel, draftMode, draftPace).then(result=>{if(result)showDecision()});
   };
 
   const resetOptions = () => {
@@ -638,6 +676,7 @@ export function App() {
     resetOptions();
     journey.stopLocation();
     setResetMap(n=>n+1);
+    pin(undefined);
     setActiveScenarioId(null);
     setTripsLimit(12);
     setShowAllRoutes(false);
@@ -757,7 +796,7 @@ export function App() {
   const finder = (emergency = false) => {
     setPreview(null);
     if(emergency) {
-      setTravel("fastest");
+      setTravel(study.evidence?.roads_sha256===null ? "mixed" : "fastest");
       setFilters({ ...initialFilters, categories: ["hospital"], service: "Emergency" });
     }
     setPane("facilities");
@@ -774,6 +813,23 @@ export function App() {
     setPane("trip");
     requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.scrollIntoView({block:"start"}));
   };
+  const inspectTrip = (pair:{origin_id:string;facility_id:string},tab:ActiveTab) => {
+    setActiveScenarioId(null);
+    setTravel("mixed");
+    setPreview(null);
+    handleSelectFromPlace(pair.origin_id);
+    handleSelectToPlace(pair.facility_id);
+    setActiveTab(tab);
+    openTrip();
+    requestAnimationFrame(()=>document.querySelector<HTMLElement>(".explorer")?.focus({preventScroll:true}));
+  };
+  const jump = (selector:string) => requestAnimationFrame(()=>{
+    const el=document.querySelector<HTMLElement>(selector);
+    if (!el) return;
+    el.tabIndex=-1;
+    el.focus({preventScroll:true});
+    el.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  });
   const isCoreEndpoints =
     fromPlaceId === selectedOriginId && toPlaceId === selectedFacilityId;
   const mobility = pane === "trip" && !isPending && !activeScenario && isCoreEndpoints ? showing?.mobility?.[activeTab] : undefined;
@@ -790,7 +846,7 @@ export function App() {
           <div><strong>{mumbai && "Mumbai · "}{study.manifest.area_label ?? study.study_id}</strong>
           <MumbaiClock/></div>
         </div>
-        <span className="simulation">{!activeScenario && compare?.execution_mode==="recorded_playback" ? "Synthetic · replay" : mumbai ? "Synthetic disruptions" : "Synthetic study"}</span>
+        <EvidenceButton study={study} conditions={conditions} replay={!activeScenario && isRecordedDrill}/>
         <div className="header-actions">
           <button className="header-btn" aria-label="Guide" title="Guide" onClick={()=>openInfo(0)}><BookOpen/><span>Guide</span></button>
           <button className="header-btn" aria-label="Help" title="Help" onClick={()=>openInfo(-1)}><CircleHelp/><span>Help</span></button>
@@ -826,7 +882,7 @@ export function App() {
           <p>One slot funds one reopening. Each location counts equally. Restoring access to a service category can still leave a specific site unreachable. See Detailed comparison for individual sites.</p>
           <h3>How are plans ranked?</h3>
           <p>Automatic plans retain at least 70% of the best critical access gain. From 60% to under 70% they need review. Below 60% they are restricted. When no critical gain is possible this percentage does not apply.</p>
-          {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines use estimated road alignments (no GTFS shapes.txt). The Tilak closure affects walking links only. Sewree isolation models a single 3.26 m connector.</p>}
+          {mumbai && <p>Disruptions are synthetic. Facility entrances are unverified. BEST lines use estimated road alignments (no GTFS shapes.txt). Tilak affects walking links in recovery scoring and matching road links in car trips. Sewree isolation models a single 3.26 m connector.</p>}
           {study.planning && <>
             <h3>What can I change?</h3>
             <p>Severity sets the failures. Slots limit repairs. Walking pace and stair avoidance recalculate all three views. Bus wait and ride assumptions stay fixed. Recorded replays use the original 80 m/min pace with stairs allowed.</p>
@@ -852,7 +908,7 @@ export function App() {
         {comparing ? <><LoaderCircle className="spin"/> Analyzing scenario…</> : <>
           <span>Unapplied changes. {activeScenario ? activeScenario.title : compare && <>Showing {caseName(appliedCaseId).toLowerCase()} · {appliedLabel(compare)}{appliedSlots} {appliedSlots===1?"slot":"slots"}.</>}</span>
           <button className="text-button" onClick={()=>{
-            setDraftCaseId(appliedCaseId);setDraftSlots(appliedSlots);
+            setDraftCaseId(appliedCaseId || defaultCaseId(study));setDraftSlots(appliedSlots);
             setDraftLevel(compare?.level ?? "default");setDraftMode(appliedMode);
             setDraftPace(appliedPace);
           }}>Undo</button>
@@ -860,11 +916,19 @@ export function App() {
         </>}
       </div> : null}
       <nav className="mobile-jump-nav" aria-label="Quick section jump">
-        <button type="button" onClick={() => document.getElementById("network")?.scrollIntoView({ block: "start", behavior: "smooth" })}>Map</button>
-        <button type="button" onClick={() => { setPane("trip"); requestAnimationFrame(() => document.querySelector<HTMLElement>(".alt-routes-panel, .explorer")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>Options</button>
-        <button type="button" onClick={() => { setPane("trip"); requestAnimationFrame(() => document.querySelector<HTMLElement>(".itinerary, .explorer")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>Directions</button>
-        {!activeScenario && <button type="button" onClick={() => { setImpact(true); requestAnimationFrame(() => document.querySelector<HTMLElement>(".comparison-strip")?.scrollIntoView({ block: "start", behavior: "smooth" })); }}>Impact</button>}
+        <button type="button" onClick={()=>jump("#network")}>Map</button>
+        <button type="button" onClick={()=>{setPane("scenario");jump(".controls")}}>Setup</button>
+        <button type="button" onClick={()=>{setPane("trip");jump(".alt-routes-panel, .explorer:not(:has(.alt-routes-panel))")}}>Options</button>
+        <button type="button" onClick={()=>{setPane("trip");jump(".directions-card, .itinerary, .explorer:not(:has(.directions-card,.itinerary))")}}>Directions</button>
+        {!activeScenario && <button type="button" disabled={!compare} onClick={()=>{setImpact(true);jump(".results-bar")}}>Impact</button>}
       </nav>
+      {mumbai && (!study.places?.length || !study.planning || study.evidence?.roads_sha256===null) &&
+        <div className="data-warning" role="status">
+          {!study.places?.length ? "Trip planner unavailable. Only study endpoints are available. " :
+            study.evidence?.roads_sha256===null && "Car and fastest modes unavailable. "}
+          {!study.planning && "Stair, lighting and strengthening data unavailable. "}
+          Recovery comparisons still use the study network.
+        </div>}
       <main className="workspace">
         <aside className="right-panel" aria-label="Analysis and trip inspection">
           <nav className={"side-switch"+(study.planning?" has-planning":"")} aria-label="Workspace">
@@ -906,12 +970,12 @@ export function App() {
                   <Play fill="currentColor"/>Apply trip options
                 </button>
               )}
-              <button className="btn btn-primary run" disabled={comparing||loadingStudy||!draftCaseId} onClick={handleApply}>
+              <button className="btn btn-primary run" disabled={comparing||loadingStudy||!runCaseId} onClick={handleApply}>
                 {comparing ? <><LoaderCircle className="spin"/>Analyzing…</>:<><Play fill="currentColor"/>{activeScenario ? "Run core study analysis" : "Run analysis"}</>}
               </button>
               {activeScenario && (
                 <p className="scenario-scope">
-                  Active trip scenario overlays Trip Explorer only. Running analysis switches back to the core study ({caseName(draftCaseId)}).
+                  This incident affects Trip Explorer only. Running analysis switches to the core study ({caseName(runCaseId)}).
                 </p>
               )}
             </section>
@@ -938,18 +1002,7 @@ export function App() {
               demoNote={demoScenario === "BOTH" && demoTrip
                 ? "The demo replaces your settings with Street + bus (High), Sewree → Wadia, 80 m/min and stairs allowed."
                 : undefined}
-              onInspectTrip={(pair,tab)=>{
-                setActiveScenarioId(null);
-                setTravel("mixed");
-                setSelectedAltRouteId(null);
-                setShowAllRoutes(false);
-                setSelectedOriginId(pair.origin_id);
-                setSelectedFacilityId(pair.facility_id);
-                setFromPlaceId(pair.origin_id);
-                setToPlaceId(pair.facility_id);
-                setActiveTab(tab);
-                openTrip();
-              }}
+              onInspectTrip={inspectTrip} onBreakdown={()=>setAnalysisView("trips")}
               onSelectSetId={id=>{
                 setSelectedSetId(id);
                 if(!blocked)setActiveTab("recovered");
@@ -982,20 +1035,20 @@ export function App() {
             </section>}
           </div>
           {pane==="facilities" && <div className="side-scroll">
-            <Facilities conditions={conditions} location={<LocationControl journey={journey} use={xy=>handleSelectFromPlace(pinId(xy))}/>} rows={listed} filters={filters} setFilters={setFilters} from={fromPlaceId}
+            <Facilities evidence={study.evidence} onRetry={()=>setTripsRetryTick(n=>n+1)} conditions={conditions} location={<LocationControl journey={journey} use={xy=>handleSelectFromPlace(pinId(xy))}/>} rows={listed} filters={filters} setFilters={setFilters} from={fromPlaceId}
               places={allPlaces} reach={showingTrips?.reach} onStart={handleSelectFromPlace}
               onGo={destination} error={tripsError} loading={tripsLoading || comparing}
               travel={travel} onTravel={setTravel} scenario={activeTab==="baseline"?"Normal network":(activeScenario?.title ?? caseName(appliedCaseId))+" · "+(activeTab==="recovered"?"After recovery":"During disruption")}/>
           </div>}
           <div className="side-scroll" hidden={pane!=="trip"}>
-            <TravelInspector journeyTools={!!study.places?.length && (!isRecordedDrill || activeScenario) && <JourneyTools journey={journey}
+            <TravelInspector journeyTools={!!study.places?.length && (!isRecordedDrill || activeScenario) && <JourneyTools journey={journey} roads={study.evidence?.roads_sha256!==null}
               traffic={usesRoads && <div className="road-status">
                 <span>{showingTrips?.traffic_ways ? "Provider speeds · "+(activeChoice?.observed_ways??0)+" roads on this route · "+conditions.source : "Estimated driving times · no live speeds"}</span>
                 <button className="text-button" aria-pressed={incidents} onClick={()=>setIncidents(!incidents)}>{incidents?"Hide":"Check"} traffic incidents</button>
                 <a href="https://www.google.com/maps/@?api=1&map_action=map&center=19.013,72.845&zoom=14&layer=traffic" target="_blank" rel="noreferrer">Mumbai traffic on Google Maps ↗</a>
               </div>}
               onTravel={setTravel} travel={travel} onPin={mapPin} mode={appliedMode}
-              onAccess={()=>{
+              onAccess={!study.planning || comparing ? undefined : ()=>{
                 const turningOff = appliedMode==="avoid_steps" && travel==="walk";
                 const mode:MobilityMode = turningOff ? "standard" : "avoid_steps";
                 if (!turningOff && travel !== "walk") prevTravelRef.current = travel;
@@ -1029,7 +1082,8 @@ export function App() {
               fromPlaceId={fromPlaceId} toPlaceId={toPlaceId}
               onSelectFromPlace={handleSelectFromPlace} onSelectToPlace={handleSelectToPlace}
               onSwapPlaces={handleSwapPlaces}
-              tripsData={showingTrips} tripsLoading={tripsLoading}
+              otherStage={otherStage}
+              tripsData={showingTrips} tripsLoading={tripsLoading || comparing}
               tripsError={tripsError} onRetryTrips={()=>setTripsRetryTick(n=>n+1)}
               selectedAltRouteId={selectedAltRouteId}
               onSelectAltRoute={handleSelectAltRoute}
@@ -1095,7 +1149,7 @@ export function App() {
                     : activeTrips.status === "same_place"
                       ? "Same place"
                       : activeTrips.status)
-              : (trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading?"Loading…":"—"));
+              : (trip?.minutes!=null?trip.minutes.toFixed(1)+" min":trip?.status==="no path"?"No path":trip?.status??(routeLoading || tripsLoading || comparing?"Loading…":tripsError?"Retry":"—"));
             if (!fromLbl || !toLbl) return null;
             return <button className={"quick-trip"+((activeTrips ? !selAlt : trip && trip.status!=="reachable")?" unavailable":"")} onClick={()=>{collapse();openTrip()}} aria-label="Inspect pinned trip">
               <Route/><span>{backup && "Backup · "}{fromLbl} <ArrowRight/> {toLbl}</span>
@@ -1107,12 +1161,12 @@ export function App() {
       {activeScenario ? <div className="trip-context" role="status">
         <strong>{activeScenario.title}</strong> · {activeTab === "baseline" ? "Before" : "During"} · {appliedPace} m/min
         {appliedMode === "avoid_steps" && " / avoiding mapped stairs"} · Trip simulation only
+        {tripInput && showingTrips && (tripInput.use_traffic || [fromPlaceId,toPlaceId].some(x=>x.startsWith("pin:"))
+          ? <small>Export requires named places and fixed speeds.</small>
+          : <button className="text-button" onClick={()=>exportTrip(study,tripInput,showingTrips)}>Export trip JSON</button>)}
       </div> : <>
-      <button className="impact-toggle" aria-expanded={impact} aria-controls="impact-overview" onClick={()=>setImpact(v=>!v)}>
-        <span>{impact?"Hide":"Show"} impact overview</span>
-        {compare && <small>{compare.disrupted.connected}/{compare.disrupted.total_origins} connected during disruption
-          {selectedRow && appliedSlots>0 && <> · {selectedRow.recovered.connected}/{selectedRow.recovered.total_origins} after plan</>}</small>}
-      </button>
+      <ResultsBar view={analysisView} setView={setAnalysisView} study={study} compare={compare} row={selectedRow} pending={isPending || comparing}
+        expanded={impact} toggle={()=>setImpact(v=>!v)} inspect={inspectTrip} reference={reference} pin={pin}/>
       {impact && <div id="impact-overview"><ComparisonStrip study={study} compare={compare} selectedRow={selectedRow}
         activeTab={activeTab} selectedOriginId={selectedOriginId} selectedFacilityId={selectedFacilityId}
         onSelectOrigin={pickOrigin} onSelectFacility={pickFacility} isPending={isPending||comparing}/></div>}

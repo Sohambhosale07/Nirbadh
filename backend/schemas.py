@@ -206,6 +206,17 @@ class DelayedTripJSON(BaseModel):
     extra_minutes: float
 
 
+class NamedChangeJSON(BaseModel):
+    origin_id: str
+    facility_id: str
+    kind: Literal["lost", "delayed", "excluded"]
+    before: float | None
+    minutes: float | None
+    extra_minutes: float | None
+    before_status: TripStatus
+    status: TripStatus
+
+
 class TripImpactJSON(BaseModel):
     total: int
     lost: int
@@ -244,6 +255,7 @@ class PlanRowJSON(BaseModel):
     residual_from_baseline: DifferenceJSON
     matched_means: MatchedMeansJSON
     trip_impact: TripImpactJSON | None = None
+    trip_changes: list[NamedChangeJSON] | None = None
     lighting_review: LightingReviewJSON | None = None
 
 
@@ -275,6 +287,7 @@ class CompareResponse(BaseModel):
     impact_from_baseline: DifferenceJSON
     active_failure_ids: list[str] | None = None
     trip_impact: TripImpactJSON | None = None
+    trip_changes: list[NamedChangeJSON] | None = None
     profile_impact: TripImpactJSON | None = None
     rows: list[PlanRowJSON]
 
@@ -464,6 +477,7 @@ class TripsResponse(BaseModel):
 
 
 class StudyResponse(BaseModel):
+    evidence: dict[str, Any] | None = None
     study_id: str
     revision: str
     study_sha256: str

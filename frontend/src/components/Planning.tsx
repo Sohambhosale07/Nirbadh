@@ -81,14 +81,14 @@ export function JourneyImpact({ study, compare, selected, inspect }: {
     </button>;
   }
   return <div className="journey-impact">
-    <h3>Trips to individual sites</h3>
-    <p>{during.total} origin–site pairs, compared with the same routing mode before disruption.</p>
+    <h3>Matched travel time</h3>
+    <p>Mean to the nearest service for {selected.matched_means.common_count}/{compare.baseline.total_pairs} comparable pairs.
+      {" "}{compare.baseline.total_pairs-selected.matched_means.common_count} excluded because they lack a route in at least one stage.</p>
     <table>
-      <thead><tr><th>Impact</th><th>Lost</th><th>Slower</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">During</th><td>{during.lost}</td><td>{during.delayed}</td></tr>
-        <tr><th scope="row">After plan</th><td>{after.lost}</td><td>{after.delayed}</td></tr>
-      </tbody>
+      <thead><tr><th>Before</th><th>During</th><th>After plan</th></tr></thead>
+      <tbody><tr>{(["baseline","disrupted","recovered"] as const).map(stage=>
+        <td key={stage}>{selected.matched_means[stage]===null?"—":selected.matched_means[stage].toFixed(1)+" min"}</td>
+      )}</tr></tbody>
     </table>
     {during.worst && link(during.worst, "disrupted", "Largest delay +" + during.worst.extra_minutes.toFixed(1) + " min")}
     {profile && compare.mode === "avoid_steps" && <div className="impact-note">

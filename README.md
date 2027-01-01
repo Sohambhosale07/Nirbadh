@@ -1,5 +1,14 @@
 # Nirbadh — Urban Mobility Disruption & Recovery Decision Tool
 
+**Planning simulation for a fixed morning in Mumbai.** Closures are synthetic. Public entrance coordinates, service availability and step-free access remain unverified. The [integration audit and validation guide](AUDIT.md) records what was tested, source dates, the timetable discrepancy and the outstanding field work.
+
+## Inspect recovery and reproduce a result
+
+1. Use the packaged Mumbai study in Option B. Select **Street + bus disruption**, **High**, one reopening, 80 m/min and standard walking. Run the analysis.
+2. Select **Explore affected trips**. Compare **During disruption** with **After plan**. Select Tata Memorial to see which eight trips still have no path. Open a trip for the stage-by-stage route. Expand the matched mean to see why three pairs were excluded.
+3. Open **Compare all plans** to inspect the score, eligibility and alternatives. Use **Compare runs** and **Pin this result**, change the profile, case, budget or selected action, run again and choose **Compare with pin**.
+4. Open **Synthetic disruptions** for data sources and assumptions. **Export JSON** saves the model inputs, results, selected plan and optional reference. Use `python -m scripts.replay_scenario saved.json` from the repository root to verify it offline.
+
 ## Local navigation update
 
 Choose **Facilities** to filter hospitals, police stations, schools, markets and bus stops. Results are ranked by simulated journey time from the chosen start. Select a pin or result for directions. **Emergency** compares three facilities with published emergency services by estimated travel time. The directory includes [Gleneagles Parel](https://www.gleneagleshospitals.co.in/mumbai/speciality/emergency), [Siddhivinayak Healthcare](https://www.siddhivinayakhealthcare.co.in/our-services) and [Parel Hospital](https://www.parelhospital.com/contact.php). The last uses an approximate address pin at 96/97 Jerbai Wadia Road. The routes use modelled entrances. They cannot determine medical suitability or current capacity. Other health locations remain searchable separately. Verify access and availability directly.
@@ -123,10 +132,28 @@ npm.cmd install --prefix .local/qa --ignore-scripts --no-audit --no-fund --no-sa
 $env:NODE_PATH="$PWD\.local\qa\node_modules"
 node scripts/check_ui.cjs 8000
 
+# Or test the production build in Chrome via FastAPI TestClient, without an HTTP server.
+# Keep NODE_PATH from above. Set NIRBADH_CHROME to your installed Chrome executable.
+$env:NIRBADH_TEST_PYTHON="$PWD\.venv\Scripts\python.exe"
+$env:NIRBADH_CHROME="C:\Program Files\Google\Chrome\Application\chrome.exe"
+node scripts/check_ui.cjs
+node scripts/check_mobility.cjs
+node scripts/check_results.cjs
+node scripts/check_gps.cjs
+node scripts/check_navigation.mjs  # Node 22.18+
+$env:NIRBADH_TEST_HAND="1"
+node scripts/check_results.cjs
+Remove-Item Env:NIRBADH_TEST_HAND
+Remove-Item Env:NIRBADH_TEST_PYTHON
+
+# Reconcile two archived journeys and report public timetable differences
+.\.venv\Scripts\python.exe -m scripts.validate_corridor
+
 # Full repository test discovery (engine + backend API)
 .\.venv\Scripts\python.exe -m unittest discover -v
 
 # Script regression tests (download safety, replay checks, journey traces)
+$env:NIRBADH_STUDY="$PWD\data\studies\mumbai\study.json"
 .\.venv\Scripts\python.exe -m unittest discover -s scripts -v
 
 # Synthetic timing replay (80 comparisons, evaluator only — not an end-to-end V8 pass)

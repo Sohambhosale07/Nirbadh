@@ -25,8 +25,7 @@ async function exercise(browser, width, height) {
   page.on("response", res => {
     if (!res.ok() && res.status() !== 304) errors.push([res.status(),res.url()]);
   });
-  await page.route("**/*", route => new URL(route.request().url()).origin === origin
-    ? route.continue() : route.abort());
+  await require("./browser_fixture.cjs").connect(page, origin);
   page.setDefaultTimeout(18000);
   const press = async name => button(name).click();
   const choose = async title => {
@@ -235,6 +234,7 @@ async function exercise(browser, width, height) {
   try {
     for (const [w,h] of [[1280,720],[1440,900],[390,844],[320,650]]) await exercise(browser,w,h);
   } finally {
+    require("./browser_fixture.cjs").disconnect();
     await browser.close();
   }
 })().catch(err=>{console.error(err);process.exitCode=1;});

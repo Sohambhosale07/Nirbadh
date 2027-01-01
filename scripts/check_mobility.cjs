@@ -12,7 +12,7 @@ async function exercise(browser, width, height) {
   page.setDefaultTimeout(18000);
   page.on("pageerror", e => errors.push(e.message));
   page.on("response", r => { if (!r.ok() && r.status() !== 304) errors.push(r.url()); });
-  await page.route("**/*", r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
+  await require("./browser_fixture.cjs").connect(page, base);
   const el = sel => page.locator(sel);
   const placeTrigger = field => el(field === "origin" ? "#from-place-trigger" : "#to-place-trigger");
   const selectPlace = async (field, query) => {
@@ -194,5 +194,5 @@ async function exercise(browser, width, height) {
   const browser = await chromium.launch({channel:process.env.NIRBADH_BROWSER || "chrome",headless:true});
   try {
     for (const [w,h] of [[1280,720],[390,844],[320,650],[1440,900]]) await exercise(browser,w,h);
-  } finally {await browser.close();}
+  } finally {require("./browser_fixture.cjs").disconnect(); await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

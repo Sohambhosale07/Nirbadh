@@ -1,5 +1,6 @@
 import { ArrowUpRight, Hospital, Navigation, Phone, Shield, School, Bus, ShoppingBasket } from "lucide-react";
-import type { PlaceInfo, Travel } from "../types/contractC";
+import { SiteEvidence } from "./Evidence";
+import type { PlaceInfo, Travel, StudyEvidence } from "../types/contractC";
 import { PlaceSearchSelect } from "./PlaceSearchSelect";
 import { localTime, type Conditions } from "../api/useConditions";
 import { Modes, metres, distance } from "./Journey";
@@ -30,8 +31,10 @@ const directory: Record<string,Directory> = {
     note:"Approximate address pin at Parel Institute of Orthopaedic Specialities. Confirm floor and entrance.",
     services:{"Emergency":parel,"Orthopaedics":parel,"Surgery":parel,"Multispeciality":parel}},
   "hosp:osm:n:7064867159": {services:{"Eye care":"https://kbhbhospital.org/"}},
-  F_H_TATA: {services:{"Oncology":"https://tmc.gov.in/assets/PDF/TMH_Patient_Booklet_2026_Low%20Res.pdf"}},
-  F_H_WADIA: {phone:"022 2414 6964",contact:"Reception",services:{"Maternity":"https://www.wadiahospitals.org/women-contact-us.aspx"}},
+  F_H_TATA: {phone:"022 2417 7000", contact:"Hospital switchboard",
+    note:"Specialist cancer hospital. Check eligibility and capacity directly.",
+    services:{"Casualty":"https://tmc.gov.in/assets/PDF/TMH_Patient_Booklet_2026_Low%20Res.pdf#page=95","Oncology":"https://tmc.gov.in/assets/PDF/TMH_Patient_Booklet_2026_Low%20Res.pdf"}},
+  F_H_WADIA: {phone:"022 2414 6964",contact:"Reception",services:{"Maternity":"https://nwmh.wadiahospitals.org/contact-us/"}},
   "hosp:osm:w:116342799": {services:{"Eye care":"https://www.adityajyoteyehospital.org/images/MedicalRetina.pdf"}},
 };
 const services = [...new Set(Object.values(directory).flatMap(x=>Object.keys(x.services)))];
@@ -51,6 +54,8 @@ export function filterFacilities(places:PlaceInfo[], f:Filters, reach?:Reach) {
 }
 
 interface Props {
+  evidence?: StudyEvidence;
+  onRetry: () => void;
   conditions: Conditions;
   location:React.ReactNode;
   rows: PlaceInfo[]; filters:Filters; setFilters:(f:Filters)=>void;
@@ -58,7 +63,7 @@ interface Props {
   reach?:Reach; loading:boolean; error:string|null; travel:Travel;
   onTravel:(mode:Travel)=>void; scenario:string;
 }
-export function Facilities({ conditions, location, rows, filters:f, setFilters, from, onStart, onGo, places, reach, loading, error, travel, onTravel, scenario }:Props) {
+export function Facilities({ evidence, onRetry, conditions, location, rows, filters:f, setFilters, from, onStart, onGo, places, reach, loading, error, travel, onTravel, scenario }:Props) {
   const start = places.find(p=>p.place_id===from);
   const change = (values:Partial<Filters>)=>setFilters({...f,...values});
   const emergency = f.service==="Emergency";
@@ -74,11 +79,11 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
       <a href="tel:108"><Phone size={15}/> Call 108 for an ambulance</a>
       <span>Simulated routes cannot confirm access or emergency response. Follow dispatcher guidance.</span>
       <a href="https://nhm.maharashtra.gov.in/en/scheme/maharashtra-emergency-medical-services-mems/" target="_blank" rel="noreferrer">Maharashtra NHM ↗</a></div>}
-    {emergency && !loading && !error && reach && !first && <p role="status">No listed emergency service is reachable in this selection. Contact a dispatcher.</p>}
+    {emergency && !loading && !error && rows.length>0 && reach && !first && <p role="status">No listed emergency service is reachable in this selection. Contact a dispatcher.</p>}
     {emergency && !loading && !error && !reach && <p role="status">Route availability is temporarily unavailable for this view. Confirm emergency services directly.</p>}
     {emergency && !loading && first && reach && <button className="quick-care" onClick={()=>onGo(first.place_id)}>
       <strong>{first.name}</strong>
-      <span>Quickest documented match from {start?.name} · {reach[first.place_id].toFixed(1)} min</span>
+      <span>Shortest simulated trip from {start?.name} · {reach[first.place_id].toFixed(1)} min</span>
       <span>View simulated directions →</span>
     </button>}
     {(!f.categories.length || f.categories.includes("hospital")) && <details className="bed-links" open={emergency}>
@@ -94,7 +99,8 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
     </button>}
     <PlaceSearchSelect id="finder-start" label="From" places={places} value={from} onChange={onStart}/>
     <div className="filter-buttons">{location}</div>
-    <Modes value={travel} choose={onTravel}/>
+    <Modes value={travel} choose={onTravel} roads={evidence?.roads_sha256!==null}/>
+    {evidence?.roads_sha256===null && <small role="status">Driving unavailable. Estimates use walking and bus links.</small>}
     <div className="filter-buttons" role="group" aria-label="Facility categories">
       <button aria-pressed={!f.categories.length} onClick={()=>change({categories:[], service:""})}>All</button>
       {categories.map(([id,label,Icon])=><button key={id} aria-pressed={f.categories.includes(id)}
@@ -108,8 +114,14 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
     <input type="search" aria-label="Search facilities" placeholder="Search by name" value={f.query} onChange={e=>change({query:e.target.value})}/>
     <div className="filter-buttons">{[0,15,30,45].map(n=><button key={n} aria-pressed={f.minutes===n} onClick={()=>change({minutes:n})}>{n?n+" min":"Any time"}</button>)}</div>
     <div aria-live="polite">{loading?"Checking routes…":error||rows.length+(rows.length===1?" place":" places")+" · quickest reachable first"}</div>
-    <small>Department sources checked 31 Dec 2026. Limited coverage. Opening hours and step-free access are unconfirmed. Entrances are approximate.</small>
-    {!emergency && !loading && !error && reach && !first && <p className="notice" role="status">No reachable match in this selection. Try another mode or widen the filters.</p>}
+    {error && <button type="button" className="btn" onClick={onRetry}>Retry facility routes</button>}
+    {!loading && !error && !rows.length && <div className="empty-results" role="status">
+      <strong>No matching places</strong><p>Try a wider time range or remove the current filters.</p>
+      <button className="btn" onClick={()=>setFilters({...initialFilters,categories:[]})}>Clear all filters</button>
+    </div>}
+    <small>Approximate entrances · Step-free access and current opening status unverified. Department list checked 31 Dec 2026, with dated provider updates below.</small>
+    {conditions.feed==="unavailable" && <small role="status">Provider feed unavailable. Using estimated speeds. Bed counts unknown.</small>}
+    {!emergency && !loading && !error && rows.length>0 && reach && !first && <p className="notice" role="status">No reachable match in this selection. Try another mode or widen the filters.</p>}
     {!emergency && !loading && !error && !reach && <p className="notice" role="status">Route times are unavailable in this view. Try switching scenarios or reloading.</p>}
     {rows.map(p=>{
       const time=reach?.[p.place_id], entry=directory[p.place_id], bed=conditions.beds[p.place_id];
@@ -122,6 +134,7 @@ export function Facilities({ conditions, location, rows, filters:f, setFilters, 
           <a key={key} href={url} rel="noreferrer" target="_blank">{key} <ArrowUpRight size={11}/></a>)}</div>
           : facilityType(p)==="hospital" && <small>Departments unverified</small>}
         {entry?.note && <small>{entry.note}</small>}
+        <SiteEvidence evidence={evidence} id={p.place_id} compact/>
         {facilityType(p)==="hospital" && (bed
           ? <small className="bed-report">{bed.value} beds reported free · {localTime(bed.observed_at)} · {conditions.source}. Confirm by phone.</small>
           : <small>Bed availability unknown</small>)}
