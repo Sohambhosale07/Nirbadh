@@ -25,7 +25,7 @@ export interface FacilityInfo {
   id: string;
   name: string;
   category: string;
-  available: boolean;
+  available: boolean | null;
   coords: [number, number]; // [lon, lat]
 }
 
@@ -83,6 +83,7 @@ export interface StudyManifest {
   weight_basis?: string;
   layer_status?: Record<string, string>;
   attribution?: string;
+  sources?: {layer:string; provider:string; snapshot_id:string; retrieved_at_utc?:string | null; checksum_sha256:string | null}[];
   assumptions?: string[];
   warnings?: string[];
   exclusions?: unknown[];
@@ -129,6 +130,14 @@ export interface TripPair {
   origin_id: string;
   facility_id: string;
 }
+export interface NamedChange extends TripPair {
+  kind: "lost" | "delayed" | "excluded";
+  before: number | null;
+  minutes: number | null;
+  extra_minutes: number | null;
+  before_status: TripStatus;
+  status: TripStatus;
+}
 export interface TripImpact {
   total: number;
   lost: number;
@@ -171,7 +180,27 @@ export interface ConnectorAuditEntry {
   note: string;
 }
 
+export interface StudyEvidence {
+  reviewed: string;
+  planner_sha256: string | null;
+  planning_sha256: string | null;
+  roads_sha256: string | null;
+  operational: false;
+  geometry: string;
+  closures: string;
+  wait_minutes: Record<string, number>;
+  sites: Record<string, {
+    gates_verified: boolean;
+    routing_points: number;
+    paired_links: number;
+    connector_metres: number[];
+    sources: string[];
+  }>;
+  providers: Record<string, {publisher:string; source:string; access?:string; hours?:string}>;
+}
+
 export interface StudyResponse {
+  evidence?: StudyEvidence;
   planning?: PlanningEvidence;
   scenario_levels?: Record<string, Partial<Record<Severity,string[]>>>;
   display_warnings?: string[];
@@ -300,6 +329,7 @@ export interface Roles {
 
 export interface PlanRow {
   trip_impact?: TripImpact;
+  trip_changes?: NamedChange[];
   lighting_review?: {restored: number; unknown: number; witness: TripPair | null};
   set_id: string;
   action_ids: string[];
@@ -339,6 +369,7 @@ export interface CompareResponse {
   pace?: Pace;
   active_failure_ids?: string[];
   trip_impact?: TripImpact;
+  trip_changes?: NamedChange[];
   profile_impact?: TripImpact;
   run_id: string;
   request_id: string;

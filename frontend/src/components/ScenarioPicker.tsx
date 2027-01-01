@@ -172,7 +172,7 @@ export function ScenarioPicker({
             <small className="scen-meta scen-meta-neutral">
               {isDrill
                 ? "Recorded replay · 80 m/min · stairs allowed"
-                : "Live scoring · Budgets · 15/30/45 min · Backups"}
+                : "Recalculate · Budgets · 15/30/45 min · Backups"}
             </small>
           </span>
           {selected ? <Check /> : <ArrowUpRight />}
@@ -196,7 +196,7 @@ export function ScenarioPicker({
                 ? `Trip scenario · ${CAT_LABELS[activeScen.category] ?? activeScen.category} · ${activeScen.severity}`
                 : value.startsWith("DRILL_")
                   ? "Recorded drill · replay"
-                  : `Core study · ${coreCases.length} live · ${drillCases.length} drills`}
+                  : `Core study · ${coreCases.length} cases · ${drillCases.length} drills`}
             </small>
             <strong>{activeScen ? activeScen.title : (currentCase ? coreTitle(currentCase) : value)}</strong>
           </span>
@@ -227,7 +227,7 @@ export function ScenarioPicker({
               </button>
             </div>
             <p>
-              Core study cases run live recovery scoring, reopening budgets, 15/30/45 min reach rings, and backup routes. Recorded drills replay single incidents at 80 m/min. Trip scenarios below test synthetic corridor disruptions in Trip Explorer.
+              Core study cases recalculate recovery scores, reopening budgets, 15/30/45 min reach rings, and backup routes. Recorded drills replay single incidents at 80 m/min. Trip scenarios below test synthetic corridor disruptions in Trip Explorer.
             </p>
             <div className="scenario-groups">
               <section>
@@ -264,7 +264,7 @@ export function ScenarioPicker({
                         <strong>{sc.title}</strong>
                         <small>{sc.summary}</small>
                         <small className={`scen-meta sev-${sc.severity.toLowerCase()}`}>
-                          {CAT_LABELS[sc.category] ?? sc.category} · {sc.severity} · {impactText}
+                          {CAT_LABELS[sc.category] ?? sc.category} · {sc.severity} · Reference trip at 80 m/min · {impactText}
                         </small>
                       </span>
                       {selected ? <Check /> : <ArrowUpRight />}

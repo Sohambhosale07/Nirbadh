@@ -7,8 +7,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd()))
 from backend.service import StudyService, canonical_sha256
+from backend.planning import named_trips
 
-SOURCE = Path(sys.argv[1] if len(sys.argv)>1 else "data/derived/mumbai/study.json")
+SOURCE = Path(sys.argv[1] if len(sys.argv)>1 else "data/studies/mumbai/study.json")
 OUT = Path(__file__).resolve().parents[1] / "public" / "mumbai-drills.json"
 data = json.loads(SOURCE.read_text(encoding="utf-8"))
 source_hash = canonical_sha256(data)
@@ -44,6 +45,12 @@ for key, _, _ in scenarios:
                       policy_version="V1.0",mode="standard",weight_profile="equal_locations",clock_ref=None))
         assert res["rows"] and not res["blocked_reason"]
         res["execution_mode"] = "recorded_playback"
+        res["compute_ms"] = 0  # Replay files must not depend on the machine clock.
+        comparison = service._runs[res["run_id"]].comparison
+        res.update(named_trips(comparison.baseline.state, comparison.disrupted.state))
+        for row in res["rows"]:
+            state = comparison.rows[tuple(row["action_ids"])].recovered.state
+            row.update(named_trips(comparison.baseline.state, state))
         runs[f"{key}:{slots}"] = res
         for row in res["rows"]:
             sid = row["set_id"]

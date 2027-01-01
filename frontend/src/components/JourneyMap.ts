@@ -78,7 +78,7 @@ export function useJourneyMap(ref:RefObject<L.Map|null>, props:JourneyMap, zoom:
       );
       if(ownedByNetworkMap) continue;
       const title=(origin?"Start · ":"End · ")+p.name;
-      L.marker(coord(p.coords),{icon:endpointIcon(origin),title,zIndexOffset:1800,bubblingMouseEvents:false})
+      L.marker(coord(p.coords),{icon:endpointIcon(origin),title,keyboard:false,zIndexOffset:1800,bubblingMouseEvents:false})
         .bindTooltip(label(map.getSize().x<525?title.split(" / ")[0].slice(0,21):title),{permanent:true,direction:"auto",offset:[14,-4],opacity:1,className:"pin-label "+(origin?"start":"end")})
         .addTo(group);
     }
@@ -141,6 +141,7 @@ export function useJourneyMap(ref:RefObject<L.Map|null>, props:JourneyMap, zoom:
         .addTo(group);
       const el=marker.getElement();
       if(el){
+        el.setAttribute("aria-label",title);
         el.addEventListener("keydown",e=>{
           if(e.key!=="Enter" && e.key!==" ")return;
           e.preventDefault();

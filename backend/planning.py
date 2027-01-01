@@ -53,26 +53,43 @@ def load_evidence(study: Study, digest) -> tuple[dict[str, Any], Study] | None:
     return data, replace(study, edges=tuple(e for e in study.edges if e.id not in steps))
 
 
-def trip_impact(before: State, after: State) -> dict[str, Any]:
+def trip_impact(before: State, after: State, *, changes: list | None = None) -> dict[str, Any]:
     """Count named destinations, separately from nearest-in-category scoring."""
     total = lost = delayed = 0
     worst = None
     for oid, sites in sorted(before.trips.items()):
         for fid, initial in sorted(sites.items()):
             total += 1
-            if initial.minutes is None:
-                continue
             current = after.route(oid, fid)
-            if current.minutes is None:
+            # Count only journeys reachable in the same profile before disruption.
+            # Retain exclusions separately. Never treat a missing time as zero.
+            delta = None
+            if initial.minutes is None:
+                kind = "excluded"
+            elif current.minutes is None:
+                kind = "lost"
                 lost += 1
-                continue
-            # Frozen walk and transit durations are in units of 0.0001 min.
-            delta = round(current.minutes - initial.minutes, 4)
-            if delta > 0:
+            else:
+                delta = round(current.minutes - initial.minutes, 4)
+                if delta <= 0:
+                    continue
+                kind = "delayed"
                 delayed += 1
                 if worst is None or delta > worst["extra_minutes"]:
                     worst = {"origin_id": oid, "facility_id": fid, "extra_minutes": delta}
+            if changes is not None:
+                changes.append({
+                    "origin_id": oid, "facility_id": fid, "kind": kind,
+                    "before": initial.minutes, "minutes": current.minutes, "extra_minutes": delta,
+                    "before_status": initial.status, "status": current.status,
+                })
     return {"total": total, "lost": lost, "delayed": delayed, "worst": worst}
+
+
+def named_trips(before: State, after: State) -> dict[str, Any]:
+    changes = []
+    impact = trip_impact(before, after, changes=changes)
+    return {"trip_impact": impact, "trip_changes": changes}
 
 
 def lighting_review(disrupted: State, recovered: State, lit_edges: set[str]) -> dict[str, Any]:

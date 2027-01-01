@@ -23,6 +23,7 @@ from nirbadh.routing import Study, Trip, evaluate
 from scripts.validate_study import ContractAError, validate_contract_a
 
 from . import conditions, mobility, navigation, places, planning
+from .evidence import study_evidence
 from .schemas import APIError, CompareRequest, TripsRequest
 
 EMPTY_SET_ID = "none"
@@ -31,6 +32,7 @@ DISPLAY_WEIGHT_LABEL = "equal locations"
 MAX_CACHED_RUNS = 84
 MAX_CACHED_ROUTES = 128
 MAX_CACHED_TRIPS = 64
+PLANNER_SHA = "cafdb4f2b9721951b69816fe0f6b30494474274af8eeb2d880f2abbfa53146b5"
 
 
 def canonical_sha256(payload: dict[str, Any]) -> str:
@@ -442,6 +444,25 @@ class StudyService:
                 navigation.add_places(places_index, trip_planner_data)
                 study_payload["places"] = list(places_index.values())
 
+            if study_sha == planning.MUMBAI_SHA:
+                study_payload["evidence"] = study_evidence(data, places_index)
+                study_payload["evidence"]["planner_sha256"] = PLANNER_SHA if trip_planner_data else None
+                study_payload["evidence"]["planning_sha256"] = planning.EVIDENCE_SHA if evidence else None
+                if trip_planner_data and not navigation.has_roads():
+                    study_payload["display_warnings"].append(
+                        "Road data unavailable. Car and fastest modes are disabled."
+                    )
+                study_payload["evidence"]["roads_sha256"] = (
+                    navigation.ROADS_SHA if trip_planner_data and navigation.has_roads() else None
+                )
+                if trip_planner_data is None:
+                    # Keep standard /route and /compare. The finder, GPS and mode switches
+                    # require the optional graph to calculate reach and route alternatives.
+                    study_payload.pop("places", None)
+                    study_payload["display_warnings"].append(
+                        "Trip planner unavailable. Only study origins and facilities can be inspected."
+                    )
+
             features_by_id = {
                 str(f.get("properties", {}).get("feature_id") or f.get("id") or ""): f
                 for f in data.get("features", {}).get("features", [])
@@ -502,7 +523,8 @@ class StudyService:
         for key in ("police_stations", "hospitals", "disaster_scenarios"):
             if not isinstance(payload.get(key), list):
                 return False
-        return True
+        # Nested geometry, service notes and scenario IDs must match this release.
+        return canonical_sha256(payload) == PLANNER_SHA
 
     @staticmethod
     def _validate_proof_trips(
@@ -735,7 +757,7 @@ class StudyService:
                     }
                 )
                 if extended:
-                    rows_out[-1]["trip_impact"] = planning.trip_impact(comp.baseline.state, row.recovered.state)
+                    rows_out[-1].update(planning.named_trips(comp.baseline.state, row.recovered.state))
                 if lit_edges is not None:
                     rows_out[-1]["lighting_review"] = planning.lighting_review(
                         comp.disrupted.state, row.recovered.state, lit_edges
@@ -787,7 +809,7 @@ class StudyService:
         if extended:
             payload["pace"] = pace
             payload["active_failure_ids"] = failure_ids
-            payload["trip_impact"] = planning.trip_impact(comp.baseline.state, comp.disrupted.state)
+            payload.update(planning.named_trips(comp.baseline.state, comp.disrupted.state))
             payload["profile_impact"] = (
                 loaded.profile_impacts[pace] if req["mode"] == "avoid_steps"
                 else planning.trip_impact(comp.baseline.state, comp.baseline.state)
@@ -963,6 +985,8 @@ class StudyService:
         from_id = req["from_id"]
         to_id = req["to_id"]
         travel = req.get("travel", "mixed")
+        if travel in {"car", "fastest"} and loaded.trip_planner and not navigation.has_roads():
+            raise APIError(503, "Driving network unavailable. Choose walk or bus.", field="travel", request_id=request_id)
         locations = loaded.places_index.copy()
         for field, key in (("from_id", from_id), ("to_id", to_id)):
             if key not in locations:

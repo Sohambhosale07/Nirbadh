@@ -82,11 +82,11 @@ export function ComparisonStrip({
         <span className="muted">
           {compare?.weight_profile_label ?? "Equal locations"} · {compare?.slots ?? 0}{" "}
           {compare?.slots === 1 ? "slot" : "slots"}
-          {selectedRow && selectedRow.action_ids.length > 0 && activeTab === "recovered" && (
+          {selectedRow && selectedRow.action_ids.length > 0 && (
             <> · Plan: {formatActionList(selectedRow.action_ids, study.actions)}</>
           )}
         </span>
-        <button className="text-button" disabled={!compare} onClick={() => panel.current?.showModal()}>
+        <button className="text-button" disabled={!compare || isPending} onClick={() => panel.current?.showModal()}>
           Detailed comparison <ArrowUpRight />
         </button>
       </div>
@@ -206,7 +206,8 @@ export function ComparisonStrip({
             : r
               ? "No reopening"
               : "Recovery unavailable"}{" "}
-          / {matched?.common_count ?? 0} pairs matched across all three views
+          / {matched ? matched.common_count+" of "+b?.total_pairs+" service pairs matched across all three views" : "Matched comparison unavailable"}
+          {matched && b && <> · {b.total_pairs-matched.common_count} excluded because at least one stage has no reachable service.</>}
         </p>
         <div className="table-scroll" role="region" aria-label="Comparison metrics" tabIndex={0}>
           <table className="data-table">
@@ -304,7 +305,7 @@ export function ComparisonStrip({
                     : "—"}
                 </td>
                 <td className="muted">
-                  Matched n={matched?.common_count ?? 0} (same pairs in B/D/R)
+                  {matched && b ? "Matched n="+matched.common_count+" · "+(b.total_pairs-matched.common_count)+" excluded" : "No matched comparison"}
                 </td>
               </tr>
               <tr>
@@ -349,7 +350,7 @@ export function ComparisonStrip({
               <code>3.26 m</code> connector anchor (not neighbourhood-wide).
             </span>
             <span>
-              Tilak Bridge action changes <strong>walking links only</strong> (parallel footbridge
+              In recovery scoring the Tilak action changes <strong>walking links only</strong> (parallel footbridge
               stays open; BEST road alignment unverified).
             </span>
           </div>
@@ -407,7 +408,7 @@ export function ComparisonStrip({
                       <span>
                         <strong>{o.label}</strong>
                         <span className="muted" style={{ display: "block", fontSize: 12 }}>
-                          {iso?.complete ? "◆ Isolated" : isIso ? (iso?.critical ? "No hospital or market" : "No hospital") : "● Connected"}
+                          {iso?.complete ? "◆ Isolated" : isIso ? (iso?.critical ? "No hospital or market" : "No hospital") : iso?.complete==null ? "Coverage unknown" : "● Connected"}
                           {(lost?.[o.id]?.length ?? 0) > 0 && " · " + lost![o.id].length + " sites lost"}
                         </span>
                       </span>
@@ -439,13 +440,13 @@ export function ComparisonStrip({
                         <span className="muted" style={{ display: "block", fontSize: 12 }}>
                           {f.category}
                           {proxyStudy ? " · routing proxy" : ""} ·{" "}
-                          {!f.available
+                          {f.available == null ? "Availability unknown" : !f.available
                             ? "⊘ Site closed"
                             : isGlobal
                               ? "⊘ Unreachable from all"
                               : lost?.[selectedOriginId]?.includes(f.id)
                                 ? "No path from your starting point"
-                                : "Available"}
+                                : "Modelled site"}
                         </span>
                       </span>
                     </button>
@@ -532,7 +533,7 @@ export function ComparisonStrip({
                 <p className="muted" style={{ margin: "4px 0 0" }}>
                   Context note: All {study.facilities.length} Mumbai facilities are routing proxies (physical entrances
                   unverified); any “Entrance walk” edge label denotes a derived proxy connector, and
-                  Tilak Bridge action changes walking links only. BEST transit paths use estimated
+                  Tilak Bridge changes walking links only in recovery. Matching car links are also closed in Trip Explorer. BEST transit paths use estimated
                   road alignments without GTFS shapes.txt (stop-to-stop geometry shown only when unavailable).
                 </p>
               )}

@@ -93,9 +93,21 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
     <div
       className="place-picker"
       ref={rootRef}
+      onBlur={e => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
+          setOpen(false);
+          setQuery("");
+        }
+      }}
       onKeyDown={(e) => {
         if (!open) return;
-        if (e.key === "ArrowDown") {
+        if (e.key === "Enter" && e.target === searchRef.current && filtered.length) {
+          e.preventDefault();
+          onChange(filtered[0].place_id);
+          setOpen(false);
+          setQuery("");
+          triggerRef.current?.focus();
+        } else if (e.key === "ArrowDown") {
           e.preventDefault();
           moveFocus(1);
         } else if (e.key === "ArrowUp") {
@@ -148,9 +160,10 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
               </button>
             )}
           </div>
+          <span className="visually-hidden" role="status">{filtered.length} matches. Use arrow keys to select a place.</span>
           <div ref={listRef} id={`${id}-listbox`} className="place-picker-list" role="listbox" aria-label={label}>
             {filtered.length === 0 ? (
-              <p className="place-picker-empty">No matching places.</p>
+              <div role="option" aria-selected="false" aria-disabled="true" className="place-picker-empty">No matching places.</div>
             ) : (
               filtered.map((p, idx) => {
                 const prevKind = idx > 0 ? filtered[idx - 1].kind : null;
@@ -162,6 +175,7 @@ export function PlaceSearchSelect({ id, label, places, value, onChange }: Props)
                     <button
                       type="button"
                       role="option"
+                      tabIndex={-1}
                       aria-selected={p.place_id === value}
                       className={
                         "place-picker-item" + (p.place_id === value ? " selected" : "")

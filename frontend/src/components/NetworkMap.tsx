@@ -199,6 +199,7 @@ function selectablePin(marker: L.Marker, group: L.LayerGroup, id: string, select
   const pin = marker.getElement();
   if (!pin) return;
   pin.dataset.pinId = id;
+  if (pin.title) pin.setAttribute("aria-label", pin.title);
   pin.addEventListener("keydown", event => {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
@@ -1570,6 +1571,7 @@ export function NetworkMap({
       const m = L.marker(startPosition, {
         title: `Start: ${activeFromPlace.display_name}`,
         icon: endpointIcon(true),
+        keyboard: false,
         zIndexOffset: 520,
         bubblingMouseEvents: false,
       }).bindTooltip(tipText(`Start stop: ${activeFromPlace.display_name}`), { direction: "top" }).addTo(markerGroup);
@@ -1579,6 +1581,7 @@ export function NetworkMap({
       const m = L.marker(sitePosition, {
         title: `Destination: ${activeToPlace.display_name}`,
         icon: endpointIcon(false),
+        keyboard: false,
         zIndexOffset: 520,
         bubblingMouseEvents: false,
       }).bindTooltip(tipText(`Destination stop: ${activeToPlace.display_name}`), { direction: "top" }).addTo(markerGroup);
@@ -1759,7 +1762,7 @@ export function NetworkMap({
           </>:<p className="muted">Synthetic hand fixture. No geographic imagery is used.</p>}
           <label><input type="checkbox" checked={showWalk} onChange={e=>setShowWalk(e.target.checked)}/>Walking network</label>
           <label><input type="checkbox" checked={showTransit} onChange={e=>setShowTransit(e.target.checked)}/>Bus routes and stops</label>
-          {mumbai && <label><input type="checkbox" checked={journeyMap.incidents} onChange={e=>journeyMap.setIncidents(e.target.checked)}/>Traffic incidents</label>}
+          {!!study.places?.length && <label><input type="checkbox" checked={journeyMap.incidents} onChange={e=>journeyMap.setIncidents(e.target.checked)}/>Traffic incidents</label>}
           <label><input type="checkbox" checked={showSites} onChange={e=>setShowSites(e.target.checked)}/>All locations and facilities</label>
           <p className="muted">Pinned endpoints and disruption markers stay visible.</p>
         </div>}
@@ -1808,7 +1811,7 @@ export function NetworkMap({
           {evidence && (showLighting || showSteps) && <p className="muted">Counts refer to walk links on the selected trip. Untagged links have unknown conditions.</p>}
           <p>◆ Isolated · △ Partial zone loss<br/>× Lost site · ⊘ Closed or unreachable</p>
           <p className="muted">Blue circle marks Start and red pin marks End. Blue dots show walking. Amber marks approximate access. Coloured alternative lines show other routes; a purple dot marks where the selected path differs. Leader lines connect offset symbols to their anchors. Bus paths without GTFS shapes are estimated or schematic.</p>
-          {proxyFacilities && <p className="muted">{study.facilities.length} facilities are routing proxies with unverified entrances. Tilak Bridge closures affect walking links only.</p>}
+          {proxyFacilities && <p className="muted">{study.facilities.length} facilities are routing proxies with unverified entrances. Tilak Bridge affects walking links in recovery and matching road links for cars.</p>}
         </div>}
       </div>
       <div className="map-attribution-bar" role="contentinfo" aria-label="Map data attribution">

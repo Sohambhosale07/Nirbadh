@@ -5,6 +5,7 @@ from functools import lru_cache
 from heapq import heappop, heappush
 from math import hypot
 from pathlib import Path
+import hashlib
 import json
 import re
 
@@ -49,9 +50,20 @@ def add_places(index, planner):
             index.setdefault(item["id"], point(item["id"], name, item["coords"], category))
 
 
+ROADS_SHA = "c88bd4cbc7f378d4e745421b44bd176bb6b7528295edc03f605f633cd8869e24"
+ROADS_FILE = Path(__file__).resolve().parents[1] / "data/studies/mumbai/vehicle.json"
+
+
 @lru_cache(maxsize=1)
 def roads():
-    data = json.loads((Path(__file__).resolve().parents[1] / "data/studies/mumbai/vehicle.json").read_text())
+    try:
+        data = json.loads(ROADS_FILE.read_text(encoding="utf8"))
+        canonical = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+        if hashlib.sha256(canonical).hexdigest() != ROADS_SHA:
+            return {}, [], {}
+    except (ValueError, OSError, RecursionError):
+        # Street labels and speed matching are optional for walking and bus routes.
+        return {}, [], {}
     nodes = {"road_" + str(i): p for i, p in enumerate(data["nodes"])}
     edges, meta = [], {}
     for way, name, direction, speed, seq in data["roads"]:
@@ -70,6 +82,10 @@ def roads():
                 edges.append(Edge(key, start, end, length * .06 / speed, f"osm:way:{way}", "ride", deps))
                 meta[key] = dict(service_name="Car", road=name or "Local road", coords=[nodes[start], nodes[end]])
     return nodes, edges, meta
+
+
+def has_roads():
+    return bool(roads()[1])
 
 
 @lru_cache(maxsize=1)
